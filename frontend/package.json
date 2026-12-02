@@ -28,7 +28,8 @@
     },
     "esbuild": "^0.28.1",
     "@grpc/grpc-js": "^1.14.6",
-    "js-yaml": "^4.3.2"
+    "js-yaml": "^4.3.2",
+    "cross-spawn": "^7.1.2"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.102.2",
