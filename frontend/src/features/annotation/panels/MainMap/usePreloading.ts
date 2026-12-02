@@ -1,6 +1,6 @@
 import { useCampaignStore, useCatalog } from '../../stores/campaign';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { type ImageryCatalog } from '../../campaign/imagery';
+import { collectionsInView, type ImageryCatalog } from '../../campaign/imagery';
 import { type SliceAddress } from '../../campaign/imageryNav';
 import { sliceRaster } from '../../campaign/tileUrls';
 import {
@@ -32,8 +32,8 @@ export const PRELOAD_TIER_CONCURRENCY = {
 export type ResolvedPreloadTier = keyof typeof PRELOAD_TIER_CONCURRENCY;
 
 const TILE_PX = 256;
-/** Visible maps fetch their own tiles. Speculation is limited to the exact
- * imagery those maps will show at the upcoming task centres. */
+/** Visible maps fetch their own tiles. Speculation warms the cover slice of
+ * every collection in the view at the upcoming task centres. */
 export const PRIORITY_UPCOMING = 2;
 const SETTLE_MS = 300;
 
@@ -226,7 +226,10 @@ export function visibleAddresses(
 }
 
 /**
- * The addresses the *next* task will open at.
+ * The addresses the *next* task will open at: the cover slice of every
+ * collection of the view's sources, landing collection first. Whether a
+ * collection has a window on the canvas does not matter - the main map can be
+ * switched to any of them.
  *
  * A task transition resets imagery to the view's landing collection at its
  * cover slice and drops per-window slice memory (imagery.resetForTask), so
@@ -242,18 +245,13 @@ export function upcomingAddresses(
   catalog: ImageryCatalog,
   current: SliceAddress | null,
   landingCollectionId: number | null,
-  visibleCollectionIds: readonly number[],
-  viewSync: boolean
+  viewCollectionIds: readonly number[]
 ): SliceAddress[] {
   const landing =
     landingCollectionId != null ? collectionAddress(catalog, landingCollectionId, current) : null;
   const addresses: SliceAddress[] = landing ? [landing] : [];
-  // An unsynchronised background window stays at its own panned location when
-  // tasks advance, so preloading the next task into it would be pure waste.
-  if (!viewSync) return addresses;
-  for (const collectionId of visibleCollectionIds) {
+  for (const collectionId of viewCollectionIds) {
     if (collectionId === landing?.collectionId) continue;
-    // Cover slice, always: resetForTask clears the per-window memory.
     const address = collectionAddress(catalog, collectionId, current);
     if (address) addresses.push(address);
   }
@@ -269,7 +267,9 @@ export interface PreloadingOptions {
   /** Centres the user is about to be shown, most imminent first. */
   upcoming?: LonLat[];
   viewportPx?: [number, number] | null;
-  /** Collection panels currently mounted on the canvas. */
+  /** Collection panels currently mounted on the canvas. Only decides which
+   *  in-flight requests survive a task change; upcoming tasks warm every
+   *  collection of the view regardless. */
   visibleCollectionIds: number[];
 }
 
@@ -336,6 +336,7 @@ export function usePreloading(options: PreloadingOptions): void {
   const viewSync = useImageryStore((s) => s.viewSync);
   const windowSlices = useImageryStore((s) => s.windowSlices);
   const configuredStart = useCampaignStore((s) => s.taskStartCollectionId);
+  const view = useCampaignStore((s) => s.view);
   const upcomingKey = JSON.stringify(upcoming ?? []);
   const visibleCollectionsKey = visibleCollectionIds.join(',');
   const viewportKey = viewportTileKey(viewportPx);
@@ -347,12 +348,9 @@ export function usePreloading(options: PreloadingOptions): void {
         catalog,
         address,
         taskLandingCollectionId(configuredStart, address?.collectionId ?? null),
-        visibleCollectionIds,
-        viewSync
+        collectionsInView(catalog, view).map((c) => c.id)
       ),
-    // visibleCollectionsKey stands in for the array, rebuilt each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalog, address, configuredStart, visibleCollectionsKey, viewSync]
+    [catalog, address, configuredStart, view]
   );
   const warmKey = JSON.stringify(warmAddresses);
 
