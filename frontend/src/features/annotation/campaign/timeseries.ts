@@ -6,6 +6,18 @@ import { DEFAULT_TIMESERIES_WINDOW_NAME } from '~/shared/utils/constants';
 export const TIMESERIES_KEY_PREFIX = 'timeseries:';
 export { DEFAULT_TIMESERIES_WINDOW_NAME };
 
+/** One date of one index's series at a location. */
+export interface TimeSeriesRow {
+  time: string;
+  values: number;
+  cloud: number;
+}
+
+/** A location's series, keyed by timeseries id. */
+export interface TimeSeriesData {
+  [timeseriesId: number]: TimeSeriesRow[];
+}
+
 export interface TimeseriesWindow {
   key: string;
   title: string;

@@ -13,6 +13,8 @@ import { activeGroupClass } from '../../components/FormFields';
 import { DEFAULT_CONFIDENCE } from '../../taskActions';
 import { ExploreControls } from '../ExploreControls/ExploreControls';
 import { LabelGrid } from './LabelGrid';
+import { FractionLabels } from './FractionLabels';
+import { fractionScope, useFractionStore } from '../../stores/fraction';
 import { ReviewList } from './ReviewList';
 import { ActionBar, CommentSection, ConfidenceSection, FieldsSection } from './sections';
 import { sectionCellClass, sectionGridClass } from './styles';
@@ -23,7 +25,11 @@ import { useClaims } from './useClaims';
 /** Populates the work-store form from a task's existing annotation by the
  *  current user, or blanks it for a task with none yet. Form values and slice
  *  notes follow with the details (`loadDetailsIntoForm`). */
-function loadTaskIntoForm(task: TaskRow | null, currentUserId: string | null): void {
+function loadTaskIntoForm(
+  campaignId: number,
+  task: TaskRow | null,
+  currentUserId: string | null
+): void {
   const work = useWorkStore.getState();
   const mine = task?.annotations.find((a) => a.created_by_user_id === currentUserId) ?? null;
   work.setSelectedLabelId(mine?.label_id ?? null);
@@ -34,15 +40,29 @@ function loadTaskIntoForm(task: TaskRow | null, currentUserId: string | null): v
   work.setFormValues({});
   work.setSliceNotes({});
   work.setActiveFieldIndex(null);
+  // A mix's probes belong to the task they were placed for: another task
+  // starts blank, coming back to this one keeps an unsaved draft.
+  useFractionStore.getState().bindTask(fractionScope(campaignId, task?.id ?? null));
 }
 
-function loadDetailsIntoForm(details: TaskOut, currentUserId: string | null): void {
+function loadDetailsIntoForm(
+  campaignId: number,
+  details: TaskOut,
+  currentUserId: string | null
+): void {
   const mine = details.annotations.find((a) => a.created_by_user_id === currentUserId);
   if (!mine) return;
   const work = useWorkStore.getState();
   work.setFormValues(mine.form_values ?? {});
   // Notes drafted while the details loaded win over the stored ones on their slice.
   work.setSliceNotes({ ...toNotes(mine.slice_comments), ...work.sliceNotes });
+  // Only over an untouched form: a label picked or a mix drafted while the
+  // details loaded wins over the stored breakdown.
+  if (mine.label_fractions?.length && work.selectedLabelId === mine.label_id) {
+    useFractionStore
+      .getState()
+      .restore(mine.label_fractions, fractionScope(campaignId, details.id));
+  }
 }
 
 /** Holds the form fields' place while the viewer's stored answers load. */
@@ -82,6 +102,8 @@ export function TaskControls() {
   const selectedLabelId = useWorkStore((s) => s.selectedLabelId);
   const activeFieldIndex = useWorkStore((s) => s.activeFieldIndex);
   const setSelectedLabelId = useWorkStore((s) => s.setSelectedLabelId);
+  const mixed = useFractionStore((s) => s.mixed);
+  const fractionBusy = useFractionStore((s) => s.computing);
 
   const labels = campaign.settings.labels;
   // Validation compares a label with its neighbours' embeddings, so it is only
@@ -95,11 +117,11 @@ export function TaskControls() {
   // still be open when the task changes.
   const drawTask = campaign.settings.task_output === 'draw';
   useEffect(() => {
-    if (!drawTask) loadTaskIntoForm(task, currentUserId);
+    if (!drawTask) loadTaskIntoForm(campaign.id, task, currentUserId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload the form whenever the current task identity or user changes, not on every object replacement or keystroke against it
   }, [task?.id, currentUserId]);
   useEffect(() => {
-    if (!drawTask && details) loadDetailsIntoForm(details, currentUserId);
+    if (!drawTask && details) loadDetailsIntoForm(campaign.id, details, currentUserId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per task: a refetch after a merge must not overwrite edits in progress
   }, [details?.id, currentUserId]);
 
@@ -146,6 +168,27 @@ export function TaskControls() {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className={sectionHeaderClass(labelGroupActive)}>{t('task.label')}</span>
+                <span className="flex-1" />
+                {labels.length > 1 && (
+                  <label
+                    className="flex items-center gap-1.5 cursor-pointer select-none"
+                    title={t('fractions.toggleTitle')}
+                  >
+                    <span className="relative">
+                      <input
+                        type="checkbox"
+                        checked={mixed}
+                        disabled={isSubmitting || fractionBusy}
+                        onChange={(e) => useFractionStore.getState().setMixed(e.target.checked)}
+                        className="sr-only peer"
+                        data-testid="fraction-toggle"
+                      />
+                      <span className="block w-6 h-3 bg-neutral-300 rounded-full peer-checked:bg-brand-600 transition-colors" />
+                      <span className="absolute top-0.5 left-0.5 w-2 h-2 bg-white rounded-full shadow-sm peer-checked:translate-x-3 transition-transform" />
+                    </span>
+                    <span className="text-[10px] text-neutral-600">{t('fractions.toggle')}</span>
+                  </label>
+                )}
                 {embeddingsActive && (
                   <label
                     className="flex items-center gap-1.5 cursor-pointer select-none"
@@ -165,12 +208,16 @@ export function TaskControls() {
                   </label>
                 )}
               </div>
-              <LabelGrid
-                labels={labels}
-                selectedId={selectedLabelId}
-                onSelect={setSelectedLabelId}
-                disabled={isSubmitting}
-              />
+              {mixed ? (
+                <FractionLabels labels={labels} disabled={isSubmitting} />
+              ) : (
+                <LabelGrid
+                  labels={labels}
+                  selectedId={selectedLabelId}
+                  onSelect={setSelectedLabelId}
+                  disabled={isSubmitting}
+                />
+              )}
             </div>
             {awaitingOwnAnswer(task, details, currentUserId) ? (
               <FieldsSkeleton count={fields.length} />

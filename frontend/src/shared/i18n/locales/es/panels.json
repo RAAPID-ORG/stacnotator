@@ -40,6 +40,30 @@
     "saveFailed": "No se pudo guardar. Revisa las preguntas obligatorias y vuelve a intentarlo.",
     "closeSaveFailed": "No se pudo guardar. Vuelve a intentarlo o responde lo que falta."
   },
+  "fractions": {
+    "toggle": "Píxel mixto",
+    "toggleTitle": "El píxel es una mezcla de etiquetas: elige varias, coloca una sonda en un punto puro de cada una y guarda para estimar la proporción de cada etiqueta a partir de la serie temporal",
+    "chooseTitle": "Añadir esta etiqueta a la mezcla",
+    "activateTitle": "Colocar la sonda de esta etiqueta con el próximo clic en el mapa",
+    "drop": "Quitar {{label}} de la mezcla",
+    "probePlaced": "sonda ✓",
+    "probeMissing": "sin sonda",
+    "chooseHelp": "Elige dos o más etiquetas. Una sola etiqueta se envía como el 100 % del píxel.",
+    "placeHelp": "Haz clic en el mapa sobre un punto puro de cada etiqueta para colocar su sonda. Su serie temporal aparece en la ventana de series temporales.",
+    "readyHelp": "Compara las líneas de las sondas con las de la tarea en la ventana de series temporales y guarda las sondas.",
+    "savedHelp": "Proporciones según la distancia euclidiana entre la serie temporal de la tarea y la de cada sonda. Edita para mover las sondas.",
+    "save": "Guardar sondas",
+    "edit": "Editar sondas",
+    "placeHint": "Haz clic en el mapa para colocar la sonda de {{label}}",
+    "sharedDates_one": "a partir de {{count}} fecha común",
+    "sharedDates_many": "a partir de {{count}} fechas comunes",
+    "sharedDates_other": "a partir de {{count}} fechas comunes",
+    "errors": {
+      "noTimeseries": "No hay series temporales que comparar: esta campaña o tarea no tiene ninguna.",
+      "noSharedDates": "Muy pocas fechas con valores despejados en todas las sondas y el punto de la tarea. Mueve una sonda o muestra las fechas nubosas.",
+      "tooFewReferences": "Elige al menos dos etiquetas."
+    }
+  },
   "probes": {
     "help": "Haz clic en el mapa para colocar o mover la sonda activa, o Shift+clic para añadir otra y comparar. En el modo Punto, haz clic en una sonda para activarla o en la activa para quitarla. Los polígonos muestran el índice medio de sus píxeles sin nubes; las observaciones totalmente nubladas aparecen al desactivar Quitar nubosos.",
     "mode": "Geometría de la sonda",

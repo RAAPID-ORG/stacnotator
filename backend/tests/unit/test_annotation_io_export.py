@@ -12,6 +12,7 @@ DB-free per repo convention: campaign/tasks/annotations are SimpleNamespace
 stand-ins.
 """
 
+import json
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -50,6 +51,7 @@ def _annotation(
     origin_task=None,
     slice_comments=None,
     active_seconds=None,
+    label_fractions=None,
 ):
     return SimpleNamespace(
         id=1,
@@ -62,6 +64,7 @@ def _annotation(
         counts_toward_completion=counts_toward_completion,
         comment=None,
         slice_comments=slice_comments,
+        label_fractions=label_fractions,
         confidence=None,
         flagged_for_review=False,
         flag_comment=None,
@@ -285,3 +288,38 @@ class TestDrawTaskAnswers:
     def test_unmerged_rows_count_both_annotators(self):
         records = _records(self._drawn_pair())
         assert [r["stacnotator_annotator_count"] for r in records] == [2, 2]
+
+
+class TestLabelFractionsExport:
+    """A mixed pixel's breakdown exports as one JSON cell; a plain label has none."""
+
+    FRACTIONS = [
+        {"label_id": 1, "fraction": 0.7, "probe": {"lon": 10.0, "lat": 50.0}, "distance": 0.1},
+        {"label_id": 2, "fraction": 0.3, "probe": {"lon": 10.1, "lat": 50.1}, "distance": 0.2},
+    ]
+
+    def test_plain_label_has_no_fractions(self):
+        [record] = _records([_annotation(label_id=1)])
+        assert record["stacnotator_label_fractions"] is None
+
+    def test_mixed_answer_exports_each_share_with_its_probe(self):
+        [record] = _records([_annotation(label_id=1, label_fractions=self.FRACTIONS)])
+        cell = json.loads(record["stacnotator_label_fractions"])
+        assert [(f["label_id"], f["fraction"]) for f in cell] == [(1, 0.7), (2, 0.3)]
+        assert (cell[1]["probe_lon"], cell[1]["probe_lat"]) == (10.1, 50.1)
+        assert cell[0]["distance"] == 0.1
+
+    def test_merged_row_takes_the_canonical_breakdown(self):
+        task = _task()
+        anns = [
+            _annotation(
+                label_id=1,
+                counts_toward_completion=True,
+                task=task,
+                label_fractions=self.FRACTIONS,
+            ),
+            _annotation(label_id=1, counts_toward_completion=True, task=task),
+        ]
+        records = _records(anns, merge_on_agreement=True)
+        assert len(records) == 1
+        assert "stacnotator_label_fractions" in records[0]

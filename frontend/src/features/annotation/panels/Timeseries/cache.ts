@@ -2,17 +2,10 @@ import { getTimeseriesData, getZonalTimeseriesData } from '~/api/client';
 import { handleError } from '~/shared/utils/errorHandler';
 import { locationKey, type TimeseriesLocation } from '../../campaign/probes';
 
+import type { TimeSeriesData, TimeSeriesRow } from '../../campaign/timeseries';
+
 export type { LatLon } from '../../campaign/probes';
-
-export interface TimeSeriesRow {
-  time: string;
-  values: number;
-  cloud: number;
-}
-
-export interface TimeSeriesData {
-  [timeseriesId: number]: TimeSeriesRow[];
-}
+export type { TimeSeriesData, TimeSeriesRow } from '../../campaign/timeseries';
 
 interface CacheEntry {
   data: TimeSeriesData;

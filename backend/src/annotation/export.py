@@ -10,6 +10,7 @@ annotation/forms.py (form-field parsing) and tasks/completion.py
 (counts-toward-completion attachment).
 """
 
+import json
 from uuid import UUID
 
 import pandas as pd
@@ -133,6 +134,7 @@ _STACNOTATOR_COLUMN_ORDER: tuple[str, ...] = (
     "stacnotator_output_of_annotation_number",
     "stacnotator_label_id",
     "stacnotator_label_name",
+    "stacnotator_label_fractions",
     "stacnotator_annotator_count",
     "stacnotator_annotation_id",
     "stacnotator_source_id",
@@ -241,6 +243,27 @@ def _slice_comments_cell(annotation: Annotation) -> str | None:
     return " | ".join(lines) if lines else None
 
 
+def _label_fractions_cell(annotation: Annotation, campaign: Campaign) -> str | None:
+    """A mixed pixel's breakdown as one JSON cell: each label's share with the
+    probe it was measured against. Empty for a plain label, which is all of the
+    pixel."""
+    if not annotation.label_fractions:
+        return None
+    return json.dumps(
+        [
+            {
+                "label_id": f.get("label_id"),
+                "label_name": _resolve_label_name(campaign, f.get("label_id")),
+                "fraction": f.get("fraction"),
+                "probe_lon": (f.get("probe") or {}).get("lon"),
+                "probe_lat": (f.get("probe") or {}).get("lat"),
+                "distance": f.get("distance"),
+            }
+            for f in annotation.label_fractions
+        ]
+    )
+
+
 def _build_export_record_for_annotation(
     annotation: Annotation,
     campaign: Campaign,
@@ -289,6 +312,7 @@ def _build_export_record_for_annotation(
     record["stacnotator_source_id"] = annotation.source_id
     record["stacnotator_label_id"] = annotation.label_id
     record["stacnotator_label_name"] = _resolve_label_name(campaign, annotation.label_id)
+    record["stacnotator_label_fractions"] = _label_fractions_cell(annotation, campaign)
     record.update(form_schema.cells(annotation.form_values))
     record["stacnotator_comment"] = annotation.comment
     record["stacnotator_slice_comments"] = _slice_comments_cell(annotation)
@@ -372,6 +396,7 @@ def _build_export_record_merged(
 
     record["stacnotator_label_id"] = agreed_label_id
     record["stacnotator_label_name"] = _resolve_label_name(campaign, agreed_label_id)
+    record["stacnotator_label_fractions"] = _label_fractions_cell(canonical, campaign)
     record.update(form_schema.cells(canonical.form_values))
     record["stacnotator_comment"] = " | ".join(comments) if comments else None
     slice_comments = [
