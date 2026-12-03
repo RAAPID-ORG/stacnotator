@@ -56,6 +56,7 @@
     "edit": "Editar sondas",
     "placeHint": "Haz clic en el mapa para colocar la sonda de {{label}}",
     "sharedDates_one": "a partir de {{count}} fecha común",
+    "sharedDates_many": "a partir de {{count}} fechas comunes",
     "sharedDates_other": "a partir de {{count}} fechas comunes",
     "errors": {
       "noTimeseries": "No hay series temporales que comparar: esta campaña o tarea no tiene ninguna.",

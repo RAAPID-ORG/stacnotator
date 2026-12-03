@@ -93,6 +93,7 @@ def _make_annotation(ann_id=1, task_id=1, campaign_id=1, user_id=None, label_id=
     # A real Annotation always has this as a dict or None; leaving it as a
     # bare MagicMock attribute makes the stand-in lie to form validation.
     ann.form_values = None
+    ann.label_fractions = None
     return ann
 
 
@@ -386,6 +387,54 @@ class TestUpdateAnnotation:
 
         assert existing.label_id == 3
         db.commit.assert_called_once()
+
+    MIX = [
+        {"label_id": 1, "fraction": 0.7, "probe": {"lon": 0.0, "lat": 0.0}, "distance": 0.1},
+        {"label_id": 3, "fraction": 0.3, "probe": {"lon": 0.1, "lat": 0.1}, "distance": 0.2},
+    ]
+
+    def _mixed(self):
+        existing = _make_annotation(ann_id=5, task_id=None, label_id=1)
+        existing.label_fractions = list(self.MIX)
+        existing.geometry = WKTElement("POINT(0.5 0.5)", srid=4326)
+        return existing
+
+    def test_relabelling_a_mix_drops_its_fractions(self):
+        db = _mock_db()
+        existing = self._mixed()
+        db.execute.return_value.scalar_one_or_none.return_value = existing
+
+        update_annotation(db, 5, AnnotationUpdate(label_id=3), uuid4(), campaign=_make_campaign())
+
+        assert existing.label_id == 3
+        assert existing.label_fractions is None
+
+    def test_moving_a_mix_drops_its_fractions(self):
+        db = _mock_db()
+        existing = self._mixed()
+        db.execute.return_value.scalar_one_or_none.return_value = existing
+
+        update_annotation(
+            db, 5, AnnotationUpdate(geometry_wkt="POINT(2 2)"), uuid4(), campaign=_make_campaign()
+        )
+
+        assert existing.label_fractions is None
+
+    def test_metadata_edits_and_unchanged_values_keep_a_mix(self):
+        db = _mock_db()
+        existing = self._mixed()
+        db.execute.return_value.scalar_one_or_none.return_value = existing
+
+        update_annotation(
+            db,
+            5,
+            AnnotationUpdate(label_id=1, geometry_wkt="POINT(0.5 0.5)", comment="still mixed"),
+            uuid4(),
+            campaign=_make_campaign(),
+        )
+
+        assert existing.comment == "still mixed"
+        assert existing.label_fractions == self.MIX
 
     def test_an_answer_is_edited_by_whoever_may_work_its_task(self):
         db = _mock_db()
@@ -801,6 +850,7 @@ class TestExportAnnotatorCount:
             flag_comment=None,
             active_seconds=None,
             slice_comments=None,
+            label_fractions=None,
             created_by_user_id=user_id,
             created_at=datetime(2026, 5, 6, tzinfo=UTC),
             task_id=task.id if task else None,
@@ -966,6 +1016,7 @@ class TestExportMergeCorrectness:
             flag_comment=None,
             active_seconds=None,
             slice_comments=None,
+            label_fractions=None,
             created_by_user_id=user_id or uuid4(),
             created_at=datetime(2026, 5, 6, tzinfo=UTC),
             task_id=task.id if task else None,
@@ -1385,6 +1436,7 @@ class TestExportFormFields:
             flag_comment=None,
             active_seconds=None,
             slice_comments=None,
+            label_fractions=None,
             created_by_user_id=user_id or uuid4(),
             created_at=datetime(2026, 5, 6, tzinfo=UTC),
             task_id=task.id if task else None,

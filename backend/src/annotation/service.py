@@ -2,6 +2,8 @@ import logging
 from uuid import UUID
 
 from fastapi import HTTPException
+from geoalchemy2.shape import to_shape
+from shapely import wkt as shapely_wkt
 from sqlalchemy import String, exists, func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -512,6 +514,17 @@ def create_annotations(
         raise HTTPException(status_code=400, detail="Failed to create annotations") from e
 
 
+def _same_geometry(stored: object, wkt: str) -> bool:
+    """Whether an update's WKT is the geometry already stored, so resaving an
+    unmoved shape is not taken for a move."""
+    if stored is None:
+        return False
+    try:
+        return to_shape(stored).equals_exact(shapely_wkt.loads(wkt), 1e-9)
+    except Exception:
+        return False
+
+
 def update_annotation(
     db: Session,
     annotation_id: int,
@@ -548,6 +561,21 @@ def update_annotation(
     before = history.capture(db, [annotation])
 
     try:
+        # A mix's shares were measured for this label at this spot: a new label
+        # or a moved geometry makes them wrong, so they go. Metadata-only edits
+        # (comment, confidence, flag) keep them.
+        if annotation.label_fractions and (
+            (
+                annotation_update.label_id is not None
+                and annotation_update.label_id != annotation.label_id
+            )
+            or (
+                annotation_update.geometry_wkt is not None
+                and not _same_geometry(annotation.geometry, annotation_update.geometry_wkt)
+            )
+        ):
+            annotation.label_fractions = None
+
         # Update geometry if provided
         if annotation_update.geometry_wkt is not None:
             annotation.geometry = ewkt(annotation_update.geometry_wkt)

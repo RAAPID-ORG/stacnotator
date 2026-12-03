@@ -22,7 +22,9 @@ def test_valid_mix_is_stored_largest_first():
 
 
 def test_rounding_slack_is_accepted():
-    assert normalize_label_fractions([_fraction(1, 0.34), _fraction(2, 0.33), _fraction(3, 0.33)], 1)
+    assert normalize_label_fractions(
+        [_fraction(1, 0.34), _fraction(2, 0.33), _fraction(3, 0.33)], 1
+    )
     assert normalize_label_fractions([_fraction(1, 0.335), _fraction(2, 0.67)], 2)
 
 

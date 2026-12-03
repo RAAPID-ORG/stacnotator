@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeFractions, dominantLabel, roundShares, type SeriesScale } from './fractions';
-import type { TimeSeriesData } from '../panels/Timeseries/cache';
+import type { TimeSeriesData } from './timeseries';
 
 const DATES = ['20240101', '20240201', '20240301', '20240401', '20240501'];
 const NDVI: SeriesScale = { id: 1, domainMin: -1, domainMax: 1 };

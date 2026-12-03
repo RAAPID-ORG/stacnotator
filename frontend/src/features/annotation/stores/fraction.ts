@@ -13,7 +13,7 @@ import type { LonLat } from '~/shared/map/types';
 import { extractErrorMessage } from '~/shared/utils/errorHandler';
 import { computeFractions, dominantLabel, type LabelShare } from '../campaign/fractions';
 import { timeSeriesCache } from '../panels/Timeseries/cache';
-import { campaignState } from './campaign';
+import { campaignState, useCampaignStore } from './campaign';
 import { usePrefsStore } from './prefs';
 import { useTasksStore } from './tasks';
 import { useWorkStore } from './work';
@@ -30,6 +30,12 @@ export type FractionError =
   | { message: string };
 
 interface FractionState {
+  /** The campaign and task this draft belongs to (`fractionScope`). A draft
+   *  never outlives its task: binding another task starts a fresh one. */
+  scope: string | null;
+  /** Whether the user changed the draft since it was bound, so a stored
+   *  answer arriving late does not overwrite their edits. */
+  touched: boolean;
   /** Several labels may be chosen; off, the label grid picks one as always. */
   mixed: boolean;
   /** Chosen labels in the order chosen, which is also their colour order. */
@@ -52,11 +58,23 @@ interface FractionState {
   /** Unlock the probes to move them again; the shares go with the lock. */
   editProbes: () => void;
   reset: () => void;
-  /** Load a stored breakdown, so reopening a task shows what was submitted. */
-  restore: (stored: LabelFraction[] | null | undefined) => void;
+  /** Tie the draft to a task. The same task keeps its draft (coming back from
+   *  Explore, a panel remount); another task starts a blank one. */
+  bindTask: (scope: string) => void;
+  /** Drop a save still out, e.g. on leaving Tasks mode, so its result cannot
+   *  land on whatever the page shows next. */
+  cancelPending: () => void;
+  /** Load a stored breakdown, so reopening a task shows what was submitted.
+   *  Ignored when the draft belongs to another task or was already edited. */
+  restore: (stored: LabelFraction[] | null | undefined, scope: string) => void;
 }
 
+/** The identity a draft is kept under: one task of one campaign. */
+export const fractionScope = (campaignId: number, taskId: number | null): string =>
+  `${campaignId}:${taskId ?? 'none'}`;
+
 const EMPTY = {
+  touched: false,
   mixed: false,
   labelIds: [] as number[],
   activeLabelId: null as number | null,
@@ -92,19 +110,21 @@ export const useFractionStore = create<FractionState>()((set, get) => {
 
   return {
     ...EMPTY,
+    scope: null,
 
     setMixed: (mixed) => {
       saveToken += 1;
       if (!mixed) {
         // Back to a single label: keep the first chosen one selected.
         const first = get().labelIds[0] ?? useWorkStore.getState().selectedLabelId;
-        set({ ...EMPTY });
+        set({ ...EMPTY, touched: true });
         useWorkStore.getState().setSelectedLabelId(first ?? null);
         return;
       }
       const current = useWorkStore.getState().selectedLabelId;
       update({
         ...EMPTY,
+        touched: true,
         mixed: true,
         labelIds: current === null ? [] : [current],
         activeLabelId: current,
@@ -118,7 +138,12 @@ export const useFractionStore = create<FractionState>()((set, get) => {
         set({ activeLabelId: labelId });
         return;
       }
-      update({ labelIds: [...s.labelIds, labelId], activeLabelId: labelId, error: null });
+      update({
+        labelIds: [...s.labelIds, labelId],
+        activeLabelId: labelId,
+        error: null,
+        touched: true,
+      });
     },
 
     dropLabel: (labelId) => {
@@ -132,6 +157,7 @@ export const useFractionStore = create<FractionState>()((set, get) => {
         probes,
         activeLabelId: s.activeLabelId === labelId ? (labelIds.at(-1) ?? null) : s.activeLabelId,
         error: null,
+        touched: true,
       });
     },
 
@@ -142,7 +168,7 @@ export const useFractionStore = create<FractionState>()((set, get) => {
       // Walk on to the next label still without a probe, so placing a pair is
       // two clicks rather than click, pick, click.
       const next = s.labelIds.find((id) => !probes[id]) ?? s.activeLabelId;
-      set({ probes, activeLabelId: next, error: null });
+      set({ probes, activeLabelId: next, error: null, touched: true });
     },
 
     saveProbes: async () => {
@@ -158,7 +184,14 @@ export const useFractionStore = create<FractionState>()((set, get) => {
       }
 
       const token = ++saveToken;
-      set({ computing: true, error: null });
+      const scope = s.scope;
+      // A save is current while nothing has moved on: no newer save or
+      // cancel, the same task, and still in Tasks mode.
+      const current = () =>
+        token === saveToken &&
+        get().scope === scope &&
+        useCampaignStore.getState().workMode === 'tasks';
+      set({ computing: true, error: null, touched: true });
       try {
         const ids = series.map((ts) => ts.id);
         const [target, ...references] = await Promise.all([
@@ -168,7 +201,7 @@ export const useFractionStore = create<FractionState>()((set, get) => {
             return timeSeriesCache.get(campaign.id, ids, { lon, lat });
           }),
         ]);
-        if (token !== saveToken) return;
+        if (!current()) return;
         if (!target || references.some((r) => !r)) {
           update({ computing: false, error: { key: 'noTimeseries' } });
           return;
@@ -193,7 +226,7 @@ export const useFractionStore = create<FractionState>()((set, get) => {
           activeLabelId: null,
         });
       } catch (error) {
-        if (token === saveToken) {
+        if (current()) {
           update({ computing: false, error: { message: extractErrorMessage(error) } });
         }
       }
@@ -202,22 +235,43 @@ export const useFractionStore = create<FractionState>()((set, get) => {
     editProbes: () => {
       saveToken += 1;
       const s = get();
-      update({ saved: null, computing: false, activeLabelId: s.labelIds[0] ?? null });
+      update({
+        saved: null,
+        computing: false,
+        activeLabelId: s.labelIds[0] ?? null,
+        touched: true,
+      });
     },
 
     reset: () => {
       saveToken += 1;
-      set({ ...EMPTY });
+      set({ ...EMPTY, scope: null });
     },
 
-    restore: (stored) => {
-      saveToken += 1;
-      if (!stored || stored.length < 2) {
-        set({ ...EMPTY });
+    bindTask: (scope) => {
+      if (get().scope === scope) {
+        // Same task: keep the draft, and put its label back over the stored
+        // one the form was just loaded with.
+        syncSelectedLabel(get());
         return;
       }
+      saveToken += 1;
+      set({ ...EMPTY, scope });
+    },
+
+    cancelPending: () => {
+      saveToken += 1;
+      if (get().computing) set({ computing: false });
+    },
+
+    restore: (stored, scope) => {
+      const s = get();
+      if (s.scope !== scope || s.touched || s.computing) return;
+      if (!stored || stored.length < 2) return;
+      saveToken += 1;
       update({
         ...EMPTY,
+        scope,
         mixed: true,
         labelIds: stored.map((f) => f.label_id),
         probes: Object.fromEntries(stored.map((f) => [f.label_id, [f.probe.lon, f.probe.lat]])),
@@ -267,3 +321,13 @@ export function fractionPlacingProbe(): boolean {
   const s = useFractionStore.getState();
   return s.mixed && !s.saved && !s.computing && s.activeLabelId !== null;
 }
+
+// Leaving Tasks mode or the campaign drops a save still out; another campaign
+// also drops the draft, which belonged to one of the old campaign's tasks.
+useCampaignStore.subscribe((state, previous) => {
+  if (state.campaign?.id !== previous.campaign?.id) {
+    useFractionStore.getState().reset();
+  } else if (state.workMode !== previous.workMode && state.workMode !== 'tasks') {
+    useFractionStore.getState().cancelPending();
+  }
+});

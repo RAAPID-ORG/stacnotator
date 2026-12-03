@@ -14,7 +14,7 @@ import { DEFAULT_CONFIDENCE } from '../../taskActions';
 import { ExploreControls } from '../ExploreControls/ExploreControls';
 import { LabelGrid } from './LabelGrid';
 import { FractionLabels } from './FractionLabels';
-import { useFractionStore } from '../../stores/fraction';
+import { fractionScope, useFractionStore } from '../../stores/fraction';
 import { ReviewList } from './ReviewList';
 import { ActionBar, CommentSection, ConfidenceSection, FieldsSection } from './sections';
 import { sectionCellClass, sectionGridClass } from './styles';
@@ -25,7 +25,11 @@ import { useClaims } from './useClaims';
 /** Populates the work-store form from a task's existing annotation by the
  *  current user, or blanks it for a task with none yet. Form values and slice
  *  notes follow with the details (`loadDetailsIntoForm`). */
-function loadTaskIntoForm(task: TaskRow | null, currentUserId: string | null): void {
+function loadTaskIntoForm(
+  campaignId: number,
+  task: TaskRow | null,
+  currentUserId: string | null
+): void {
   const work = useWorkStore.getState();
   const mine = task?.annotations.find((a) => a.created_by_user_id === currentUserId) ?? null;
   work.setSelectedLabelId(mine?.label_id ?? null);
@@ -36,18 +40,29 @@ function loadTaskIntoForm(task: TaskRow | null, currentUserId: string | null): v
   work.setFormValues({});
   work.setSliceNotes({});
   work.setActiveFieldIndex(null);
-  // A mix's probes belong to the task they were placed for.
-  useFractionStore.getState().reset();
+  // A mix's probes belong to the task they were placed for: another task
+  // starts blank, coming back to this one keeps an unsaved draft.
+  useFractionStore.getState().bindTask(fractionScope(campaignId, task?.id ?? null));
 }
 
-function loadDetailsIntoForm(details: TaskOut, currentUserId: string | null): void {
+function loadDetailsIntoForm(
+  campaignId: number,
+  details: TaskOut,
+  currentUserId: string | null
+): void {
   const mine = details.annotations.find((a) => a.created_by_user_id === currentUserId);
   if (!mine) return;
   const work = useWorkStore.getState();
   work.setFormValues(mine.form_values ?? {});
   // Notes drafted while the details loaded win over the stored ones on their slice.
   work.setSliceNotes({ ...toNotes(mine.slice_comments), ...work.sliceNotes });
-  if (mine.label_fractions?.length) useFractionStore.getState().restore(mine.label_fractions);
+  // Only over an untouched form: a label picked or a mix drafted while the
+  // details loaded wins over the stored breakdown.
+  if (mine.label_fractions?.length && work.selectedLabelId === mine.label_id) {
+    useFractionStore
+      .getState()
+      .restore(mine.label_fractions, fractionScope(campaignId, details.id));
+  }
 }
 
 /** Holds the form fields' place while the viewer's stored answers load. */
@@ -102,11 +117,11 @@ export function TaskControls() {
   // still be open when the task changes.
   const drawTask = campaign.settings.task_output === 'draw';
   useEffect(() => {
-    if (!drawTask) loadTaskIntoForm(task, currentUserId);
+    if (!drawTask) loadTaskIntoForm(campaign.id, task, currentUserId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload the form whenever the current task identity or user changes, not on every object replacement or keystroke against it
   }, [task?.id, currentUserId]);
   useEffect(() => {
-    if (!drawTask && details) loadDetailsIntoForm(details, currentUserId);
+    if (!drawTask && details) loadDetailsIntoForm(campaign.id, details, currentUserId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per task: a refetch after a merge must not overwrite edits in progress
   }, [details?.id, currentUserId]);
 

@@ -12,7 +12,7 @@
  * distance share d2 / (d1 + d2) equals the linear mixing fraction, so the
  * estimate is exact for a true two-way mix and degrades gracefully otherwise.
  */
-import type { TimeSeriesData } from '../panels/Timeseries/cache';
+import type { TimeSeriesData } from './timeseries';
 
 /** One colour per chosen label, in the order chosen: the first label is blue,
  *  the second red (crop / non-crop in the typical two-way case). Shared by the
