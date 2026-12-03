@@ -10,6 +10,12 @@ import { useMapFocus } from '../../stores/tasks';
 import { Chart, type ChartPoint } from './TimeseriesChart';
 import { timeSeriesCache, type TimeSeriesData } from './cache';
 import { extractErrorMessage, handleError } from '~/shared/utils/errorHandler';
+import { capitalizeFirst } from '~/shared/utils/utility';
+import type { LonLat } from '~/shared/map/types';
+import { useShallow } from 'zustand/react/shallow';
+import { fractionColor } from '../../campaign/fractions';
+import { useFractionStore } from '../../stores/fraction';
+import { FractionSummary } from '../../components/FractionSummary';
 
 export interface TimeseriesPanelProps {
   window: TimeseriesWindow;
@@ -23,7 +29,11 @@ export interface TimeseriesPanelProps {
  * A probe's suffix is its number alone: the legend repeats every series name
  * once per probe, and spelling out "(probe 2)" each time crowded it out.
  */
-function chartPoints(taskLocation: TimeseriesLocation | null, probes: Probe[]): ChartPoint[] {
+function chartPoints(
+  taskLocation: TimeseriesLocation | null,
+  probes: Probe[],
+  fractionProbes: FractionChartProbe[]
+): ChartPoint[] {
   const points: ChartPoint[] = taskLocation
     ? [{ key: locationKey(taskLocation), location: taskLocation, label: '', probeIndex: null }]
     : [];
@@ -36,7 +46,47 @@ function chartPoints(taskLocation: TimeseriesLocation | null, probes: Probe[]): 
       probeIndex: index,
     });
   });
+  // Several probes can sit on one spot; the chart keys its datasets by location,
+  // so only the first one there is drawn.
+  const seen = new Set(points.map((p) => p.key));
+  for (const probe of fractionProbes) {
+    const location = { lon: probe.at[0], lat: probe.at[1] };
+    const key = locationKey(location);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    points.push({ key, location, label: ` ${probe.name}`, probeIndex: null, color: probe.color });
+  }
   return points;
+}
+
+interface FractionChartProbe {
+  at: LonLat;
+  name: string;
+  color: string;
+}
+
+/** The fraction tool's probes, in their labels' colours, so the annotator can
+ *  judge each reference series against the task's before saving them. */
+function useFractionChartProbes(enabled: boolean): FractionChartProbe[] {
+  const labels = useCampaign().settings.labels;
+  const { mixed, labelIds, probes } = useFractionStore(
+    useShallow((s) => ({ mixed: s.mixed, labelIds: s.labelIds, probes: s.probes }))
+  );
+  return useMemo(() => {
+    if (!enabled || !mixed) return [];
+    const names = new Map(labels.map((l) => [l.id, l.name]));
+    return labelIds.flatMap((labelId, index) =>
+      probes[labelId]
+        ? [
+            {
+              at: probes[labelId],
+              name: capitalizeFirst(names.get(labelId) ?? ''),
+              color: fractionColor(index),
+            },
+          ]
+        : []
+    );
+  }, [enabled, mixed, labelIds, probes, labels]);
 }
 
 export function TimeseriesPanel({ window: tsWindow }: TimeseriesPanelProps) {
@@ -54,9 +104,11 @@ export function TimeseriesPanel({ window: tsWindow }: TimeseriesPanelProps) {
 
   const focus = useMapFocus();
   const probes = useWorkStore((s) => s.probes);
+  const fractionProbes = useFractionChartProbes(!isExplore);
   const points = useMemo(
-    () => chartPoints(isExplore ? null : (focus?.timeseriesLocation ?? null), probes),
-    [isExplore, focus?.timeseriesLocation, probes]
+    () =>
+      chartPoints(isExplore ? null : (focus?.timeseriesLocation ?? null), probes, fractionProbes),
+    [isExplore, focus?.timeseriesLocation, probes, fractionProbes]
   );
   const pointsKey = points.map((p) => p.key).join('|');
 
@@ -170,6 +222,7 @@ export function TimeseriesPanel({ window: tsWindow }: TimeseriesPanelProps) {
       {points.some(({ location }) => 'polygonSample' in location) && (
         <p className="text-[10px] text-neutral-500">{t('timeseries.polygonSample')}</p>
       )}
+      {!isExplore && <FractionSummary compact />}
       {isLoading && (
         <div className="absolute top-2 right-2 z-10">
           <div className="flex items-center gap-1.5 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-md shadow-sm border border-neutral-200">

@@ -716,6 +716,7 @@
   },
   "sliceFallback": "Slice {{number}}",
   "taskActions": {
+    "saveFractionProbes": "Save the fraction probes before submitting a mixed pixel, or turn Mixed pixel off.",
     "taskDeleted": "This task was deleted by an admin. Moving on.",
     "submitFailed": "The task could not be submitted",
     "noTask": "No current task to submit",

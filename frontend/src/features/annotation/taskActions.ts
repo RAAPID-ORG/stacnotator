@@ -3,6 +3,7 @@ import {
   annotateTask,
   deleteAnnotation,
   validateTaskLabel,
+  type LabelFraction,
   type TaskSubmitResponse,
 } from '~/api/client';
 import i18n from '~/shared/i18n';
@@ -24,6 +25,7 @@ import { currentTask, currentTaskDetails, useTasksStore } from './stores/tasks';
 import { usePrefsStore } from './stores/prefs';
 import { forgetTaskActiveMs, readTaskActiveMs } from './taskTiming';
 import { drewFor, useWorkStore } from './stores/work';
+import { fractionsForSubmit } from './stores/fraction';
 
 const t = i18n.getFixedT(null, ['annotation', 'common']);
 
@@ -113,6 +115,9 @@ export interface SubmitParams {
   isSkip?: boolean;
   /** Required for draw tasks; a classify submission's label already says it. */
   outcome?: TaskOutcome;
+  /** A mixed pixel's breakdown from the partial area fraction tool; `labelId`
+   *  is then its largest share. */
+  labelFractions?: LabelFraction[] | null;
 }
 
 export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome> {
@@ -180,6 +185,7 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
         form_values: Object.keys(params.formValues).length ? params.formValues : null,
         slice_comments: params.sliceComments,
         outcome: params.outcome ?? null,
+        label_fractions: params.labelFractions?.length ? params.labelFractions : null,
         imagery_slice_id: imagerySliceId,
         active_ms: activeMs,
       },
@@ -239,6 +245,7 @@ async function run(options: {
   confirmMismatch?: boolean;
   isSkip?: boolean;
   outcome?: TaskOutcome;
+  labelFractions?: LabelFraction[] | null;
 }): Promise<SubmitOutcome> {
   const { catalog } = campaignState();
   const task = currentTask();
@@ -261,6 +268,7 @@ async function run(options: {
     confirmMismatch: options.confirmMismatch,
     isSkip: options.isSkip,
     outcome: options.outcome,
+    labelFractions: options.labelFractions,
   });
 
   const tasks = useTasksStore.getState();
@@ -356,6 +364,13 @@ async function submitWith(isAuthoritative?: boolean): Promise<void> {
     alert(t('taskActions.notAllowed'), 'error');
     return;
   }
+  // Checked before readiness: an unsaved mix has no label selected, which to
+  // the readiness rule reads as "take my label off".
+  const mix = fractionsForSubmit();
+  if (mix.kind === 'blocked') {
+    alert(t('taskActions.saveFractionProbes'), 'error');
+    return;
+  }
   if (!maySubmitTask(readiness)) return;
 
   if (isAuthoritative) {
@@ -370,11 +385,12 @@ async function submitWith(isAuthoritative?: boolean): Promise<void> {
   }
 
   await guarded(async () => {
-    const labelId = useWorkStore.getState().selectedLabelId;
-    const first = await run({ labelId, isAuthoritative });
+    const labelId = mix.kind === 'mix' ? mix.labelId : useWorkStore.getState().selectedLabelId;
+    const labelFractions = mix.kind === 'mix' ? mix.fractions : null;
+    const first = await run({ labelId, isAuthoritative, labelFractions });
     if (first.kind !== 'needsConfirm') return;
     if (await useGlobalLayoutStore.getState().showConfirmDialog(mismatchConfirm())) {
-      await run({ labelId, isAuthoritative, confirmMismatch: true });
+      await run({ labelId, isAuthoritative, labelFractions, confirmMismatch: true });
     }
   });
 }

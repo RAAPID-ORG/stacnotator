@@ -73,6 +73,8 @@ export interface ChartPoint {
   /** Appended to each series name in the legend. */
   label: string;
   probeIndex: number | null;
+  /** A fraction probe's label colour, which outranks the probe palette. */
+  color?: string;
 }
 
 export interface ChartProps {
@@ -162,7 +164,9 @@ export function Chart({ series, points }: ChartProps) {
       const rows = source[ts.id] ?? [];
       const rowMap = new Map(rows.map((r) => [r.time, r]));
       const color =
-        point.probeIndex === null ? COLORS[index % COLORS.length] : probeColor(point.probeIndex);
+        point.color ??
+        (point.probeIndex === null ? COLORS[index % COLORS.length] : probeColor(point.probeIndex));
+      const isProbe = point.probeIndex !== null || point.color !== undefined;
 
       const rawData = labels.map((time) => {
         const row = rowMap.get(time);
@@ -177,7 +181,7 @@ export function Chart({ series, points }: ChartProps) {
       return {
         label: `${ts.name}${point.label}`,
         yAxisID: axisIdFor(axes, ts.index),
-        borderDash: point.probeIndex === null ? [] : SERIES_DASHES[index % SERIES_DASHES.length],
+        borderDash: isProbe ? SERIES_DASHES[index % SERIES_DASHES.length] : [],
         data: finalData,
         borderColor: color,
         backgroundColor: color,
@@ -379,10 +383,12 @@ export function Chart({ series, points }: ChartProps) {
           {points.map(({ point }, group) =>
             series.map((ts, index) => {
               const dsIndex = group * series.length + index;
-              const isProbe = point.probeIndex !== null;
-              const color = isProbe
-                ? probeColor(point.probeIndex ?? 0)
-                : COLORS[index % COLORS.length];
+              const isProbe = point.probeIndex !== null || point.color !== undefined;
+              const color =
+                point.color ??
+                (point.probeIndex !== null
+                  ? probeColor(point.probeIndex)
+                  : COLORS[index % COLORS.length]);
               const isHidden = hiddenDatasets.has(dsIndex);
               const name = `${ts.name}${point.label}`;
               return (

@@ -11,6 +11,7 @@ import { DIGIT_INPUT_TIMEOUT_MS } from '~/shared/utils/constants';
 import { focusFormFieldInput, reveal, revealAndFocus } from './components/FormFields';
 import { commitEdit, deleteSelection } from './drawing';
 import type { Binding } from './hotkeys';
+import { useFractionStore } from './stores/fraction';
 import {
   handleFormFieldKey,
   commentFieldIndex,
@@ -124,8 +125,14 @@ function commitDigits(labels: LabelBase[]): void {
   // The label grid is disabled while a save is out; a pick made then would be
   // dropped when the save moves on to the next task.
   if (!label || useTasksStore.getState().isSubmitting) return;
-  const work = useWorkStore.getState();
-  work.setSelectedLabelId(work.selectedLabelId === label.id ? null : label.id);
+  // A mixed pixel takes several labels: the digit chooses one (or makes it
+  // the label whose probe the next click places) instead of swapping.
+  const fraction = useFractionStore.getState();
+  if (fraction.mixed) fraction.chooseLabel(label.id);
+  else {
+    const work = useWorkStore.getState();
+    work.setSelectedLabelId(work.selectedLabelId === label.id ? null : label.id);
+  }
   reveal(document.querySelector<HTMLElement>(`[data-task-labels] [data-label-id="${label.id}"]`));
 }
 

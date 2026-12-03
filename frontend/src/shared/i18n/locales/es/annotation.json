@@ -721,6 +721,7 @@
   },
   "sliceFallback": "Corte {{number}}",
   "taskActions": {
+    "saveFractionProbes": "Guarda las sondas de fracción antes de enviar un píxel mixto, o desactiva Píxel mixto.",
     "taskDeleted": "Un administrador eliminó esta tarea. Pasamos a la siguiente.",
     "submitFailed": "No se pudo enviar la tarea",
     "noTask": "No hay ninguna tarea actual que enviar",

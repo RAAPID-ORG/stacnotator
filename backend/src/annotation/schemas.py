@@ -47,6 +47,64 @@ def normalize_slice_comments(comments: list[SliceComment] | None) -> list[dict] 
     return [c.model_dump() for c in by_slice.values()] or None
 
 
+class ProbeLocation(BaseModel):
+    """Where a fraction probe was placed, in EPSG:4326."""
+
+    lon: float = Field(ge=-180, le=180)
+    lat: float = Field(ge=-90, le=90)
+
+
+class LabelFraction(BaseModel):
+    """One label's share of a mixed pixel, from the partial area fraction tool.
+
+    The annotator places one probe per chosen label on a spot they judge to be
+    pure; the fraction comes from how close the task point's time series is to
+    each probe's (see the frontend's ``campaign/fractions.ts``). ``distance``
+    keeps the normalised RMS distance the fraction was computed from, so the
+    estimate can be re-derived or audited later.
+    """
+
+    label_id: int
+    fraction: float = Field(ge=0, le=1)
+    probe: ProbeLocation
+    distance: float | None = Field(default=None, ge=0)
+
+
+# Shares are rounded on the client for display; a little slack keeps an honest
+# rounding from being rejected while still catching a broken payload.
+FRACTION_SUM_TOLERANCE = 0.011
+
+
+def normalize_label_fractions(
+    fractions: list[LabelFraction] | None, label_id: int | None
+) -> list[dict] | None:
+    """Validate a fraction breakdown against the label it is submitted with.
+
+    Raises ValueError when the breakdown does not hold together: fewer than two
+    labels (one label is the plain 100% answer and is stored as just the
+    label), a label twice, shares that do not add up to one, or a ``label_id``
+    that is not the largest share. Returns the JSON stored on the annotation,
+    largest share first, or None when there is nothing to store.
+    """
+    if not fractions:
+        return None
+    if label_id is None:
+        raise ValueError("Label fractions need a label: the dominant one")
+    if len(fractions) < 2:
+        raise ValueError("Label fractions need at least two labels")
+    ids = [f.label_id for f in fractions]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Each label may appear only once in the fractions")
+    total = sum(f.fraction for f in fractions)
+    if abs(total - 1) > FRACTION_SUM_TOLERANCE:
+        raise ValueError(f"Label fractions must add up to 1, not {total:.3f}")
+    largest = max(f.fraction for f in fractions)
+    if not any(f.label_id == label_id and f.fraction == largest for f in fractions):
+        raise ValueError("label_id must be the label with the largest fraction")
+    ordered = sorted(fractions, key=lambda f: -f.fraction)
+    return [f.model_dump() for f in ordered]
+
+
 def _wkt(value: Any) -> str:
     """A geometry column as WKT, like every geometry this API hands out."""
     return value if isinstance(value, str) else to_shape(value).wkt
@@ -76,6 +134,7 @@ class AnnotationFromTaskOut(BaseModel):
     imagery_end_date: str | None = None
     slice_comments: list[SliceComment] | None = None
     form_values: dict[str, FormValue] | None = None
+    label_fractions: list[LabelFraction] | None = None
     active_seconds: int | None = None
     # Computed per request from the labelling policy (campaigns/policy.py),
     # never stored. None for standalone annotations.
@@ -232,6 +291,9 @@ class TaskAnswerCreate(_AnnotationFields, _ViewedImagery):
     is_authoritative: bool | None = None
     # Required for draw tasks; a classify submission's label already says it.
     outcome: TaskOutcome | None = None
+    # Set by the partial area fraction tool when the pixel is a mix of labels;
+    # left out when the whole pixel is `label_id`.
+    label_fractions: list[LabelFraction] | None = Field(default=None, max_length=20)
     # Active time the client measured for this task since the last submit. Capped
     # at an hour so a misbehaving client cannot distort the duration statistics.
     active_ms: int | None = Field(default=None, ge=0, le=3_600_000)

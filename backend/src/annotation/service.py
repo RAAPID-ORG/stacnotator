@@ -24,6 +24,7 @@ from src.annotation.schemas import (
     LabelFacet,
     SliceComment,
     TaskAnswerCreate,
+    normalize_label_fractions,
     normalize_slice_comments,
 )
 from src.annotation.sync import (
@@ -335,6 +336,21 @@ def add_annotation_for_task(
     if annotation_create.label_id is not None:
         validate_label_id(campaign, annotation_create.label_id)
 
+    label_fractions = None
+    if annotation_create.label_fractions:
+        if outcome != "labelled":
+            raise HTTPException(
+                status_code=400, detail="Only a labelled answer can carry label fractions"
+            )
+        for fraction in annotation_create.label_fractions:
+            validate_label_id(campaign, fraction.label_id)
+        try:
+            label_fractions = normalize_label_fractions(
+                annotation_create.label_fractions, annotation_create.label_id
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     normalized_form_values = validate_annotation_form_values(
         campaign,
         annotation_create.form_values,
@@ -360,6 +376,8 @@ def add_annotation_for_task(
         is_authoritative=annotation_create.is_authoritative,
     )
     values["outcome"] = outcome
+    # Always written, so resubmitting a single label clears an earlier mix.
+    values["label_fractions"] = label_fractions
     values.update(
         viewed_imagery(db, campaign, {annotation_create.imagery_slice_id})[
             annotation_create.imagery_slice_id

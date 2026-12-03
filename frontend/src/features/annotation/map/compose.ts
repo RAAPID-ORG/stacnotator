@@ -36,6 +36,18 @@ export const CROSSHAIR_LAYER_ID = 'crosshair';
 export const ORIGIN_TASK_LAYER_ID = 'origin-task';
 const DRAFT_LAYER_ID = 'draft';
 export const PROBE_LAYER_ID = 'probe';
+export const FRACTION_PROBE_LAYER_ID = 'fraction-probe';
+
+/** A probe of the partial area fraction tool: one per chosen label, in that
+ *  label's fraction colour, named after it. */
+export interface FractionProbeMarker {
+  labelId: number;
+  at: LonLat;
+  color: string;
+  name: string;
+  /** The label the next map click moves the probe of. */
+  active: boolean;
+}
 
 /** One colour per probe, shared with the chart so a marker and its lines
  *  match. */
@@ -144,6 +156,7 @@ export interface ComposeState extends ImageryNavState {
   activeProbe?: number | null;
   /** Explore marks the task the annotator came from. */
   originTask?: OriginTask | null;
+  fractionProbes?: FractionProbeMarker[];
 }
 
 /** `v` is the version the tiles were fetched at: changing it is what fetches
@@ -427,6 +440,39 @@ export function composeLayers(ctx: ComposeContext, state: ComposeState): LayerSp
             radius: isActive ? 7 : 5,
             fill: { color: probeColor(index) },
             stroke: { color: '#ffffff', width: isActive ? 3 : 1.5 },
+          },
+        };
+      },
+      zIndex: PROBE_Z,
+    });
+  }
+
+  if (!isWindow && state.fractionProbes?.length) {
+    const byId = new Map(state.fractionProbes.map((p) => [`fraction-${p.labelId}`, p]));
+    layers.push({
+      kind: 'features',
+      id: FRACTION_PROBE_LAYER_ID,
+      // A click anywhere places the active label's probe, so the markers
+      // themselves never need to be hit.
+      decorative: true,
+      features: state.fractionProbes.map((p) => ({
+        id: `fraction-${p.labelId}`,
+        geometry: { type: 'Point', coordinates: p.at },
+      })),
+      style: (feature) => {
+        const probe = byId.get(String(feature.id));
+        const color = probe?.color ?? '#737373';
+        return {
+          text: {
+            label: probe?.name ?? '',
+            color,
+            haloColor: '#ffffff',
+            offsetY: -14,
+          },
+          circle: {
+            radius: probe?.active ? 8 : 6,
+            fill: { color },
+            stroke: { color: '#ffffff', width: probe?.active ? 3 : 2 },
           },
         };
       },

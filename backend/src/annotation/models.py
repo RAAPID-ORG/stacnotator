@@ -212,6 +212,11 @@ class Annotation(Base):
     # Shaped by annotation.schemas.SliceComment.
     slice_comments: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     form_values: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # Partial area fractions: how much of the task's pixel each label covers,
+    # with the probe whose time series stood in for that label's pure signal.
+    # NULL when the whole pixel is ``label_id``; otherwise ``label_id`` is the
+    # dominant label. Shaped by annotation.schemas.LabelFraction.
+    label_fractions: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     confidence: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_authoritative: Mapped[bool] = mapped_column(
         sa.Boolean,

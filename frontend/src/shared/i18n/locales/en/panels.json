@@ -40,6 +40,29 @@
     "saveFailed": "Could not save. Check the required questions, then retry.",
     "closeSaveFailed": "Could not save. Retry, or answer what is missing."
   },
+  "fractions": {
+    "toggle": "Mixed pixel",
+    "toggleTitle": "The pixel is a mix of labels: choose several, place a probe on a pure spot for each, and save to estimate the share of each label from the time series",
+    "chooseTitle": "Add this label to the mix",
+    "activateTitle": "Place this label's probe with the next map click",
+    "drop": "Remove {{label}} from the mix",
+    "probePlaced": "probe ✓",
+    "probeMissing": "no probe",
+    "chooseHelp": "Choose two or more labels. One label alone is submitted as 100% of the pixel.",
+    "placeHelp": "Click the map on a pure spot for each label to place its probe. Its time series appears in the timeseries window.",
+    "readyHelp": "Compare the probe lines with the task's in the timeseries window, then save the probes.",
+    "savedHelp": "Shares from the Euclidean distance between the task's time series and each probe's. Edit to move the probes.",
+    "save": "Save probes",
+    "edit": "Edit probes",
+    "placeHint": "Click the map to place the {{label}} probe",
+    "sharedDates_one": "from {{count}} shared date",
+    "sharedDates_other": "from {{count}} shared dates",
+    "errors": {
+      "noTimeseries": "No time series to compare: this campaign or task has none.",
+      "noSharedDates": "Too few dates with clear values at every probe and the task point. Move a probe or show cloudy dates.",
+      "tooFewReferences": "Choose at least two labels."
+    }
+  },
   "probes": {
     "help": "Click the map to place or move the active probe, Shift+click to add another to compare. In Point mode, click a probe to make it active, or click the active one to remove it. Polygons show the mean index of their clear pixels; wholly cloudy observations appear when Remove cloudy is off.",
     "mode": "Probe geometry",

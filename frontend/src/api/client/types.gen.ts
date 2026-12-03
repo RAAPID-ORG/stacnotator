@@ -506,6 +506,10 @@ export type AnnotationFromTaskOut = {
         [key: string]: number | number | string | Array<number> | DateRangeValue;
     } | null;
     /**
+     * Label Fractions
+     */
+    label_fractions?: Array<LabelFraction> | null;
+    /**
      * Active Seconds
      */
     active_seconds?: number | null;
@@ -694,6 +698,10 @@ export type AnnotationOut = {
     form_values?: {
         [key: string]: number | number | string | Array<number> | DateRangeValue;
     } | null;
+    /**
+     * Label Fractions
+     */
+    label_fractions?: Array<LabelFraction> | null;
     /**
      * Active Seconds
      */
@@ -4542,9 +4550,50 @@ export type TaskAnswerCreate = {
      */
     outcome?: 'labelled' | 'skipped' | 'drawn' | 'none_found' | null;
     /**
+     * Label Fractions
+     */
+    label_fractions?: Array<LabelFraction> | null;
+    /**
      * Active Ms
      */
     active_ms?: number | null;
+};
+
+/**
+ * LabelFraction
+ *
+ * One label's share of a mixed pixel, from the partial area fraction tool.
+ */
+export type LabelFraction = {
+    /**
+     * Label Id
+     */
+    label_id: number;
+    /**
+     * Fraction
+     */
+    fraction: number;
+    probe: ProbeLocation;
+    /**
+     * Distance
+     */
+    distance?: number | null;
+};
+
+/**
+ * ProbeLocation
+ *
+ * Where a fraction probe was placed, in EPSG:4326.
+ */
+export type ProbeLocation = {
+    /**
+     * Lon
+     */
+    lon: number;
+    /**
+     * Lat
+     */
+    lat: number;
 };
 
 /**

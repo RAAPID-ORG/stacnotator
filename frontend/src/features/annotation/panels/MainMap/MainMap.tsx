@@ -19,7 +19,10 @@ import {
   annotationsVisibleAt,
   composeLayers,
   type ComposeState,
+  type FractionProbeMarker,
 } from '../../map/compose';
+import { fractionColor } from '../../campaign/fractions';
+import { fractionPlacingProbe, useFractionStore } from '../../stores/fraction';
 import { MapView, type MapAnchor } from '~/shared/map/MapView';
 import { CenterCrosshair } from '../../components/CenterCrosshair';
 import { ProbeModeControl } from '../../components/ProbeModeControl';
@@ -59,6 +62,37 @@ import { usePreloading } from './usePreloading';
 import { useSceneNotice } from './SceneNotice';
 import { useSceneAutoLoad, useSceneSliceLayers } from '../../stores/scenes';
 import { useIsMobile } from '~/shared/utils/useIsMobile';
+
+/** The fraction tool's probes as map markers, in their labels' colours. */
+function useFractionMarkers(): FractionProbeMarker[] | undefined {
+  const campaign = useCampaign();
+  const isTaskMode = useCampaignStore((s) => s.workMode === 'tasks');
+  const { mixed, labelIds, probes, activeLabelId } = useFractionStore(
+    useShallow((s) => ({
+      mixed: s.mixed,
+      labelIds: s.labelIds,
+      probes: s.probes,
+      activeLabelId: s.activeLabelId,
+    }))
+  );
+  return useMemo(() => {
+    if (!isTaskMode || !mixed) return undefined;
+    const names = new Map(campaign.settings.labels.map((l) => [l.id, l.name]));
+    return labelIds.flatMap((labelId, index) =>
+      probes[labelId]
+        ? [
+            {
+              labelId,
+              at: probes[labelId],
+              color: fractionColor(index),
+              name: capitalizeFirst(names.get(labelId) ?? ''),
+              active: labelId === activeLabelId,
+            },
+          ]
+        : []
+    );
+  }, [isTaskMode, mixed, labelIds, probes, activeLabelId, campaign.settings.labels]);
+}
 
 /** Stable empty array: a fresh [] each render would recompose the layers. */
 const EMPTY_PROBES: Probe[] = [];
@@ -335,6 +369,12 @@ function MainMapActions() {
  * moves the marker and refetches.
  */
 function taskProbeClick(event: MapClickEvent): void {
+  // Placing the fraction probes is the step the annotator is on, so a plain
+  // click serves it before the probe tool; Shift still adds a probe.
+  if (!event.shiftKey && fractionPlacingProbe()) {
+    useFractionStore.getState().placeProbe(event.lonLat);
+    return;
+  }
   if (useWorkStore.getState().tool === 'timeseries') handleProbeClick(event);
 }
 
@@ -352,7 +392,20 @@ function AnnotationToolNotice() {
   );
   const labels = useLabels();
   const selectedLabel = labels.find((label) => label.id === selectedLabelId);
+  const fractionLabel = useFractionStore((s) =>
+    s.mixed && !s.saved && !s.computing ? s.activeLabelId : null
+  );
 
+  if (!isExplore && fractionLabel !== null) {
+    const label = labels.find((l) => l.id === fractionLabel);
+    return (
+      <StatusPill>
+        <span data-testid="fraction-probe-hint">
+          {t('fractions.placeHint', { label: capitalizeFirst(label?.name ?? '') })}
+        </span>
+      </StatusPill>
+    );
+  }
   if (tool === 'timeseries') {
     return (
       <StatusPill>
@@ -488,6 +541,7 @@ export function MainMapBody() {
   const lastPoint = Array.isArray(lastProbe) ? lastProbe : undefined;
   const focus = useMapFocus();
   const originTask = useCampaignStore((s) => s.originTask);
+  const fractionProbes = useFractionMarkers();
   const { containerRef, width, height } = useContainerSize();
   const [mapLoading, setMapLoading] = useState(false);
   const foregroundLoading = useForegroundLoading();
@@ -543,6 +597,7 @@ export function MainMapBody() {
       activeProbe,
       probesInteractive,
       originTask,
+      fractionProbes,
     };
     return composeLayers({ catalog, mode, drawsShapes }, state);
   }, [
@@ -559,6 +614,7 @@ export function MainMapBody() {
     activeProbe,
     probesInteractive,
     originTask,
+    fractionProbes,
   ]);
 
   // A fresh tuple each render would restart preloading forever (its enqueue

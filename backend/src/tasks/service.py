@@ -268,6 +268,7 @@ def read_tasks(
             Annotation.imagery_end_date,
             Annotation.slice_comments,
             Annotation.form_values,
+            Annotation.label_fractions,
             Annotation.active_seconds,
         )
         .outerjoin(User, User.id == Annotation.created_by_user_id)

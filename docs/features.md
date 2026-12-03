@@ -146,6 +146,16 @@ Hotkey & Shortcut drive. Complete annotation process can be done without using a
 - Comments/remarks field. In Explore, select a drawn shape with Pan or Edit, enter its comment, and choose **Save changes**.
 - Annotations can be flagged for review (`F`) with a flag comment, filterable in review
 
+### Partial Area Fractions
+
+For a classify task whose pixel is a mix of classes (e.g. part crop, part non-crop):
+
+- Turn on **Mixed pixel** above the labels. One label alone is still submitted as 100% of the pixel.
+- Choose two or more labels (click or number keys). Each one takes a colour, in the order chosen: blue, red, green, ...
+- With a label active, click the map on a spot you take to be pure for it to place its probe. The next label without a probe becomes active, so a pair takes two clicks. Each probe's time series is drawn in the timeseries window in its label's colour, next to the task point's series.
+- **Save probes** when the reference series look right. The task point's series is compared with each probe's by Euclidean distance (root-mean-square over the dates every location has a clear value for, each index scaled by its value range), and each label's share is its inverse distance over the sum of inverse distances. For a two-way mix lying between the two references, that is the linear mixing fraction. The shares show on the chips, under the labels and in the timeseries window. **Edit probes** unlocks them.
+- On submit, the annotation's label is the largest share, and `label_fractions` records each label's fraction, its probe's `lon`/`lat`, and the distance. Exports add a `stacnotator_label_fractions` JSON column (empty for a plain single label). Reopening the task restores the mix and its probes.
+
 ### Undo and Redo
 
 - In Explore mode, buttons in the main map header and `Ctrl/Cmd+Z` undo saved labelling actions; `Ctrl/Cmd+Shift+Z` or `Ctrl+Y` redo them. Text inputs keep their native undo behavior. Task mode has no undo/redo controls or history recording.
