@@ -268,13 +268,14 @@ const MiniMap: React.FC<MiniMapProps> = ({
         {/* Add custom attribution control */}
         <div className="leaflet-bottom leaflet-right">
           <div className="leaflet-control-attribution leaflet-control">
-            &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+            Tiles &copy; <a href="https://www.esri.com">Esri</a>
           </div>
         </div>
 
         <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+          attribution='Tiles &copy; <a href="https://www.esri.com">Esri</a>'
+          maxNativeZoom={16}
           maxZoom={19}
         />
 
