@@ -71,7 +71,7 @@ SENTINEL2_SEARCH_BODY = json.dumps(
             "minzoom": 0,
             "pixel_selection": "median",
         },
-        "filterLang": "cql2-json",
+        "filter-lang": "cql2-json",
         "collections": ["sentinel-2-l2a"],
     }
 )

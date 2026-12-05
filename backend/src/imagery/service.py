@@ -1086,8 +1086,9 @@ def _register_mpc_slice(stac, db_slice, bbox: list[float], search_query: dict | 
         f"{db_slice.start_date}T00:00:00Z",
         f"{db_slice.end_date}T23:59:59Z",
     )
-    if "filterLang" not in search_body:
-        search_body["filterLang"] = "cql2-json"
+    # STAC API only knows "filter-lang"; older stored queries carry "filterLang".
+    legacy_lang = search_body.pop("filterLang", "cql2-json")
+    search_body.setdefault("filter-lang", legacy_lang)
 
     resp = httpx.post(MPC_REGISTER_URL, json=search_body, timeout=30)
     resp.raise_for_status()
