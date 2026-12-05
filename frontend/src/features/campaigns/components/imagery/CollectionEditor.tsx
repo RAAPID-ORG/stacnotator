@@ -60,7 +60,7 @@ export const CollectionEditor = ({
           ...(cc < 100 ? [{ op: '<=', args: [{ property: 'eo:cloud_cover' }, cc] }] : []),
         ],
       },
-      filterLang: 'cql2-json',
+      'filter-lang': 'cql2-json',
     };
   };
 

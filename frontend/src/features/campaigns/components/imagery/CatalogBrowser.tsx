@@ -256,7 +256,7 @@ export const CatalogBrowser = ({
           ...cloudCoverFilter,
         ],
       },
-      filterLang: 'cql2-json',
+      'filter-lang': 'cql2-json',
       sortby: SORTBY_MAP[sort],
     };
   };
