@@ -268,15 +268,13 @@ const MiniMap: React.FC<MiniMapProps> = ({
         {/* Add custom attribution control */}
         <div className="leaflet-bottom leaflet-right">
           <div className="leaflet-control-attribution leaflet-control">
-            &copy; <a href="http://www.openstreetmap.org/copyright">OSM</a>,{' '}
-            <a href="https://carto.com/attributions">CARTO</a>
+            &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
           </div>
         </div>
 
         <TileLayer
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="http://www.openstreetmap.org/copyright">OSM</a>, <a href="https://carto.com/attributions">CARTO</a>'
-          subdomains={['a', 'b', 'c', 'd']}
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           maxZoom={19}
         />
 
