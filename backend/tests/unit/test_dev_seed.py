@@ -39,7 +39,7 @@ def test_seed_search_query_resolves_the_slice_dates():
     )
     body = _resolved_search_body(order, bbox)
     assert body["collections"] == ["sentinel-2-l2a"]
-    assert body["filterLang"] == "cql2-json"
+    assert body["filter-lang"] == "cql2-json"
     assert body["bbox"] == bbox
     assert body["filter"]["args"][0]["args"][1]["interval"] == [
         "2024-01-01T00:00:00Z",
@@ -102,3 +102,14 @@ def test_seed_does_not_report_success_when_registration_fails(status, exception,
     )
     with pytest.raises(exception, match=message):
         _wait_for_registration(db, 3, timeout=0)
+
+
+def test_legacy_filter_lang_key_is_sent_as_filter_dash_lang():
+    order = SimpleNamespace(
+        search_query={"collections": ["landsat-c2-l2"], "filterLang": "cql2-json"},
+        start_date="2024-01-01",
+        end_date="2024-01-31",
+    )
+    body = _resolved_search_body(order, [0, 0, 1, 1])
+    assert "filterLang" not in body
+    assert body["filter-lang"] == "cql2-json"
