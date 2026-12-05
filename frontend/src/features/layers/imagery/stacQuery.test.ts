@@ -39,7 +39,7 @@ describe('buildStacAutoQuery', () => {
     const query = buildStacAutoQuery('sentinel-2-l2a', { maxCloudCover: 20 });
 
     expect(query.collections).toEqual(['sentinel-2-l2a']);
-    expect(query.filterLang).toBe('cql2-json');
+    expect(query['filter-lang']).toBe('cql2-json');
     expect(filterArgs(query)[0]).toEqual({
       op: 'anyinteracts',
       args: [{ property: 'datetime' }, { interval: ['{sliceStart}', '{sliceEnd}'] }],

@@ -463,7 +463,9 @@ def _resolved_search_body(order: MosaicOrder, bbox: list[float]) -> dict:
     _inject_datetime_into_query(
         body, f"{order.start_date}T00:00:00Z", f"{order.end_date}T23:59:59Z"
     )
-    body.setdefault("filterLang", "cql2-json")
+    # STAC API only knows "filter-lang"; older stored queries carry "filterLang".
+    legacy_lang = body.pop("filterLang", "cql2-json")
+    body.setdefault("filter-lang", legacy_lang)
     return body
 
 
