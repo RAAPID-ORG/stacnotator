@@ -173,6 +173,7 @@ export const TaskModeReview = ({
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [matchAllUsers, setMatchAllUsers] = useState(false);
   const [selectedLabelIds, setSelectedLabelIds] = useState<number[]>([]);
   const [selectedConfidences, setSelectedConfidences] = useState<number[]>([]);
   const [flaggedOnly, setFlaggedOnly] = useState(false);
@@ -220,8 +221,10 @@ export const TaskModeReview = ({
       if (statusFilter !== 'all' && task.task_status !== statusFilter) return false;
       if (setFilter !== 'all' && task.task_set_id !== setFilter) return false;
       if (selectedUserIds.length > 0) {
-        const assignments = task.assignments;
-        if (!assignments.some((a) => selectedUserIds.includes(a.user_id))) return false;
+        const assigned = new Set(task.assignments.map((a) => a.user_id));
+        const matches = (id: string) => assigned.has(id);
+        if (!(matchAllUsers ? selectedUserIds.every(matches) : selectedUserIds.some(matches)))
+          return false;
       }
       if (selectedLabelIds.length > 0) {
         const annotations = task.annotations || [];
@@ -281,6 +284,7 @@ export const TaskModeReview = ({
     statusFilter,
     setFilter,
     selectedUserIds,
+    matchAllUsers,
     selectedLabelIds,
     selectedConfidences,
     flaggedOnly,
@@ -570,6 +574,8 @@ export const TaskModeReview = ({
                     selectedUserIds={selectedUserIds}
                     setSelectedUserIds={setSelectedUserIds}
                     currentUserId={currentUser?.id}
+                    matchAll={matchAllUsers}
+                    setMatchAll={setMatchAllUsers}
                   />
                 </div>
 

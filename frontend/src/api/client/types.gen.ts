@@ -927,6 +927,10 @@ export type AssignTasksToUsersRequest = {
         [key: string]: Array<string>;
     } | null;
     /**
+     * Assigned Tasks Role
+     */
+    assigned_tasks_role?: 'reviewer' | 'assignee';
+    /**
      * Task Set Id
      */
     task_set_id?: number | null;
@@ -940,6 +944,10 @@ export type AssignTasksToUsersResult = {
      * Total Assigned
      */
     total_assigned: number;
+    /**
+     * Reviewers Assigned
+     */
+    reviewers_assigned?: number;
 };
 
 /**

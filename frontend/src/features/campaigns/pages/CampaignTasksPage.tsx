@@ -9,7 +9,10 @@ import {
   TaskAssignmentModal,
   type BulkAssignIntent,
 } from '~/features/campaigns/components/settings/TaskAssignmentModal';
-import { AssignSelectedModal } from '~/features/campaigns/components/settings/AssignSelectedModal';
+import {
+  AssignSelectedModal,
+  type AssignedTasksRole,
+} from '~/features/campaigns/components/settings/AssignSelectedModal';
 import {
   ReviewerAssignmentModal,
   type AssignmentPattern,
@@ -299,12 +302,34 @@ export const CampaignTasksPage = () => {
     setShowAssignmentModal(false);
   };
 
-  const handleAssignSelected = async (mapping: Record<number, string[]>) => {
+  const assignedSelectedCount = useMemo(() => {
+    const selected = new Set(assignSelectedTaskIds);
+    return annotationTasks.filter((task) => selected.has(task.id) && task.assignments.length > 0)
+      .length;
+  }, [annotationTasks, assignSelectedTaskIds]);
+
+  const handleAssignSelected = async (
+    mapping: Record<number, string[]>,
+    role: AssignedTasksRole
+  ) => {
     const result = await assignTasks.mutateAsync({
       path,
-      body: { strategy: 'explicit', task_assignments: Object.fromEntries(Object.entries(mapping)) },
+      body: {
+        strategy: 'explicit',
+        task_assignments: Object.fromEntries(Object.entries(mapping)),
+        assigned_tasks_role: role,
+      },
     });
-    showAlert(t('tasksPage.toasts.assigned', { count: result.total_assigned }), 'success');
+    const reviewers = result.reviewers_assigned ?? 0;
+    showAlert(
+      reviewers > 0
+        ? t('tasksPage.toasts.assignedWithReviewers', {
+            assignees: result.total_assigned - reviewers,
+            reviewers,
+          })
+        : t('tasksPage.toasts.assigned', { count: result.total_assigned }),
+      'success'
+    );
     setAssignSelectedTaskIds([]);
   };
 
@@ -448,6 +473,7 @@ export const CampaignTasksPage = () => {
         numTasks={assignSelectedTaskIds.length}
         projectUsers={projectUsers}
         taskIds={assignSelectedTaskIds}
+        assignedTaskCount={assignedSelectedCount}
         onAssign={handleAssignSelected}
         onCancel={() => setAssignSelectedTaskIds([])}
       />
