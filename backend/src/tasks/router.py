@@ -416,8 +416,9 @@ def export_task_assignments(
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("assignments.csv", assignments_df.to_csv(index=False))
-        archive.writestr("users.csv", users_df.to_csv(index=False))
+        # The BOM makes Excel read the file as UTF-8 instead of mangling accents.
+        archive.writestr("assignments.csv", "\ufeff" + assignments_df.to_csv(index=False))
+        archive.writestr("users.csv", "\ufeff" + users_df.to_csv(index=False))
     buffer.seek(0)
 
     return StreamingResponse(
@@ -440,7 +441,7 @@ def import_task_assignments(
     """Import task assignments from a CSV (campaign admins only).
 
     Expects the `assignments.csv` layout from the export: `annotation_number`,
-    `assignees`, and `reviewers` columns (comma-separated usernames). Every username
+    `assignees`, and `reviewers` columns (usernames separated by commas or semicolons). Every username
     must belong to an existing member of this campaign or the whole import is
     rejected. Listed tasks have their assignments replaced; other tasks are
     left untouched.

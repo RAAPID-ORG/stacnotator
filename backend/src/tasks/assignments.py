@@ -1,5 +1,6 @@
 import io
 import random
+import re
 from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -446,7 +447,7 @@ def build_task_assignments_export(
 def _split_names(cell: str | None) -> list[str]:
     if not cell:
         return []
-    return [part.strip() for part in str(cell).split(",") if part.strip()]
+    return [part.strip() for part in re.split("[,;]", str(cell)) if part.strip()]
 
 
 def _fail_import(errors: list[str]) -> None:
@@ -460,7 +461,7 @@ def import_task_assignments(db: Session, campaign_id: int, file_bytes: bytes) ->
     """Replace task assignments/reviewers for a campaign from an uploaded CSV.
 
     The CSV must have `annotation_number`, `assignees`, and `reviewers` columns
-    (comma-separated usernames per cell); any other columns are ignored. Every
+    (usernames separated by commas or semicolons); any other columns are ignored. Every
     referenced username must belong to an existing user who is a member of this
     campaign, or the whole import is rejected with the full list of problems.
 
@@ -468,10 +469,26 @@ def import_task_assignments(db: Session, campaign_id: int, file_bytes: bytes) ->
     was on that task (replace semantics). Tasks absent from the file are left
     untouched.
     """
+    # Excel saves CSV in the system code page and, in locales with a decimal
+    # comma (Spanish among them), with semicolons; both must import.
     try:
-        df = pd.read_csv(io.BytesIO(file_bytes), dtype=str, keep_default_na=False)
+        text = file_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = file_bytes.decode("cp1252", errors="replace")
+    header = text.split("\n", 1)[0]
+    sep = ";" if header.count(";") > header.count(",") else ","
+    try:
+        df = pd.read_csv(io.StringIO(text), sep=sep, dtype=str, keep_default_na=False)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Could not parse CSV: {exc}") from exc
+    # Rows longer than the header make pandas turn the leading columns into an index.
+    if not isinstance(df.index, pd.RangeIndex):
+        raise HTTPException(
+            status_code=400,
+            detail="Could not parse CSV: rows have more values than the header has columns. "
+            "Several names in one cell must be separated by commas inside quotes "
+            '(for example "anna, jperez"); Excel adds the quotes when it saves.',
+        )
 
     missing_columns = _IMPORT_REQUIRED_COLUMNS - set(df.columns)
     if missing_columns:
