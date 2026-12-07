@@ -245,7 +245,11 @@
     "searchPlaceholder": "Search by name or email…",
     "noMatches": "No users match your search",
     "assigning": "Assigning…",
-    "assign": "Assign"
+    "assign": "Assign",
+    "alreadyAssigned_one": "{{count}} of these tasks already has an assignee. Add the selected people to it as:",
+    "alreadyAssigned_other": "{{count}} of these tasks already have an assignee. Add the selected people to them as:",
+    "asReviewer": "Reviewers, who give a second answer to compare",
+    "asAssignee": "Additional assignees, who must all answer before the task is done"
   },
   "taskScope": {
     "allTasks": "All tasks",
@@ -342,7 +346,8 @@
     "previewFixed_other": "<strong>Preview:</strong> Will assign {{count}} tasks to the selected users ({{users}})",
     "assigning": "Assigning...",
     "submit_one": "Assign {{count}} Tasks",
-    "submit_other": "Assign {{count}} Tasks"
+    "submit_other": "Assign {{count}} Tasks",
+    "membersHint": "Only members of this project are listed. To add someone from your organization, add them to the <link>project's members</link> first."
   },
   "policy": {
     "example": "<label>Example:</label> {{example}}",
@@ -603,7 +608,8 @@
       "unassigned_one": "Unassigned all users from {{count}} task",
       "unassigned_other": "Unassigned all users from {{count}} tasks",
       "deleted_one": "{{count}} task deleted successfully",
-      "deleted_other": "{{count}} tasks deleted successfully"
+      "deleted_other": "{{count}} tasks deleted successfully",
+      "assignedWithReviewers": "Assignees added: {{assignees}}. Reviewers added: {{reviewers}}."
     }
   },
   "overview": {

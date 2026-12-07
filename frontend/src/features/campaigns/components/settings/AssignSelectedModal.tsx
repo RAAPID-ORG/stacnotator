@@ -1,18 +1,22 @@
 import { useState, useEffect } from 'react';
 import { Modal } from '~/shared/ui/Modal';
+import { ProjectMembersHint } from './ProjectMembersHint';
 import { useTranslation } from 'react-i18next';
 import type { ProjectUserOut } from '~/api/client';
 import { Button, Input } from '~/shared/ui/forms';
 import { searchUsers } from '~/shared/utils/utility';
 
 type AssignSelectedMode = 'every-user-every-task' | 'distribute-evenly';
+export type AssignedTasksRole = 'reviewer' | 'assignee';
 
 interface Props {
   isOpen: boolean;
   numTasks: number;
   projectUsers: ProjectUserOut[];
   taskIds: number[];
-  onAssign: (mapping: Record<number, string[]>) => Promise<void>;
+  /** How many of the selected tasks already have an assignee. */
+  assignedTaskCount: number;
+  onAssign: (mapping: Record<number, string[]>, role: AssignedTasksRole) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -21,12 +25,14 @@ export const AssignSelectedModal = ({
   numTasks,
   projectUsers,
   taskIds,
+  assignedTaskCount,
   onAssign,
   onCancel,
 }: Props) => {
   const { t } = useTranslation(['campaigns', 'common']);
   const [mode, setMode] = useState<AssignSelectedMode>('every-user-every-task');
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
+  const [role, setRole] = useState<AssignedTasksRole>('reviewer');
   const [userQuery, setUserQuery] = useState('');
   const [assigning, setAssigning] = useState(false);
 
@@ -34,6 +40,7 @@ export const AssignSelectedModal = ({
     if (!isOpen) {
       setMode('every-user-every-task');
       setSelectedUsers([]);
+      setRole('reviewer');
       setUserQuery('');
     }
   }, [isOpen]);
@@ -61,7 +68,7 @@ export const AssignSelectedModal = ({
     if (selectedUsers.length === 0) return;
     try {
       setAssigning(true);
-      await onAssign(buildMapping());
+      await onAssign(buildMapping(), role);
     } finally {
       setAssigning(false);
     }
@@ -111,6 +118,32 @@ export const AssignSelectedModal = ({
           </div>
         </div>
 
+        {assignedTaskCount > 0 && (
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              {t('assignSelected.alreadyAssigned', { count: assignedTaskCount })}
+            </label>
+            <div className="space-y-2">
+              {(['reviewer', 'assignee'] as const).map((value) => (
+                <label
+                  key={value}
+                  className="flex items-center gap-2 cursor-pointer text-sm text-neutral-700"
+                >
+                  <input
+                    type="radio"
+                    name="assign-selected-role"
+                    checked={role === value}
+                    onChange={() => setRole(value)}
+                  />
+                  {value === 'reviewer'
+                    ? t('assignSelected.asReviewer')
+                    : t('assignSelected.asAssignee')}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div>
           <label className="block text-sm font-medium text-neutral-700 mb-2">
             {t('assignSelected.selectUsers')}
@@ -146,6 +179,7 @@ export const AssignSelectedModal = ({
               </label>
             ))}
           </div>
+          <ProjectMembersHint />
         </div>
       </div>
     </Modal>

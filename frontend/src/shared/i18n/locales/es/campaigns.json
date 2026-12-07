@@ -260,7 +260,12 @@
     "searchPlaceholder": "Busca por nombre o correo…",
     "noMatches": "Ningún usuario coincide con tu búsqueda",
     "assigning": "Asignando…",
-    "assign": "Asignar"
+    "assign": "Asignar",
+    "alreadyAssigned_one": "{{count}} de estas tareas ya tiene una persona asignada. Añade a las personas seleccionadas como:",
+    "alreadyAssigned_many": "{{count}} de estas tareas ya tienen una persona asignada. Añade a las personas seleccionadas como:",
+    "alreadyAssigned_other": "{{count}} de estas tareas ya tienen una persona asignada. Añade a las personas seleccionadas como:",
+    "asReviewer": "Revisores, que dan una segunda respuesta para comparar",
+    "asAssignee": "Anotadores adicionales, que deben responder todos antes de que la tarea se complete"
   },
   "taskScope": {
     "allTasks": "Todas las tareas",
@@ -362,7 +367,8 @@
     "assigning": "Asignando...",
     "submit_one": "Asignar {{count}} tarea",
     "submit_many": "Asignar {{count}} tareas",
-    "submit_other": "Asignar {{count}} tareas"
+    "submit_other": "Asignar {{count}} tareas",
+    "membersHint": "Solo aparecen los miembros de este proyecto. Para añadir a alguien de tu organización, agrégalo primero a los <link>miembros del proyecto</link>."
   },
   "policy": {
     "example": "<label>Ejemplo:</label> {{example}}",
@@ -640,7 +646,8 @@
       "unassigned_other": "Se desasignaron todos los usuarios de {{count}} tareas",
       "deleted_one": "Se eliminó {{count}} tarea correctamente",
       "deleted_many": "Se eliminaron {{count}} tareas correctamente",
-      "deleted_other": "Se eliminaron {{count}} tareas correctamente"
+      "deleted_other": "Se eliminaron {{count}} tareas correctamente",
+      "assignedWithReviewers": "Anotadores añadidos: {{assignees}}. Revisores añadidos: {{reviewers}}."
     }
   },
   "overview": {

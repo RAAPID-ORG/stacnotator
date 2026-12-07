@@ -225,6 +225,9 @@ class AssignTasksToUsersRequest(BaseModel):
     user_ids: list[UUID] = []
     user_task_counts: dict[UUID, int] | None = None
     task_assignments: dict[int, list[UUID]] | None = None
+    # How "explicit" adds people to a task that already has an assignee: as a
+    # reviewer (a second opinion) or as one more assignee.
+    assigned_tasks_role: Literal["reviewer", "assignee"] = "assignee"
 
     # Optional scope: restrict the distribution pool to one task set.
     task_set_id: int | None = None
@@ -232,6 +235,7 @@ class AssignTasksToUsersRequest(BaseModel):
 
 class AssignTasksToUsersResult(BaseModel):
     total_assigned: int
+    reviewers_assigned: int = 0
 
 
 class ImportTaskAssignmentsResult(BaseModel):

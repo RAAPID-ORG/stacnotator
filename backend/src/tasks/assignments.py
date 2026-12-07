@@ -172,6 +172,11 @@ def assign_tasks_to_users(
 
     pairs = [(task_id, user_id) for task_id, user_ids in mapping.items() for user_id in user_ids]
     new_pairs = _filter_new_pairs(db, pairs)
+    review_task_ids = (
+        _tasks_with_assignee(db, {task_id for task_id, _ in new_pairs})
+        if req.strategy == "explicit" and req.assigned_tasks_role == "reviewer"
+        else set()
+    )
 
     if new_pairs:
         for task_id, user_id in new_pairs:
@@ -179,12 +184,28 @@ def assign_tasks_to_users(
                 TaskAssignment(
                     task_id=task_id,
                     user_id=user_id,
+                    is_review=task_id in review_task_ids,
                 )
             )
         touch_tasks(db, (task_id for task_id, _ in new_pairs))
         db.commit()
 
-    return AssignTasksToUsersResult(total_assigned=len(new_pairs))
+    return AssignTasksToUsersResult(
+        total_assigned=len(new_pairs),
+        reviewers_assigned=sum(1 for task_id, _ in new_pairs if task_id in review_task_ids),
+    )
+
+
+def _tasks_with_assignee(db: Session, task_ids: set[int]) -> set[int]:
+    if not task_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(TaskAssignment.task_id).where(
+                TaskAssignment.task_id.in_(task_ids), TaskAssignment.is_review.is_(False)
+            )
+        ).all()
+    )
 
 
 def unassign_users_from_tasks(
@@ -543,7 +564,10 @@ def import_task_assignments(db: Session, campaign_id: int, file_bytes: bytes) ->
         if n.lower() in user_by_name and user_by_name[n.lower()].id not in member_ids
     )
     if non_members:
-        errors.append(f"User(s) not a member of this campaign: {non_members}")
+        errors.append(
+            "User(s) not a member of this campaign's project "
+            f"(add them to the project's members first): {non_members}"
+        )
 
     # Per-row semantic checks mirroring the assignment rules.
     for number, assignees, reviewers in parsed:

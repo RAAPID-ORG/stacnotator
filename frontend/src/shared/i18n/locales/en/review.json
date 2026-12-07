@@ -58,7 +58,10 @@
     "selected_other": "{{count}} users selected",
     "allUsers": "All users",
     "clearAll": "Clear all",
-    "noUsers": "No users found"
+    "noUsers": "No users found",
+    "matchAny": "Any",
+    "matchAll": "All",
+    "matchLabel": "Assigned to"
   },
   "export": {
     "title": "Export annotations",

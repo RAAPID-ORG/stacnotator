@@ -62,7 +62,10 @@
     "selected_other": "{{count}} usuarios seleccionados",
     "allUsers": "Todos los usuarios",
     "clearAll": "Borrar todo",
-    "noUsers": "No se encontraron usuarios"
+    "noUsers": "No se encontraron usuarios",
+    "matchAny": "Cualquiera",
+    "matchAll": "Todos",
+    "matchLabel": "Asignadas a"
   },
   "export": {
     "title": "Exportar anotaciones",
