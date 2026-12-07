@@ -131,6 +131,11 @@ interface TaskModeReviewProps {
   onDeleteTasks?: (taskIds: number[], deleteAnnotations: boolean) => Promise<void>;
   onBatchUnassignTasks?: (taskIds: number[]) => Promise<void>;
   onMoveTasks?: (taskIds: number[], taskSetId: number) => Promise<void>;
+  onDuplicateTasks?: (
+    taskIds: number[],
+    taskSetId: number,
+    withAssignments: boolean
+  ) => Promise<void>;
   /** Task sets owned by another feature: tasks may not be moved in or out of them. */
   lockedTaskSetIds?: ReadonlySet<number>;
   onCreateSet?: (name: string) => Promise<number | null>;
@@ -151,6 +156,7 @@ export const TaskModeReview = ({
   onDeleteTasks,
   onBatchUnassignTasks,
   onMoveTasks,
+  onDuplicateTasks,
   lockedTaskSetIds,
   onCreateSet,
   onAssignSelected,
@@ -184,7 +190,7 @@ export const TaskModeReview = ({
   const [deleteAnnotations, setDeleteAnnotations] = useState(false);
   const [isBatchUnassigning, setIsBatchUnassigning] = useState(false);
   const [confirmBatchUnassign, setConfirmBatchUnassign] = useState(false);
-  const [showMoveDialog, setShowMoveDialog] = useState(false);
+  const [setDialogMode, setSetDialogMode] = useState<'move' | 'duplicate' | null>(null);
 
   // Sets a selection may be moved into. The area estimation sample is not one:
   // its tasks are a drawn sample and a task added by hand has no inclusion
@@ -735,10 +741,20 @@ export const TaskModeReview = ({
                   {onMoveTasks && movableSets.length > 1 && (
                     <Button
                       variant="secondary"
-                      onClick={() => setShowMoveDialog(true)}
+                      onClick={() => setSetDialogMode('move')}
                       disabled={selectedTasks.size === 0}
                     >
                       {t('tasks.moveToSet')}
+                    </Button>
+                  )}
+                  {onDuplicateTasks && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setSetDialogMode('duplicate')}
+                      disabled={selectedTasks.size === 0}
+                      data-testid="duplicate-to-set"
+                    >
+                      {t('tasks.duplicateToSet')}
                     </Button>
                   )}
                   {onBatchUnassignTasks && (
@@ -1212,16 +1228,22 @@ export const TaskModeReview = ({
           />
 
           <MoveTasksDialog
-            isOpen={showMoveDialog}
+            isOpen={setDialogMode !== null}
+            mode={setDialogMode ?? 'move'}
             taskSets={movableSets}
             numTasks={selectedTasks.size}
-            onMove={async (taskSetId) => {
-              if (onMoveTasks) await onMoveTasks(Array.from(selectedTasks), taskSetId);
+            onMove={async (taskSetId, withAssignments) => {
+              const taskIds = Array.from(selectedTasks);
+              if (setDialogMode === 'duplicate') {
+                if (onDuplicateTasks) await onDuplicateTasks(taskIds, taskSetId, withAssignments);
+              } else if (onMoveTasks) {
+                await onMoveTasks(taskIds, taskSetId);
+              }
               setSelectedTasks(new Set());
-              setShowMoveDialog(false);
+              setSetDialogMode(null);
             }}
             onCreateSet={async (name) => (onCreateSet ? onCreateSet(name) : null)}
-            onCancel={() => setShowMoveDialog(false)}
+            onCancel={() => setSetDialogMode(null)}
           />
         </>
       )}

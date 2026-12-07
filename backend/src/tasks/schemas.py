@@ -324,6 +324,15 @@ class MoveTasksToSetResult(BaseModel):
     num_moved: int
 
 
+class DuplicateTasksToSetRequest(BaseModel):
+    task_ids: list[int]
+    with_assignments: bool = False
+
+
+class DuplicateTasksToSetResult(BaseModel):
+    num_created: int
+
+
 AssignReviewersRequest = Annotated[
     ReviewShareOfTasks | ReviewNumberOfTasks, Field(discriminator="pattern")
 ]

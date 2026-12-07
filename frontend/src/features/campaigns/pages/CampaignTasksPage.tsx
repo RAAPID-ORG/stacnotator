@@ -38,6 +38,7 @@ import {
   importTasksFromCsvMutation,
   importTasksFromGeojsonMutation,
   moveTasksToSetMutation,
+  duplicateTasksToSetMutation,
   renameTaskSetMutation,
 } from '~/api/queries';
 import { reportedByCaller } from '~/api/queryClient';
@@ -119,6 +120,11 @@ export const CampaignTasksPage = () => {
   const moveTasks = useMutation({
     ...moveTasksToSetMutation(),
     meta: { errorMessage: t('tasksPage.errors.move') },
+    onSuccess: reloadTasksAndSets,
+  });
+  const duplicateTasks = useMutation({
+    ...duplicateTasksToSetMutation(),
+    meta: { errorMessage: t('tasksPage.errors.duplicate') },
     onSuccess: reloadTasksAndSets,
   });
   const assignTasks = useMutation({
@@ -253,6 +259,23 @@ export const CampaignTasksPage = () => {
       {
         onSuccess: () =>
           showAlert(t('tasksPage.toasts.moved', { count: taskIds.length }), 'success'),
+      }
+    );
+  };
+
+  const handleDuplicateTasks = async (
+    taskIds: number[],
+    taskSetId: number,
+    withAssignments: boolean
+  ) => {
+    await duplicateTasks.mutateAsync(
+      {
+        path: { ...path, task_set_id: taskSetId },
+        body: { task_ids: taskIds, with_assignments: withAssignments },
+      },
+      {
+        onSuccess: (result) =>
+          showAlert(t('tasksPage.toasts.duplicated', { count: result.num_created }), 'success'),
       }
     );
   };
@@ -400,6 +423,7 @@ export const CampaignTasksPage = () => {
               onRenameTaskSet={handleRenameTaskSet}
               onDeleteTaskSet={handleDeleteTaskSet}
               onMoveTasks={handleMoveTasks}
+              onDuplicateTasks={handleDuplicateTasks}
               bbox={taskMapBbox}
             />
           ) : (

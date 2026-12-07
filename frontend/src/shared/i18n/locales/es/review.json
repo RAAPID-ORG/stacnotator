@@ -196,6 +196,7 @@
     "sortBy": "Ordenar por",
     "assignSelected": "Asignar selección",
     "moveToSet": "Mover a conjunto",
+    "duplicateToSet": "Duplicar en conjunto",
     "selectToUnassign": "Selecciona tareas para desasignar",
     "noAssignments": "Las tareas seleccionadas no tienen asignaciones",
     "unassigning": "Desasignando…",

@@ -2403,6 +2403,30 @@ export type DeleteTasksRequest = {
 };
 
 /**
+ * DuplicateTasksToSetRequest
+ */
+export type DuplicateTasksToSetRequest = {
+    /**
+     * Task Ids
+     */
+    task_ids: Array<number>;
+    /**
+     * With Assignments
+     */
+    with_assignments?: boolean;
+};
+
+/**
+ * DuplicateTasksToSetResult
+ */
+export type DuplicateTasksToSetResult = {
+    /**
+     * Num Created
+     */
+    num_created: number;
+};
+
+/**
  * FormFieldOption
  */
 export type FormFieldOption = {
@@ -9161,6 +9185,40 @@ export type MoveTasksToSetResponses = {
 };
 
 export type MoveTasksToSetResponse = MoveTasksToSetResponses[keyof MoveTasksToSetResponses];
+
+export type DuplicateTasksToSetData = {
+    body: DuplicateTasksToSetRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: number;
+        /**
+         * Task Set Id
+         */
+        task_set_id: number;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaign_id}/task-sets/{task_set_id}/duplicate-tasks';
+};
+
+export type DuplicateTasksToSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DuplicateTasksToSetError = DuplicateTasksToSetErrors[keyof DuplicateTasksToSetErrors];
+
+export type DuplicateTasksToSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DuplicateTasksToSetResult;
+};
+
+export type DuplicateTasksToSetResponse = DuplicateTasksToSetResponses[keyof DuplicateTasksToSetResponses];
 
 export type ExportTaskAssignmentsData = {
     body?: never;
