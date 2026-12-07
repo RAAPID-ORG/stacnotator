@@ -298,7 +298,8 @@ def _answered_form_field_keys(db: Session, campaign_id: int) -> set[str]:
         db.scalars(
             select(func.distinct(func.jsonb_object_keys(Annotation.form_values))).where(
                 Annotation.campaign_id == campaign_id,
-                Annotation.form_values.isnot(None),
+                # An annotation saved without answers holds JSON null, not SQL NULL.
+                func.jsonb_typeof(Annotation.form_values) == "object",
             )
         ).all()
     )
@@ -343,7 +344,10 @@ def _apply_form_field_changes(db: Session, campaign: Campaign, form_fields: list
     if strip:
         db.execute(
             update(Annotation)
-            .where(Annotation.campaign_id == campaign.id, Annotation.form_values.isnot(None))
+            .where(
+                Annotation.campaign_id == campaign.id,
+                func.jsonb_typeof(Annotation.form_values) == "object",
+            )
             .values(form_values=Annotation.form_values.op("-")(cast(sorted(strip), ARRAY(Text))))
         )
 
