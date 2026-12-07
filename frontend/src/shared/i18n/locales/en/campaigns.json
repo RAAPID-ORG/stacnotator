@@ -194,6 +194,14 @@
     "moving": "Moving…",
     "move": "Move"
   },
+  "duplicateTasks": {
+    "title_one": "Duplicate {{count}} task into a set",
+    "title_other": "Duplicate {{count}} tasks into a set",
+    "description": "Copies the selected locations as new, unlabelled tasks, so they can be annotated again. The originals and their answers stay where they are.",
+    "withAssignments": "Copy assignments and reviewers",
+    "duplicating": "Duplicating…",
+    "duplicate": "Duplicate"
+  },
   "taskLocations": {
     "title_one": "Task Locations ({{count}} total)",
     "title_other": "Task Locations ({{count}} total)"
@@ -581,6 +589,7 @@
       "renameSet": "Failed to rename task set",
       "deleteSet": "Failed to delete task set",
       "move": "Failed to move tasks",
+      "duplicate": "Failed to duplicate tasks",
       "assign": "Failed to assign tasks",
       "unassign": "Failed to unassign tasks",
       "delete": "Failed to delete tasks"
@@ -589,6 +598,8 @@
       "uploaded": "Annotation tasks uploaded successfully",
       "moved_one": "Moved {{count}} task",
       "moved_other": "Moved {{count}} tasks",
+      "duplicated_one": "Duplicated {{count}} task",
+      "duplicated_other": "Duplicated {{count}} tasks",
       "generated_one": "{{count}} tasks generated successfully",
       "generated_other": "{{count}} tasks generated successfully",
       "assignedBulk_one": "{{count}} task assigned successfully",

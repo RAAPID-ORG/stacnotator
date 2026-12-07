@@ -206,6 +206,15 @@
     "moving": "Moviendo…",
     "move": "Mover"
   },
+  "duplicateTasks": {
+    "title_one": "Duplicar {{count}} tarea en un conjunto",
+    "title_many": "Duplicar {{count}} tareas en un conjunto",
+    "title_other": "Duplicar {{count}} tareas en un conjunto",
+    "description": "Copia las ubicaciones seleccionadas como tareas nuevas sin etiquetar, para que se puedan anotar de nuevo. Las originales y sus respuestas no cambian.",
+    "withAssignments": "Copiar asignaciones y revisores",
+    "duplicating": "Duplicando…",
+    "duplicate": "Duplicar"
+  },
   "taskLocations": {
     "title_one": "Ubicaciones de las tareas ({{count}} en total)",
     "title_many": "Ubicaciones de las tareas ({{count}} en total)",
@@ -610,6 +619,7 @@
       "renameSet": "No se pudo renombrar el conjunto de tareas",
       "deleteSet": "No se pudo eliminar el conjunto de tareas",
       "move": "No se pudieron mover las tareas",
+      "duplicate": "No se pudieron duplicar las tareas",
       "assign": "No se pudieron asignar las tareas",
       "unassign": "No se pudieron desasignar las tareas",
       "delete": "No se pudieron eliminar las tareas"
@@ -619,6 +629,9 @@
       "moved_one": "Se movió {{count}} tarea",
       "moved_many": "Se movieron {{count}} tareas",
       "moved_other": "Se movieron {{count}} tareas",
+      "duplicated_one": "Se duplicó {{count}} tarea",
+      "duplicated_many": "Se duplicaron {{count}} tareas",
+      "duplicated_other": "Se duplicaron {{count}} tareas",
       "generated_one": "Se generó {{count}} tarea correctamente",
       "generated_many": "Se generaron {{count}} tareas correctamente",
       "generated_other": "Se generaron {{count}} tareas correctamente",

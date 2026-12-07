@@ -182,6 +182,7 @@
     "sortBy": "Sort by",
     "assignSelected": "Assign selected",
     "moveToSet": "Move to set",
+    "duplicateToSet": "Duplicate to set",
     "selectToUnassign": "Select tasks to unassign",
     "noAssignments": "Selected tasks have no assignments",
     "unassigning": "Unassigning…",

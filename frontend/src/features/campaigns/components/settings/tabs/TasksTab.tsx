@@ -48,6 +48,11 @@ interface Props {
   onRenameTaskSet: (id: number, name: string) => Promise<void>;
   onDeleteTaskSet: (id: number) => Promise<boolean>;
   onMoveTasks?: (taskIds: number[], taskSetId: number) => Promise<void>;
+  onDuplicateTasks?: (
+    taskIds: number[],
+    taskSetId: number,
+    withAssignments: boolean
+  ) => Promise<void>;
   /** Task sets owned by an area estimation design; closed to hand-added tasks. */
   areaEstimationSets?: ReadonlySet<number>;
   bbox?: {
@@ -83,6 +88,7 @@ export const TasksTab: React.FC<Props> = ({
   onRenameTaskSet,
   onDeleteTaskSet,
   onMoveTasks,
+  onDuplicateTasks,
   areaEstimationSets,
   bbox,
 }) => {
@@ -263,6 +269,7 @@ export const TasksTab: React.FC<Props> = ({
           onBatchUnassignTasks={canManage ? handleBatchUnassignTasks : undefined}
           onDeleteTasks={canManage ? handleDeleteTasks : undefined}
           onMoveTasks={canManage && !scopeIsLocked ? onMoveTasks : undefined}
+          onDuplicateTasks={canManage ? onDuplicateTasks : undefined}
           lockedTaskSetIds={areaEstimationSets}
           onCreateSet={canManage ? onCreateSetScoped : undefined}
         />

@@ -35,6 +35,8 @@ from src.tasks.schemas import (
     ClaimNextResponse,
     ClaimTaskResponse,
     DeleteTasksRequest,
+    DuplicateTasksToSetRequest,
+    DuplicateTasksToSetResult,
     ImportTaskAssignmentsResult,
     MoveTasksToSetRequest,
     MoveTasksToSetResult,
@@ -390,6 +392,24 @@ def move_tasks_to_set(
     """Move tasks (batched) into the given task set. All ids must belong to the campaign."""
     num_moved = task_sets.move_tasks_to_set(db, campaign.id, task_set_id, req.task_ids)
     return MoveTasksToSetResult(num_moved=num_moved)
+
+
+@router.post(
+    "/task-sets/{task_set_id}/duplicate-tasks",
+    response_model=DuplicateTasksToSetResult,
+)
+def duplicate_tasks_to_set(
+    campaign_id: int,
+    task_set_id: int,
+    req: DuplicateTasksToSetRequest,
+    db: Session = Depends(get_db),
+    campaign: Campaign = Depends(require_campaign_admin),
+):
+    """Copy tasks into the given set as new tasks, optionally with their assignments."""
+    num_created = task_sets.duplicate_tasks_to_set(
+        db, campaign, task_set_id, req.task_ids, req.with_assignments
+    )
+    return DuplicateTasksToSetResult(num_created=num_created)
 
 
 @router.get("/tasks/assignments/export")
