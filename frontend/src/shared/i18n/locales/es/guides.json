@@ -1,0 +1,634 @@
+{
+  "campaign": {
+    "title": "Configurar una campaña",
+    "summary": "Desde un proyecto vacío hasta anotadores trabajando: qué decidir primero, cada paso del asistente de campañas, cómo añadir y asignar tareas y cómo seguir el progreso. Al final hay configuraciones completas para proyectos habituales.",
+    "sections": {
+      "plan": {
+        "title": "Decide algunas cosas antes de empezar",
+        "body": [
+          "Una campaña es un trabajo de etiquetado: un área, las clases entre las que se elige, las imágenes que se miran y las ubicaciones que se etiquetan, llamadas tareas. Algunas decisiones son difíciles de cambiar cuando la gente ya ha empezado, así que tenlas claras antes de abrir el asistente:"
+        ],
+        "steps": [
+          "Qué es una tarea terminada: una etiqueta por ubicación, como el cultivo en un punto de muestra, o formas dibujadas alrededor de cada ubicación, como los límites de las parcelas. Es el resultado de las tareas y no se puede cambiar después de la primera respuesta.",
+          "Qué clases y preguntas: las etiquetas que eligen los anotadores, si cada una es un punto, un polígono o una línea, y cualquier pregunta adicional, como la fase de crecimiento.",
+          "Qué imágenes y fechas: las imágenes en las que se ve con más claridad lo que etiquetas, en la temporada en la que es más fácil distinguirlo.",
+          "De dónde salen las tareas: un archivo de ubicaciones que ya tienes, o una muestra aleatoria o en cuadrícula que genera la aplicación.",
+          "Quién etiqueta y quién revisa: una persona por tarea, o varias, con revisores, para medir cuánto coinciden."
+        ]
+      },
+      "create": {
+        "title": "Abre el asistente y ponle nombre a la campaña",
+        "body": [
+          "Abre el proyecto y haz clic en Nueva campaña. El asistente tiene cinco pasos: Campaña, Configuración, Imágenes, Series temporales y Crear. No se guarda nada hasta que haces clic en Crear campaña en el último paso. Casi toda la configuración se puede cambiar después en la configuración de la campaña, con algunos límites: las clases se pueden añadir y renombrar, pero no eliminar, y el resultado de las tareas queda fijo cuando empieza el trabajo en las tareas.",
+          "Ponle un nombre que un colega reconozca dentro de unos meses, con el lugar y el año, por ejemplo “Tipos de cultivo - condado de Story, Iowa 2024”."
+        ]
+      },
+      "area": {
+        "title": "Define la región de interés",
+        "body": [
+          "La región de interés es un recuadro que limita dónde se preparan las imágenes y encuadra el mapa. Mantenlo cerca de tus tareas: un recuadro mucho más grande que las tareas hace más lento el registro de las imágenes sin mostrar nada más a los anotadores.",
+          "Busca un país o una región para mover el mapa allí, escribe los cuatro bordes en grados (Oeste y Este son longitudes, Sur y Norte son latitudes) o arrastra el recuadro en el mapa. Arrastra sus esquinas y bordes para cambiar su tamaño, o mantén pulsada Mayús y arrastra para dibujar uno nuevo."
+        ]
+      },
+      "classes": {
+        "title": "Define las clases y las preguntas del formulario",
+        "body": [
+          "Cada clase es una etiqueta que los anotadores pueden elegir. Dale un nombre y una geometría: Punto, Polígono o Línea. La geometría decide qué dibujan los anotadores cuando usan esa etiqueta en una forma, por ejemplo en Explorar o cuando las tareas se completan dibujando formas.",
+          "Añade preguntas de formulario para todo lo que una sola etiqueta no recoge. La siguiente sección las explica.",
+          "El Año de los embeddings satelitales es opcional y experimental. Déjalo vacío salvo que te hayan pedido definirlo."
+        ],
+        "tips": [
+          "Añade una clase como Otro o Dudoso, para que nadie tenga que elegir una etiqueta que sabe que es incorrecta.",
+          "Usa pocas clases. El acuerdo baja cuando las clases son difíciles de distinguir en las imágenes que elegiste."
+        ]
+      },
+      "forms": {
+        "title": "Pregunta más con campos de formulario personalizados",
+        "body": [
+          "En una tarea de clasificación, cada respuesta tiene exactamente una etiqueta de clase. Las preguntas de formulario personalizadas añaden más datos a la misma respuesta: el cultivo en cada fecha, todo lo demás que se ve en el punto, un porcentaje, una fecha o una nota. Los anotadores las ven en el panel de la tarea bajo la etiqueta de clase, en el orden que fijes, y las responden antes de hacer clic en Enviar.",
+          "Añádelas en el paso Configuración del asistente de campaña, o más tarde en Configuración de la campaña > Configuración general > Campos de formulario personalizados. Haz clic en + Añadir campo, escribe el título de la pregunta, elige un tipo. En el asistente, los campos se guardan sobre la marcha; en Configuración de la campaña, haz clic en Guardar campos. Los tipos son:"
+        ],
+        "steps": [
+          "Categoría: elige una opción de una lista.",
+          "Categoría múltiple: marca cualquier número de opciones.",
+          "Número: un número entero o decimal, con un mínimo, un máximo y un paso opcionales. Con un mínimo y un máximo, Mostrar como control deslizante lo dibuja como un control deslizante.",
+          "Texto: texto libre. Activa Varias líneas para notas más largas.",
+          "Fecha y Rango de fechas: un día, o un día de inicio y uno de fin."
+        ],
+        "tips": [
+          "Una etiqueta por fecha: añade una pregunta Categoría por fecha, como Cultivo en mayo y Cultivo en agosto, con las mismas opciones. Usa la etiqueta de clase para la respuesta más importante, como el cultivo de la temporada principal.",
+          "Varias etiquetas para un punto: añade una pregunta Categoría múltiple, como También presente con Árboles, Edificio y Agua.",
+          "Activa Obligatorio cuando toda respuesta etiquetada deba incluir la pregunta. Una tarea omitida no la necesita.",
+          "En una exportación, cada pregunta es su propia columna con el nombre de su título, y las respuestas de Categoría múltiple se unen con punto y coma. Usa títulos cortos y distintos entre sí.",
+          "En las tareas de clasificación, el acuerdo, el estado de las tareas y las estadísticas usan solo la etiqueta de clase. Las respuestas del formulario aparecen en las exportaciones y al revisar una respuesta.",
+          "Cuando una pregunta ya tiene respuestas, no puedes cambiar su tipo ni quitar sus opciones, y eliminar la pregunta elimina sus respuestas."
+        ]
+      },
+      "imagery": {
+        "title": "Añade imágenes y series temporales",
+        "body": [
+          "En el paso Imágenes, añade al menos una fuente de imágenes con Crear fuente; el asistente no crea una campaña sin ella. Los mapas base de apoyo (ESRI World Imagery, OpenTopoMap y Bing Aerial de forma predeterminada) se pueden mostrar en el mapa principal en lugar de las imágenes. Las capas superpuestas, como un mapa de predicciones de un modelo, se pueden añadir cuando la campaña ya existe.",
+          "El paso Series temporales añade gráficos de un índice de vegetación o de agua a lo largo del año en cada tarea. Son opcionales, pero ayudan con los cultivos: la forma en que una parcela reverdece y se seca suele distinguir dos cultivos mejor que cualquier imagen sola."
+        ]
+      },
+      "access": {
+        "title": "Elige quién puede etiquetar qué",
+        "body": [
+          "El paso Crear muestra todo para una última revisión. En Opciones avanzadas, Acceso al etiquetado tiene cinco reglas. Cada regla es una lista de grupos elegidos entre Administradores, Revisores autoritativos, Asignados, Miembros, Cualquiera (visitantes públicos) y Miembros seleccionados, pero no todas las reglas ofrecen todos los grupos: Asignados solo se aplica a las tareas asignadas, y Cualquiera solo está disponible en proyectos públicos y no para completar tareas ni para editar anotaciones de otras personas. Pasa el cursor sobre un grupo para ver a quién incluye. Una regla sin grupos desactiva esa actividad."
+        ],
+        "steps": [
+          "Etiquetado exploratorio: quién puede dibujar y etiquetar en cualquier parte del mapa, fuera de las tareas.",
+          "Tareas sin asignar: quién puede etiquetar una tarea que no está asignada a nadie, y qué etiquetas cuentan para completarla.",
+          "Tareas asignadas: etiquetas adicionales: quién puede añadir una etiqueta a una tarea asignada a otra persona.",
+          "Tareas asignadas: finalización: qué etiquetas cuentan para terminar una tarea asignada, incluidas las revisiones.",
+          "Editar y eliminar anotaciones de otras personas: quién puede cambiar o eliminar anotaciones que no hizo. Cada uno siempre puede cambiar las suyas."
+        ],
+        "tips": [
+          "Si quieres que un grupo recorra una lista de puntos por orden de llegada, deja Miembros en Tareas sin asignar y no asignes nada. Si vas a asignar todas las tareas, esa regla importa poco."
+        ]
+      },
+      "tasks": {
+        "title": "Añade tareas",
+        "body": [
+          "Después de hacer clic en Crear campaña, abre la página Tareas de la campaña. Las tareas pertenecen a conjuntos de tareas. Todas las tareas muestra todos los conjuntos juntos, así que para añadir tareas, abre un conjunto o crea uno con + Nuevo conjunto, y haz clic en Añadir tareas. Hay dos formas de añadirlas:"
+        ],
+        "steps": [
+          "Subir archivo: un CSV con las columnas id, lon y lat para puntos, o un archivo GeoJSON con elementos Point o Polygon. Los id deben ser números y únicos en toda la campaña.",
+          "Generar mediante muestreo: Muestreo aleatorio sitúa un número de puntos (100 de forma predeterminada) dentro de una región, y Muestreo en cuadrícula los coloca a una distancia fija (5 km de forma predeterminada). La región es un archivo de límites que subes, un Shapefile comprimido o un archivo GeoJSON, o el recuadro delimitador de la campaña. Define una semilla aleatoria para obtener los mismos puntos otra vez."
+        ],
+        "tips": [
+          "Para tareas de puntos, define la Extensión de la muestra en Configuración de la campaña > Configuración general: el tamaño del recuadro alrededor de cada punto que cuenta como muestra. Muestra a los anotadores qué píxeles pertenecen al punto. Déjala vacía para tareas de polígonos.",
+          "Para cifras que vas a publicar, como una estimación de áreas, usa una muestra aleatoria o en cuadrícula en lugar de puntos elegidos a mano."
+        ]
+      },
+      "output": {
+        "title": "Elige cómo se completan las tareas",
+        "body": [
+          "En Configuración de la campaña > Configuración general, Las tareas se completan decide qué cuenta como respuesta:"
+        ],
+        "steps": [
+          "Etiquetando la ubicación de la tarea: los anotadores eligen una etiqueta para el punto o el polígono de la propia tarea.",
+          "Dibujando formas a su alrededor: los anotadores dibujan cualquier número de formas etiquetadas cerca de la tarea y después la terminan, o la marcan como Nada aquí."
+        ],
+        "tips": [
+          "No se puede cambiar cuando alguien ya ha etiquetado u omitido una tarea, así que defínelo antes de invitar a los anotadores."
+        ]
+      },
+      "assign": {
+        "title": "Asigna personas y configura revisiones",
+        "body": [
+          "Solo se puede asignar a miembros del proyecto de la campaña, así que primero añade a las personas en Miembros del proyecto. Estar en la organización no basta.",
+          "En la página Tareas puedes combinar varias formas de repartir el trabajo:"
+        ],
+        "steps": [
+          "Asignar todas reparte las tareas que todavía no tiene nadie entre las personas que elijas, a partes iguales o un número fijo por persona.",
+          "Asignar selección da las tareas que marcaste a las personas que elijas.",
+          "Configurar revisiones añade revisores a un porcentaje de las tareas asignadas (Por porcentaje) o a un número fijo de ellas (Número fijo). Elige cuántos revisores tiene cada tarea y el grupo del que salen. Nadie revisa una tarea que etiquetó. Asigna primero las tareas, porque solo las tareas asignadas reciben revisores.",
+          "Para controlarlo todo, exporta las asignaciones como CSV con el botón de importar y exportar que está sobre la tabla, edita las columnas assignees y reviewers e importa el archivo de nuevo."
+        ],
+        "tips": [
+          "Un revisor no aprueba la respuesta de la persona asignada. Etiqueta la tarea por su cuenta y se comparan las dos respuestas: si coinciden, la tarea está Hecha; si no, queda En conflicto.",
+          "Duplicar en conjunto copia las tareas marcadas en otro conjunto como tareas nuevas sin etiquetar. Úsalo para una segunda ronda de etiquetado de los mismos puntos."
+        ]
+      },
+      "guide": {
+        "title": "Escribe una guía de la campaña",
+        "body": [
+          "Los anotadores abren la guía de la campaña con el icono del libro en la barra de herramientas de anotación, o pulsando G. Escríbela en Markdown en Configuración de la campaña > Configuración general > Guía de la campaña.",
+          "Describe cómo se ve cada clase en las imágenes que elegiste y en qué meses, y cómo decidir los casos difíciles, como un recuadro de muestra en el borde de dos parcelas o una ubicación bajo las nubes. Amplíala a medida que los anotadores pregunten, para que todos decidan igual los mismos casos."
+        ]
+      },
+      "annotate": {
+        "title": "Etiqueta en la página Anotar",
+        "body": [
+          "La página Anotar se abre en una tarea. El mapa principal muestra la ubicación de la tarea en las imágenes actuales, las ventanas de alrededor muestran el mismo lugar en otras colecciones, y el panel de la tarea contiene las etiquetas, las preguntas del formulario, un cuadro de comentarios y un control de confianza."
+        ],
+        "steps": [
+          "Mira la ubicación en el mapa principal y compara fechas en las ventanas de imágenes.",
+          "Elige una etiqueta, con un clic o con su tecla numérica, y responde a las preguntas.",
+          "Haz clic en Enviar y se abre la siguiente tarea. Usa Omitir cuando no se pueda juzgar la ubicación, por ejemplo cuando hay nubes en todas las fechas.",
+          "Para etiquetar otra cosa que veas, cambia a Explorar, o pulsa M, y dibújala. Pulsa M otra vez para volver a la tarea."
+        ],
+        "tips": [
+          "El icono del teclado, en el extremo derecho de la barra de herramientas, muestra todos los atajos."
+        ]
+      },
+      "progress": {
+        "title": "Sigue el progreso y el acuerdo",
+        "body": [
+          "La página Tareas muestra cada tarea en el mapa Ubicaciones de las tareas, coloreada según su estado, con el número de tareas de cada estado encima.",
+          "Estadísticas cuenta las anotaciones y los anotadores. Cuando las tareas tienen más de una etiqueta y las respuestas varían, también da el Acuerdo (α), una puntuación en la que 1 significa que todos coinciden; si todas las respuestas son de la misma clase, muestra - en su lugar. Más estadísticas añade el acuerdo entre cada par de anotadores, cuántas veces se usó cada etiqueta y las etiquetas por anotador. Cuando una persona no coincide con las demás, la guía de la campaña suele necesitar una regla más clara.",
+          "Para resolver desacuerdos, filtra la tabla de tareas por En conflicto y recorre esas tareas en la página Anotar con Revisión activada."
+        ]
+      }
+    },
+    "scenarios": {
+      "cropTypes": {
+        "title": "Tipos de cultivo en puntos de muestra",
+        "goal": "Etiquetar el cultivo de 500 puntos aleatorios de un condado durante una temporada, para entrenar y evaluar un mapa de cultivos.",
+        "steps": [
+          "Dibuja la región de interés alrededor del condado y añade las clases Maíz, Soja y Otro como puntos.",
+          "Añade Sentinel-2 para la temporada de cultivo, agrupado por mes con imágenes detalladas semanales, y una serie temporal NDVI del mismo año.",
+          "Deja Las tareas se completan en Etiquetando la ubicación de la tarea y define una extensión de la muestra del tamaño de un píxel de Sentinel-2 (10 m).",
+          "Genera 500 puntos con Muestreo aleatorio dentro del límite del condado y repártelos con Asignar todas.",
+          "Explica en la guía de la campaña cuándo reverdece cada cultivo y cuándo se cosecha."
+        ],
+        "result": "Una etiqueta por punto, lista para exportar como CSV o GeoJSON."
+      },
+      "fieldBoundaries": {
+        "title": "Límites de parcelas",
+        "goal": "Dibujar el contorno de cada parcela alrededor de un conjunto de ubicaciones de muestra.",
+        "steps": [
+          "Añade una clase de tipo Polígono, como Parcela, o una clase Polígono por cultivo.",
+          "Cambia Las tareas se completan a Dibujando formas a su alrededor antes de que nadie empiece.",
+          "Usa las imágenes más nítidas que tengas, como NAIP o los Mapas base de Planet, junto con Sentinel-2 para la temporada, donde las parcelas con cultivos distintos se diferencian entre sí.",
+          "Sube las ubicaciones como un archivo CSV o GeoJSON y asígnalas."
+        ],
+        "result": "Cada tarea contiene los polígonos dibujados a su alrededor, o está marcada como Nada aquí."
+      },
+      "rareObjects": {
+        "title": "Buscar objetos poco frecuentes",
+        "goal": "Marcar cada horno de ladrillos, u otro objeto poco frecuente, de un distrito sin saber de antemano dónde están.",
+        "steps": [
+          "Añade una clase de tipo Punto para el objeto.",
+          "Cubre el distrito con Muestreo en cuadrícula, define la extensión de la muestra igual a la separación de la cuadrícula para que los recuadros se toquen, y cambia Las tareas se completan a Dibujando formas a su alrededor. Así cada tarea es un recuadro que revisar, y los recuadros vacíos se marcan como Nada aquí.",
+          "Si prefieres que la gente busque libremente, permite Miembros en Etiquetado exploratorio y pide que trabajen en Explorar."
+        ],
+        "result": "Un punto por cada objeto encontrado y un registro de qué recuadros se revisaron. En las exportaciones, las etiquetas dibujadas en Explorar tienen el id de tarea vacío."
+      },
+      "doubleLabelling": {
+        "title": "Dos etiquetas por punto, con una puntuación de acuerdo",
+        "goal": "Que dos personas etiqueten cada punto, medir cuánto coinciden y resolver las diferencias.",
+        "steps": [
+          "Añade al equipo en Miembros del proyecto y reparte las tareas con Asignar todas.",
+          "Configura revisiones Por porcentaje al 100 % con 1 revisor por tarea, usando el mismo equipo como grupo de revisores.",
+          "Haz revisora autoritativa a una persona con experiencia en Miembros del proyecto, para que pueda resolver los conflictos con Enviar como autoritativa.",
+          "Sigue el Acuerdo (α) y el acuerdo por pares en Estadísticas, y recorre las tareas En conflicto con Revisión activada."
+        ],
+        "result": "Cada punto tiene dos etiquetas independientes, los conflictos están resueltos y una exportación con Combinar si hay acuerdo da una fila por punto."
+      }
+    }
+  },
+  "imagery": {
+    "title": "Configurar las imágenes",
+    "summary": "Cómo se organizan las imágenes, cómo elegir una fuente y sus fechas, cómo hacer que se vean bien y cómo ponerlas delante de los anotadores. Al final hay configuraciones para situaciones habituales.",
+    "sections": {
+      "concepts": {
+        "title": "Cómo se organizan las imágenes",
+        "body": [
+          "Una fuente es un conjunto de datos, como Sentinel-2. Contiene colecciones, cada una de un periodo, como un mes. Una colección contiene cortes, periodos más cortos, como semanas, que los anotadores recorren. Cada colección tiene además un corte de portada: la imagen que los anotadores ven primero al abrir una tarea.",
+          "Una visualización es una forma de dibujar una fuente, como True Color o NDVI. Cada corte se puede ver con cada una de las visualizaciones de la fuente.",
+          "En las fuentes de un catálogo STAC, cada corte es una búsqueda en el catálogo. El registro convierte cada búsqueda en un mosaico que el servidor de teselas puede dibujar; por eso una fuente nueva tarda un momento en aparecer."
+        ],
+        "onAnnotate": "Las fuentes y visualizaciones aparecen en el menú de capas del mapa principal, las colecciones en el menú de colecciones y los cortes en el menú de cortes. La siguiente sección muestra cada uno."
+      },
+      "choose": {
+        "title": "Elige una fuente",
+        "body": [
+          "Haz clic en Crear fuente en el paso Imágenes del asistente o en Configuración de la campaña > Imágenes. Las fuentes marcadas con MPC vienen de Microsoft Planetary Computer y son las que cargan más rápido."
+        ],
+        "steps": [
+          "Sentinel-2 L2A: imágenes ópticas de 10 m, de todo el mundo, aproximadamente cada 5 días. La mejor opción general.",
+          "Landsat C2 L2: imágenes ópticas de 30 m, de todo el mundo, aproximadamente cada 16 días, con un archivo mucho más largo que Sentinel-2.",
+          "HLS Sentinel-2 (S30) y HLS Landsat (L30): Sentinel-2 y Landsat ajustados para coincidir entre sí a 30 m. Añade los dos para tener imágenes más frecuentes.",
+          "NAIP: imágenes aéreas de Estados Unidos a 1 m o más detalle, tomadas cada pocos años.",
+          "Sentinel-1 GRD: radar, que ve a través de las nubes. Útil para detectar cambios e inundaciones.",
+          "Copernicus DEM 30m: elevación, sin fechas.",
+          "Mapas base de Planet e Imágenes diarias de Planet: imágenes comerciales de alta resolución que necesitan una clave de API de Planet.",
+          "Personalizada (otra): tu propio catálogo STAC, o URLs de teselas XYZ."
+        ]
+      },
+      "dates": {
+        "title": "Elige fechas, nubes y agrupación",
+        "body": [
+          "Qué imágenes usar define los meses que cubre la fuente, del Mes de inicio al Mes de fin (incluido), y la nubosidad máxima que puede tener una imagen.",
+          "El patrón de agrupación decide cómo se divide ese periodo. Agrupar por mes con imágenes detalladas semanales, por ejemplo, crea una colección por mes con un corte por semana. Ajusta la agrupación a la velocidad con la que cambia lo que etiquetas: cortes semanales para cultivos en la temporada de crecimiento, mosaicos mensuales o anuales para cambios más lentos.",
+          "El resumen de abajo muestra cuántas colecciones y cortes obtendrás, y el botón Generar los crea."
+        ],
+        "tips": [
+          "Cada corte es una búsqueda y un mosaico distintos. Cientos de cortes hacen más lento el registro y dan a los anotadores más fechas que recorrer, así que usa la agrupación más amplia que todavía muestre lo que necesitas."
+        ],
+        "onAnnotate": "Cada colección se convierte en una entrada del menú de colecciones y de la línea de tiempo, y puede tener su propia ventana junto al mapa principal. Cada corte se convierte en una entrada del menú de cortes, y los anotadores los recorren con A y D."
+      },
+      "visualization": {
+        "title": "Haz que las imágenes se vean bien",
+        "body": [
+          "Parte de un ajuste predefinido (True Color, False Color (Vegetation), Agriculture, SWIR, Geology o NDVI) o elige Personalizada. Una visualización es RGB, tres bandas dibujadas como rojo, verde y azul, o de una banda, una banda o una fórmula dibujada con una escala de colores.",
+          "False Color (Vegetation) muestra la vegetación sana en rojo intenso y suele ser más fácil de leer que True Color para cultivos y bosques.",
+          "Las Opciones avanzadas controlan cómo se convierten los valores en colores:"
+        ],
+        "steps": [
+          "Reescalado: los valores que se dibujan en negro y en blanco, como 0,3000 para Sentinel-2. Una imagen toda negra o toda blanca casi siempre tiene un rango que no se ajusta a los datos.",
+          "Valor sin datos: un valor que se dibuja transparente. Es 0 para Landsat C2 L2 y Sentinel-2 L2A.",
+          "Fórmula de color: brillo, contraste y saturación, como gamma RGB 3.5, saturation 1.7.",
+          "Capa de máscara y Valores de máscara: ocultan píxeles usando una banda de clasificación, como la banda SCL de Sentinel-2 con los valores 0, 1, 8, 9, 10 para quitar nubes y datos ausentes."
+        ],
+        "tips": [
+          "Cuando el catálogo lo permite, una visualización también puede usar un método de composición distinto de Primer píxel válido, como la Mediana. La composición y las máscaras las sirve el servidor de teselas propio en lugar de MPC, así que cargan unas diez veces más lento."
+        ],
+        "onAnnotate": "Cada visualización aparece bajo su fuente en el menú de capas, y Shift+I las recorre. Con imágenes STAC, los anotadores pueden ajustar la que están viendo con Ajustar visualización (K)."
+      },
+      "cover": {
+        "title": "Elige el corte de portada",
+        "body": [
+          "Cuando los anotadores abren una tarea, ven primero una imagen de cada colección: su corte de portada. Hay dos opciones:"
+        ],
+        "steps": [
+          "Elegir un corte existente como portada: normalmente el primer corte. Es rápido y no necesita trabajo adicional.",
+          "Generar una portada nueva que abarque toda la ventana: un mosaico adicional de todo el periodo de la colección, que toma primero las imágenes con menos nubes. Rellena los huecos que dejan las nubes en las semanas sueltas."
+        ],
+        "tips": [
+          "Genera una portada nueva en regiones y temporadas nubosas. Elige un corte existente cuando la mayoría de las imágenes están despejadas."
+        ],
+        "onAnnotate": "Al abrir una tarea, el mapa principal y cada ventana de colección muestran primero el corte de portada. Una portada generada se salta al avanzar con A y D, pero sigue en el menú de cortes."
+      },
+      "basemaps": {
+        "title": "Mapas base y capas superpuestas",
+        "body": [
+          "Los mapas base de apoyo se pueden mostrar en el mapa principal en lugar de las imágenes: ESRI World Imagery, OpenTopoMap y Bing Aerial de forma predeterminada. Dan un contexto nítido, pero no sabes cuándo se tomaron, así que no los uses para juzgar qué había en una temporada concreta.",
+          "Para añadir tu propio mapa base, escribe su URL XYZ. Si el proveedor necesita una clave, pon {api_key} en la URL donde va la clave y escribe la clave. Se guarda cifrada y nunca se envía a los anotadores.",
+          "Las capas superpuestas se dibujan encima de las imágenes: capas ráster como Cloud Optimized GeoTIFF (COG), como predicciones de un modelo, y capas vectoriales como PMTiles, como límites de parcelas. Añádelas en Configuración de la campaña > Imágenes cuando la campaña ya exista."
+        ],
+        "onAnnotate": "Los mapas base aparecen al final del menú de capas, y elegir uno sustituye las imágenes en el mapa principal. Cuando una campaña tiene superposiciones, unos botones de la cabecera las activan: O para capas ráster y V para capas vectoriales."
+      },
+      "registration": {
+        "title": "El registro y la edición de una fuente",
+        "body": [
+          "Haz clic en una fuente en Configuración de la campaña > Imágenes para editarla. La parte superior del diálogo muestra cuántos cortes están registrados. Una campaña nueva no se puede anotar hasta que se registran sus primeras imágenes; después, se puede seguir trabajando mientras una fuente se registra de nuevo, y sus imágenes aparecen cuando están listas.",
+          "Volver a registrar imágenes ejecuta de nuevo las búsquedas de la fuente. Úsalo cuando las imágenes de MPC dejan de cargar porque su registro caducó, o para incorporar imágenes publicadas desde entonces.",
+          "El Zoom predeterminado es el nivel con el que se abren los mapas. El Zoom nativo máximo es el nivel a partir del cual las teselas se amplían en lugar de pedirse con más detalle. La Retícula marca el centro del mapa.",
+          "Opciones de visualización muestra las visualizaciones de la fuente: + Añadir crea una, y el lápiz edita una. Configuración de búsqueda · todas las colecciones cambia la búsqueda de todas las colecciones a la vez. Para cambiar una sola colección, haz clic en ella."
+        ]
+      },
+      "layout": {
+        "title": "Muestra la fuente a los anotadores",
+        "body": [
+          "Una fuente guardada no aparece en la página Anotar hasta que forma parte de una vista. En la página Anotar, haz clic en Editar diseño y, en Vistas, marca la fuente en Fuentes en esta vista. Este cambio se comparte con todos los anotadores y se guarda al momento.",
+          "Las vistas permiten ofrecer varias combinaciones, como una con Sentinel-2 y otra con NAIP. Los anotadores cambian entre ellas en la barra de herramientas.",
+          "Si la ventana de una fuente aparece en Paneles ocultos, haz clic en ella para devolverla y guarda el diseño con Guardar como predeterminado."
+        ]
+      },
+      "timeseries": {
+        "title": "Añade series temporales",
+        "body": [
+          "Una serie temporal representa un índice en cada tarea a lo largo del año. En Configuración de la campaña > Series temporales, o en el paso Series temporales del asistente, haz clic en + Añadir serie y elige una fuente de datos: Sentinel-2 (desde 2017, 10 m), Landsat (desde 1984, 30 m) o MODIS (desde 2000, 250 m, solo con las bandas roja e infrarroja cercana).",
+          "Los índices son NDVI, EVI2, GCVI, NDMI, TCW, NBR, MNDWI y NDRE. Cada panel es una ventana de gráfico en la página Anotar y puede contener varias series, como el NDVI de Sentinel-2 y el de Landsat. + Añadir panel crea otra ventana.",
+          "Las series temporales se calculan con Google Earth Engine cuando un anotador abre una tarea."
+        ]
+      },
+      "browsing": {
+        "title": "Lo que ven los anotadores en la página Anotar",
+        "body": [
+          "Todo lo que configuras en esta guía acaba en la cabecera del mapa principal. De izquierda a derecha: el menú de capas (fuente y visualización), el menú de colecciones y el menú de cortes. Haz clic en cada uno para cambiar.",
+          "La línea de tiempo, junto al mapa principal o debajo según el diseño, muestra las colecciones de la fuente por fecha, y los botones de flecha del mapa recorren los cortes. Las ventanas alrededor del mapa principal muestran el mismo lugar en otras colecciones, para que los anotadores comparen fechas lado a lado.",
+          "Con imágenes STAC, los anotadores pueden ajustar la visualización actual con Ajustar visualización, o K. Las imágenes añadidas desde una URL de teselas no se pueden ajustar así. Sus cambios se guardan en su navegador y solo ellos los ven. Los administradores también tienen Guardar para todos…, que cambia la visualización para toda la campaña."
+        ]
+      },
+      "troubleshooting": {
+        "title": "Cuando las imágenes no aparecen o no se ven bien",
+        "body": [
+          "La mayoría de los problemas tienen una de tres causas: la fuente no está en una vista, el rango de reescalado no se ajusta a los datos o hay que volver a registrar las imágenes. Las preguntas de abajo explican cada una."
+        ]
+      }
+    },
+    "scenarios": {
+      "cropCalendar": {
+        "title": "Seguir un calendario de cultivos",
+        "goal": "Distinguir cultivos por cómo cambian a lo largo de una temporada.",
+        "steps": [
+          "Añade Sentinel-2 desde la siembra hasta la cosecha, agrupado por mes con imágenes detalladas semanales.",
+          "Usa True Color y False Color (Vegetation), y NDVI como una sola banda.",
+          "Añade una serie temporal NDVI de Sentinel-2 del mismo año.",
+          "Indica en la guía de la campaña qué meses muestran mejor cada cultivo."
+        ],
+        "result": "Los anotadores ven cada mes de un vistazo, recorren las semanas cuando lo necesitan y consultan la curva NDVI cuando las imágenes no son claras."
+      },
+      "cloudyTropics": {
+        "title": "Regiones nubosas",
+        "goal": "Obtener imágenes útiles donde las nubes cubren la mayoría de las fechas sueltas.",
+        "steps": [
+          "Agrupa por mes con mosaicos mensuales, para que cada imagen combine un mes de fechas.",
+          "Enmascara las nubes con la banda SCL y usa el método de composición Mediana, aceptando una carga más lenta.",
+          "Añade Sentinel-1 como segunda fuente, porque el radar ve a través de las nubes."
+        ],
+        "result": "Menos huecos y teselas nubosas, con el radar como alternativa donde las imágenes ópticas siempre tienen nubes."
+      },
+      "smallFeatures": {
+        "title": "Elementos pequeños",
+        "goal": "Etiquetar cosas de pocos metros, como parcelas pequeñas, edificios o árboles sueltos.",
+        "steps": [
+          "En Estados Unidos, añade NAIP.",
+          "En otros lugares, añade los Mapas base de Planet (mensuales, de todo el mundo) con tu clave de API de Planet, o las Imágenes diarias de Planet para fechas concretas.",
+          "Mantén Sentinel-2 como segunda fuente para fechar lo que ves, y el mapa base ESRI World Imagery como contexto."
+        ],
+        "result": "Imágenes lo bastante nítidas para dibujar elementos pequeños, con una fuente fechada al lado."
+      },
+      "multiYear": {
+        "title": "Cambios a lo largo de varios años",
+        "goal": "Ver qué cambió en cada ubicación de un año a otro, por ejemplo la pérdida de bosque.",
+        "steps": [
+          "Añade Landsat C2 L2 para tener un registro largo, o Sentinel-2 desde 2017, con meses que abarquen todos los años y Agrupar por año con mosaicos anuales.",
+          "Define un límite de nubosidad bajo, para que la imagen de cada año sea lo más despejada posible.",
+          "Añade una serie temporal NBR o NDVI de Landsat."
+        ],
+        "result": "Una imagen despejada por año en las ventanas y un gráfico que muestra cuándo ocurrió el cambio."
+      },
+      "ownData": {
+        "title": "Tus propias imágenes y resultados de modelos",
+        "goal": "Mostrar imágenes de dron, un mosaico comercial o las predicciones de un modelo.",
+        "steps": [
+          "Si las imágenes están en un catálogo STAC, elige Personalizada (otra), después Sí: mis imágenes están en un catálogo STAC, y escribe la URL del catálogo. Los catálogos distintos de MPC los sirve el servidor de teselas propio.",
+          "Si tienes URLs de teselas, elige No: tengo URLs de teselas XYZ. Una fuente puede contener varias colecciones, como una por año.",
+          "Añade las predicciones del modelo como capa ráster (COG) y los límites como capa vectorial (PMTiles) en Capas superpuestas, en Configuración de la campaña > Imágenes."
+        ],
+        "result": "Tus imágenes se recorren como cualquier otra fuente, con las predicciones dibujadas encima."
+      }
+    }
+  },
+  "figures": {
+    "campaign-name": {
+      "alt": "El primer paso del asistente de campañas con el nombre de la campaña escrito",
+      "caption": "Paso 1 del asistente de campañas.",
+      "callouts": ["Nombre de la campaña"]
+    },
+    "campaign-area": {
+      "alt": "El editor de la región de interés con un recuadro sobre el condado de Story, Iowa",
+      "caption": "La región de interés, en el paso Configuración del asistente.",
+      "callouts": [
+        "Busca un país o una región",
+        "Los bordes del recuadro, en grados",
+        "Arrastra el recuadro o sus bordes, o arrastra con Mayús para dibujar uno nuevo"
+      ]
+    },
+    "campaign-classes": {
+      "alt": "Las clases Maíz, Soja y Otro, y una pregunta de formulario con opciones",
+      "caption": "Clases y una pregunta adicional del formulario.",
+      "callouts": [
+        "Nombre de la clase",
+        "Geometría: Punto, Polígono o Línea",
+        "Añadir otra clase",
+        "Título de la pregunta",
+        "Obligatorio: toda respuesta debe incluir esta pregunta",
+        "Las opciones entre las que eligen los anotadores"
+      ]
+    },
+    "campaign-access": {
+      "alt": "Las reglas de acceso al etiquetado con los grupos marcados en cada regla",
+      "caption": "Acceso al etiquetado, en Opciones avanzadas del paso Crear del asistente.",
+      "callouts": [
+        "Etiquetado exploratorio: quién puede dibujar fuera de las tareas",
+        "Tareas sin asignar: quién puede etiquetar tareas que no están asignadas a nadie"
+      ]
+    },
+    "imagery-step": {
+      "alt": "El paso Imágenes con una fuente Sentinel-2, tres mapas base y la sección de capas superpuestas",
+      "caption": "El paso Imágenes del asistente.",
+      "callouts": [
+        "Una fuente de imágenes",
+        "Crear fuente",
+        "Mapas base de apoyo, mostrados en el mapa principal en lugar de las imágenes",
+        "Capas superpuestas, que se añaden cuando la campaña ya existe"
+      ]
+    },
+    "imagery-tab": {
+      "alt": "La pestaña Imágenes de la configuración de la campaña con tres fuentes",
+      "caption": "Configuración de la campaña > Imágenes.",
+      "callouts": [
+        "Una fuente: haz clic en ella para editarla",
+        "Crear fuente",
+        "Mapas base de apoyo",
+        "Capas superpuestas: capas ráster (COG) y capas vectoriales (PMTiles)"
+      ]
+    },
+    "campaign-guide-editor": {
+      "alt": "El editor de la guía de la campaña con texto en Markdown que describe cada cultivo",
+      "caption": "La guía de la campaña, en Configuración de la campaña > Configuración general.",
+      "callouts": ["La guía, escrita en Markdown"]
+    },
+    "campaign-task-output": {
+      "alt": "El ajuste Las tareas se completan",
+      "caption": "El resultado de las tareas, en Configuración de la campaña > Configuración general.",
+      "callouts": ["Qué completa una tarea"]
+    },
+    "tasks-add": {
+      "alt": "El diálogo Añadir tareas con la opción Subir archivo",
+      "caption": "Añadir tareas a un conjunto de tareas.",
+      "callouts": [
+        "Subir archivo: CSV o GeoJSON",
+        "Generar mediante muestreo",
+        "El archivo que se sube"
+      ]
+    },
+    "tasks-sampling": {
+      "alt": "Las opciones de muestreo: aleatorio o en cuadrícula, y la región en la que se muestrea",
+      "caption": "Generar tareas mediante muestreo aleatorio o en cuadrícula.",
+      "callouts": []
+    },
+    "tasks-assign": {
+      "alt": "La tabla de tareas con sus casillas de selección y los botones de asignación",
+      "caption": "La tabla de tareas de la página Tareas.",
+      "callouts": [
+        "Marca tareas para actuar sobre ellas",
+        "Asignar selección",
+        "Duplicar en conjunto: copia tareas para otra ronda",
+        "Asignar todas",
+        "Configurar revisiones"
+      ]
+    },
+    "tasks-reviews": {
+      "alt": "El diálogo para configurar las revisiones de las tareas",
+      "caption": "Configurar revisiones.",
+      "callouts": [
+        "Revisar un porcentaje de las tareas o un número fijo",
+        "Revisores por tarea",
+        "El grupo de revisores"
+      ]
+    },
+    "tasks-progress": {
+      "alt": "El mapa de ubicaciones de las tareas con el número de tareas por estado",
+      "caption": "Ubicaciones de las tareas, coloreadas según su estado.",
+      "callouts": ["Tareas por estado", "Dónde están las tareas"]
+    },
+    "tasks-statistics": {
+      "alt": "Las estadísticas de la campaña con el acuerdo entre cada par de anotadores",
+      "caption": "Estadísticas, con Más estadísticas abierto.",
+      "callouts": [
+        "Anotaciones, anotadores y Acuerdo (α)",
+        "El acuerdo entre cada par de anotadores"
+      ]
+    },
+    "annotate": {
+      "alt": "La página Anotar con el mapa principal, el panel de la tarea y ventanas de imágenes de otros meses",
+      "caption": "La página Anotar.",
+      "callouts": [
+        "Tareas o Explorar",
+        "El mapa principal",
+        "Etiquetas, con sus teclas numéricas",
+        "Enviar",
+        "El mismo lugar en otra colección",
+        "La guía de la campaña (G)"
+      ]
+    },
+    "annotate-imagery": {
+      "alt": "Los controles de imágenes en la cabecera del mapa principal",
+      "caption": "Controles de imágenes en la página Anotar.",
+      "callouts": ["Fuente y visualización", "Corte", "La ventana de otra colección"]
+    },
+    "edit-layout": {
+      "alt": "El panel Editar diseño con las fuentes de la vista predeterminada marcadas",
+      "caption": "El panel Editar diseño de la página Anotar.",
+      "callouts": ["Las vistas y las fuentes de cada una", "Paneles ocultos", "Guardar"]
+    },
+    "source-chooser": {
+      "alt": "La lista de fuentes de imágenes entre las que elegir",
+      "caption": "Elegir una fuente de imágenes.",
+      "callouts": [
+        "Personalizada (otra): tu propio catálogo STAC o teselas XYZ",
+        "Sentinel-2 L2A",
+        "MPC: servida por Microsoft Planetary Computer"
+      ]
+    },
+    "source-dates": {
+      "alt": "Los ajustes de fechas, nubosidad y agrupación de una fuente Sentinel-2",
+      "caption": "Fechas, nubes y agrupación de una fuente Sentinel-2.",
+      "callouts": [
+        "Cómo se sirven las teselas de MPC",
+        "Mes de inicio y de fin",
+        "Nubosidad máxima",
+        "Patrón de agrupación",
+        "Generar las colecciones"
+      ]
+    },
+    "source-visualization": {
+      "alt": "Una visualización True Color con sus bandas roja, verde y azul",
+      "caption": "Una visualización.",
+      "callouts": [
+        "Nombre de la visualización",
+        "Ajustes predefinidos",
+        "Una banda o RGB",
+        "Recurso y banda del canal rojo"
+      ]
+    },
+    "visualization-advanced": {
+      "alt": "Las opciones avanzadas de una visualización: reescalado, sin datos, fórmula de color y máscara",
+      "caption": "Opciones avanzadas de una visualización.",
+      "callouts": ["Reescalado", "Valor sin datos", "Fórmula de color", "Capa de máscara"]
+    },
+    "cover-slice": {
+      "alt": "Las opciones del corte de portada con una vista previa de enero y febrero de 2024",
+      "caption": "Opciones del corte de portada, con una vista previa de las primeras colecciones.",
+      "callouts": [
+        "Una colección (un mes)",
+        "Su corte de portada",
+        "Un corte semanal",
+        "Elegir un corte existente como portada",
+        "Generar una portada nueva que abarque toda la ventana"
+      ]
+    },
+    "edit-source": {
+      "alt": "El diálogo para editar una fuente con el estado del registro, el zoom, las visualizaciones y las colecciones",
+      "caption": "Editar una fuente en Configuración de la campaña > Imágenes.",
+      "callouts": [
+        "Estado del registro y Volver a registrar imágenes",
+        "Zoom predeterminado, zoom nativo máximo y retícula",
+        "Visualizaciones",
+        "Configuración de búsqueda de todas las colecciones",
+        "Colecciones: haz clic en una para cambiar solo esa"
+      ]
+    },
+    "timeseries": {
+      "alt": "La pestaña Series temporales con una serie NDVI y el formulario para añadir otra",
+      "caption": "Series temporales, en Configuración de la campaña > Series temporales.",
+      "callouts": ["Una serie", "Fuente de datos", "Añadir serie", "Añadir panel"]
+    },
+    "form-fields-editor": {
+      "alt": "Campos de formulario personalizados en la configuración de la campaña, con tres preguntas",
+      "caption": "Las preguntas para una etiqueta por fecha en la configuración de la campaña: una pregunta Categoría por fecha y una pregunta Categoría múltiple.",
+      "callouts": [
+        "Título de la pregunta, que también da nombre a la columna de la exportación",
+        "Obligatorio: hay que responderla para poder enviar una etiqueta",
+        "Una pregunta Categoría múltiple: los anotadores pueden marcar varias opciones"
+      ]
+    },
+    "form-fields-annotate": {
+      "alt": "El panel de la tarea en la página Anotar con la etiqueta de clase y cuatro preguntas de formulario",
+      "caption": "Las mismas preguntas en la página Anotar. Aparecen en el panel de la tarea bajo la etiqueta de clase, y un asterisco marca las obligatorias.",
+      "callouts": [
+        "La etiqueta de clase, que toda respuesta de clasificación necesita",
+        "Cultivo en mayo: una pregunta Categoría, una opción",
+        "Cultivo en agosto: las mismas opciones para la segunda fecha",
+        "También presente: una pregunta Categoría múltiple, con varias opciones marcadas",
+        "Notas: una pregunta Texto"
+      ]
+    },
+    "annotate-map-controls": {
+      "alt": "El mapa principal en la página Anotar con los controles de su cabecera y la línea de tiempo",
+      "caption": "Dónde ven los anotadores tu configuración de imágenes, en uno de los diseños posibles: la cabecera del mapa principal y la línea de tiempo. Un menú solo aparece cuando hay más de una opción.",
+      "callouts": [
+        "Fuente y visualización: el menú de capas (I recorre las fuentes, Shift+I las visualizaciones)",
+        "Colección: una entrada por colección (Shift+A y Shift+D las recorren)",
+        "Corte: una entrada por corte (A y D los recorren)",
+        "Ajustar visualización (K)",
+        "Línea de tiempo: las colecciones de la fuente por fecha"
+      ]
+    },
+    "annotate-layer-menu": {
+      "alt": "El menú de capas abierto con las fuentes, sus visualizaciones y los mapas base",
+      "caption": "El menú de capas muestra cada fuente de la vista con sus visualizaciones, y los mapas base al final.",
+      "callouts": [
+        "La fuente y la visualización que se muestran ahora",
+        "Una fuente y las visualizaciones que configuraste para ella",
+        "Mapas base, que sustituyen las imágenes en el mapa principal"
+      ]
+    },
+    "annotate-viz-editor": {
+      "alt": "El panel Ajustar visualización abierto sobre el mapa principal",
+      "caption": "Ajustar visualización cambia la visualización actual para una sola persona. Los administradores también pueden guardar el cambio para todos.",
+      "callouts": [
+        "Bandas: RGB, Una banda o Índice",
+        "Color: brillo, contraste y saturación",
+        "Los cambios se guardan en tu navegador y solo tú los ves"
+      ]
+    }
+  }
+}
