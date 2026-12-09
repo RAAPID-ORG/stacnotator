@@ -328,9 +328,13 @@ export function Chart({ series, points }: ChartProps) {
                       color: axisColor(axis.id),
                     }
                   : undefined,
-              // Only the left axis draws gridlines, so a second scale does not
-              // lay a second set of lines over the same plot.
-              grid: { color: '#e5e5e5', drawOnChartArea: axis.position === 'left' },
+              // The left axis keeps neutral gridlines; a second axis draws its
+              // own in a faint tint of its colour, so each set of lines reads
+              // against the scale it belongs to.
+              grid: {
+                color: axis.position === 'left' ? '#e5e5e5' : `${axisColor(axis.id)}40`,
+              },
+              border: { dash: axis.position === 'left' ? [] : [3, 3] },
             },
           ])
         ),
