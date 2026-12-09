@@ -76,6 +76,12 @@
         "Si lo que falla son los colores y no el negro o el blanco, revisa las bandas y la Fórmula de banda de la visualización. El rango de salida de una fórmula también debe coincidir con el reescalado; el NDVI, por ejemplo, va de -1 a 1. En una capa de una sola banda, la Escala de color elige los colores entre el mínimo y el máximo."
       ]
     },
+    "tooManySlices": {
+      "question": "¿Por qué tarda tanto en abrirse mi campaña o en registrarse las imágenes?",
+      "answer": [
+        "Revisa cuántos cortes temporales tiene tu fuente de imágenes. La campaña carga los detalles de cada corte y, en una fuente STAC, cada corte necesita su propio mosaico durante el registro. Si tu campaña abarca varios años, usa cortes mensuales en lugar de semanales, salvo que los anotadores necesiten ver los cambios de una semana a otra."
+      ]
+    },
     "notLoading": {
       "question": "Mis imágenes no cargan. ¿Qué puedo hacer?",
       "answer": ["Prueba esto en orden:"],

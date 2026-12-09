@@ -7,7 +7,7 @@ export const FAQ = [
     group: 'assignments',
     items: ['assigneeVsReviewer', 'customAssignments', 'notInProject', 'secondRound'],
   },
-  { group: 'imagery', items: ['newSourceMissing', 'blackOrWhite', 'notLoading'] },
+  { group: 'imagery', items: ['newSourceMissing', 'blackOrWhite', 'notLoading', 'tooManySlices'] },
   {
     group: 'labelling',
     items: ['labelPerDate', 'multipleLabels', 'nearLocation', 'extraFindings'],
@@ -88,7 +88,10 @@ export const GUIDES: GuideConfig[] = [
       { id: 'registration', figures: ['edit-source'] },
       { id: 'layout', figures: ['edit-layout'] },
       { id: 'timeseries', figures: ['timeseries'] },
-      { id: 'troubleshooting', faq: ['newSourceMissing', 'blackOrWhite', 'notLoading'] },
+      {
+        id: 'troubleshooting',
+        faq: ['newSourceMissing', 'blackOrWhite', 'notLoading', 'tooManySlices'],
+      },
     ],
     scenarios: ['cropCalendar', 'cloudyTropics', 'smallFeatures', 'multiYear', 'ownData'],
   },

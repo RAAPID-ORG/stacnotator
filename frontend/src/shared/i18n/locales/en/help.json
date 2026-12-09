@@ -76,6 +76,12 @@
         "If the colours are wrong rather than black or white, check the bands and the Band formula of the visualization. A formula's output range must also match the rescale; NDVI, for example, runs from -1 to 1. For a single-band layer, Color scale chooses the colours used between the minimum and the maximum."
       ]
     },
+    "tooManySlices": {
+      "question": "Why is my campaign slow to open or my imagery slow to register?",
+      "answer": [
+        "Check how many time slices your imagery source covers. The campaign loads details for every slice, and each STAC slice needs its own mosaic at registration. If your campaign spans several years, use monthly slices instead of weekly ones unless annotators need to see changes from week to week."
+      ]
+    },
     "notLoading": {
       "question": "My imagery isn't loading. What can I do?",
       "answer": ["Try these in order:"],
