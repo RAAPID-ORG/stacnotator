@@ -1,7 +1,17 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "*.js", "*.css", "*.png", "*.jpg", "*.svg", "*.ico", "*.woff2"]
+    "exclude": [
+      "/assets/*",
+      "*.js",
+      "*.css",
+      "*.png",
+      "*.jpg",
+      "*.webp",
+      "*.svg",
+      "*.ico",
+      "*.woff2"
+    ]
   },
   "globalHeaders": {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",

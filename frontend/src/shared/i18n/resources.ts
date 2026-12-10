@@ -11,6 +11,7 @@ import panels from './locales/en/panels.json';
 import areaEstimation from './locales/en/areaEstimation.json';
 import visualizers from './locales/en/visualizers.json';
 import members from './locales/en/members.json';
+import help from './locales/en/help.json';
 import esCommon from './locales/es/common.json';
 import esAuth from './locales/es/auth.json';
 import esSettings from './locales/es/settings.json';
@@ -24,6 +25,9 @@ import esPanels from './locales/es/panels.json';
 import esAreaEstimation from './locales/es/areaEstimation.json';
 import esVisualizers from './locales/es/visualizers.json';
 import esMembers from './locales/es/members.json';
+import esHelp from './locales/es/help.json';
+import guides from './locales/en/guides.json';
+import esGuides from './locales/es/guides.json';
 
 export const resources = {
   en: {
@@ -40,6 +44,7 @@ export const resources = {
     areaEstimation,
     visualizers,
     members,
+    help,
   },
   es: {
     common: esCommon,
@@ -55,5 +60,9 @@ export const resources = {
     areaEstimation: esAreaEstimation,
     visualizers: esVisualizers,
     members: esMembers,
+    help: esHelp,
   },
 } as const;
+
+// Kept out of `resources` so the long guide text doesn't join the typed key union.
+export const guideContent = { en: guides, es: esGuides };

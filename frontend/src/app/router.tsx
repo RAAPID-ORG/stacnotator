@@ -8,6 +8,7 @@ import {
   Route,
   RouterProvider,
 } from 'react-router-dom';
+import { GuidePage } from '~/features/home/pages/GuidePage';
 import { HelpPage } from '~/features/home/pages/HelpPage';
 import { HomePage } from '~/features/home/pages/HomePage';
 import { ProjectsPage } from '~/features/projects/pages/ProjectsPage';
@@ -124,6 +125,7 @@ const router = createBrowserRouter(
       <Route path="organizations/:orgId" loader={requireOrgId} lazy={lazyOrganization} />
       <Route path="settings" lazy={lazySettings} />
       <Route path="help" element={<HelpPage />} />
+      <Route path="help/guides/:guideId" element={<GuidePage />} />
       <Route path="admin" lazy={lazyPlatformAdmin} />
       <Route path="sdk-auth" lazy={lazySdkAuth} />
       {/* Unmatched paths render a friendly 404 within the layout. */}

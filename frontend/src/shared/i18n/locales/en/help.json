@@ -1,0 +1,162 @@
+{
+  "subtitle": "Step-by-step guides for setting up campaigns and imagery, and answers to questions we often get.",
+  "searchPlaceholder": "Search guides and questions",
+  "clearSearch": "Clear search",
+  "noResults": "No answers match “{{query}}”. Try a shorter or different word.",
+  "groups": {
+    "assignments": "Assignments and labelling rounds",
+    "imagery": "Imagery",
+    "labelling": "Labelling",
+    "agreement": "Agreement and review"
+  },
+  "items": {
+    "assigneeVsReviewer": {
+      "question": "What is the difference between an assignee and a reviewer?",
+      "answer": [
+        "An assignee is the person a task is given to for labelling. A reviewer labels the same task independently, as a second opinion on the assignee's answer. Reviewers don't see an approve button: they give their own answer, and the two answers are compared.",
+        "When the assignee's and the reviewer's answers match, the task is Done. When they differ, the task becomes Conflicting and needs resolving (see “Several people labelled the same points. How do I see and resolve where they disagree?”). While required answers are still missing, the task stays Pending or Partial.",
+        "A reviewer is different from an authoritative reviewer. An authoritative reviewer is a project role, set under the project's Members. When an authoritative reviewer turns on Submit as authoritative before submitting a label, their answer settles the task on its own, even if other answers disagree."
+      ]
+    },
+    "customAssignments": {
+      "question": "How do I set up my own assignment of assignees and reviewers?",
+      "answer": [
+        "Open the campaign's Tasks page. There are three ways to assign people, and you can combine them:"
+      ],
+      "steps": [
+        "Assign all: spreads the tasks nobody has started or been given yet across the people you pick, either with Distribute Evenly or a set number per person (N Tasks per User).",
+        "Assign selected: tick tasks in the table and assign exactly those to the people you choose. If some of them already have an assignee, choose whether the new people join those tasks as reviewers or as additional assignees.",
+        "Set up reviews: adds reviewers to a share of the assigned tasks (Percentage-Based) or a set number of them (Fixed Number), with a number of reviewers per task drawn from a reviewer pool you choose. Nobody is picked to review their own task. Assign the tasks first, because only assigned tasks get reviewers.",
+        "For full control, use the CSV: open Export or import assignments (the button above the task table), click Export, and open assignments.csv from the downloaded ZIP in Excel. Put names in the assignees column for people who label and in the reviewers column for people who review, separating several names with commas. Use the names exactly as they appear in users.csv. Save the file and upload it with Import. Excel can save the file with commas or semicolons between columns; both work."
+      ],
+      "note": "Import replaces the assignees and reviewers of every task listed in the file. Tasks you leave out of the file keep their assignments, and no tasks are created or deleted."
+    },
+    "notInProject": {
+      "question": "Why can't I assign someone from my organization to a campaign?",
+      "answer": [
+        "Only members of the campaign's project can be assignees or reviewers. Being in the organization isn't enough, even when the project is visible to the whole organization and they can open the campaign, so people outside the project don't appear in the assign dialogs, and a CSV import that names them fails."
+      ],
+      "steps": [
+        "Open the project and go to Members in the sidebar.",
+        "Under Add member, pick the person and click Add member. If they don't have an account yet, invite them by email.",
+        "Go back to the campaign's Tasks page. They now appear in the assign dialogs, and you can name them in the CSV."
+      ]
+    },
+    "secondRound": {
+      "question": "How do I run a second round of labelling on the same points without losing the first labels?",
+      "answer": [
+        "Copy the points into a task set of their own, and label the copies. The original tasks and their answers stay as they are."
+      ],
+      "steps": [
+        "Open the campaign's Tasks page and tick the tasks you want labelled again. Tick the box in the table header to select all of them.",
+        "Click Duplicate to set.",
+        "Pick an existing set, or type a name to create a new one, for example “Round 2”.",
+        "Tick Copy assignments and reviewers if the same people should label the copies. Leave it off to assign the new set from scratch.",
+        "Click Duplicate. The copies are new, unlabelled tasks in the chosen set, ready to assign and annotate."
+      ],
+      "note": "If people only need to correct a few of their own answers, a second round isn't needed: annotators can open a finished task on the Annotate page and change their answer."
+    },
+    "newSourceMissing": {
+      "question": "I added a new imagery source, but it doesn't show up when annotating. Why?",
+      "answer": [
+        "Saving a source doesn't add it to the annotation page. A source shows up once it's part of a view, and you add it to a view in the layout editor."
+      ],
+      "steps": [
+        "Open the campaign's Annotate page and click Edit Layout.",
+        "Under Views, find the view the source belongs in and tick the new source under Sources in this view. This is saved straight away.",
+        "If the source's window is listed under Hidden panels, click it to put it back on the canvas, and save the layout with Save as default. Anyone who saved a personal layout keeps their own until they reset it with Reset."
+      ],
+      "note": "A source found through a STAC catalog also needs its imagery registered before it can be shown. You can follow registration in Campaign settings > Imagery, in the source's editor."
+    },
+    "blackOrWhite": {
+      "question": "My imagery is all black or all white. How do I fix it?",
+      "answer": [
+        "The image is almost always being stretched over the wrong range of values. Rescale sets which value is drawn black (the minimum) and which is drawn white (the maximum). If the range doesn't match your data, everything ends up at one end. For example, reflectance stored as 0–10000 drawn with a 0–1 range comes out white, and reflectance stored as 0–1 drawn with a 0–3000 range comes out black.",
+        "Open Campaign settings > Imagery, edit the source and its visualization, and set Rescale to a range that fits the data.",
+        "If the colours are wrong rather than black or white, check the bands and the Band formula of the visualization. A formula's output range must also match the rescale; NDVI, for example, runs from -1 to 1. For a single-band layer, Color scale chooses the colours used between the minimum and the maximum."
+      ]
+    },
+    "tooManySlices": {
+      "question": "Why is my campaign slow to open or my imagery slow to register?",
+      "answer": [
+        "Check how many time slices your imagery source covers. The campaign loads details for every slice, and each STAC slice needs its own mosaic at registration. If your campaign spans several years, use monthly slices instead of weekly ones unless annotators need to see changes from week to week."
+      ]
+    },
+    "notLoading": {
+      "question": "My imagery isn't loading. What can I do?",
+      "answer": ["Try these in order:"],
+      "steps": [
+        "Reload the page. If that doesn't help, do a hard reload, which skips the browser's cache: Ctrl+Shift+R (Cmd+Shift+R on a Mac).",
+        "For imagery from a STAC catalog, re-register it: open Campaign settings > Imagery, edit the source and click Re-register imagery. This runs the source's searches again, which fixes imagery from the Microsoft Planetary Computer when its registration has expired, and picks up newer images. Wait until all slices show as registered.",
+        "Check whether the source uses an API key or token that has expired, and update it in the source's settings. For a source added as tile URLs, check that the URLs still work."
+      ],
+      "note": "If none of this helps, contact us and tell us the campaign, the source and the date you were looking at."
+    },
+    "nearLocation": {
+      "question": "I want to label everything close to a location, not just the point itself. How?",
+      "answer": [
+        "Set this in Campaign settings > General Settings > Task output, before anyone starts annotating. It can't be changed once anyone has labelled or skipped a task, or drawn a shape for one. Tasks are finished by one of two things:",
+        "Labelling the task location: the annotator picks one label for the task's own point or polygon. Use this when each location needs a single answer.",
+        "Drawing shapes around it: the annotator draws as many shapes as needed around the location, each with its own label, and then finishes the task. Use this when there can be several objects near each location. If there is nothing to draw, they can mark the task Nothing here."
+      ]
+    },
+    "extraFindings": {
+      "question": "Annotators see something interesting while labelling a point. Can they label it too, and how do I find those labels later?",
+      "answer": [
+        "Yes. On the Annotate page, switch from Tasks to Explore in the toolbar, or press M. In Explore you can draw and label anything on the map. Press M again to return to the task. A shape drawn this way remembers the task you came from. Who may do this is set in Campaign settings > General Settings under Explorative labelling.",
+        "To find these labels later:"
+      ],
+      "steps": [
+        "On the Tasks page, a task shows a “+N nearby” marker in its row when extra labels were drawn while exploring from it.",
+        "In an export from the Annotations page (Export, as CSV or GeoJSON), extra labels have an empty stacnotator_task_id. Their stacnotator_origin_annotation_number names the task they were drawn from, so you can filter or group on those two columns."
+      ]
+    },
+    "disagreement": {
+      "question": "Several people labelled the same points. How do I see and resolve where they disagree?",
+      "answer": [
+        "To have several people label each point, give every task an assignee and one or more reviewers (see “How do I set up my own assignment of assignees and reviewers?”). Campaign settings > General Settings > Assigned tasks - completion sets whose labels count. When all counted labels agree, the task is Done. When they differ, it's Conflicting.",
+        "To find disagreements, open the Tasks page and filter on the Conflicting status. The table shows everyone's labels for each task, and the review statistics include an agreement score, Agreement (α).",
+        "There are three ways to resolve a conflict:"
+      ],
+      "steps": [
+        "Turn on Review in the toolbar of the Annotate page to see every annotator's label for the task, then go through the conflicting tasks.",
+        "Annotators can change their own label if they agree with the others, or leave a comment explaining why they disagree so the others can take another look.",
+        "An authoritative reviewer can give a final label: turn on Submit as authoritative before submitting. Their answer settles the task regardless of the other labels."
+      ],
+      "note": "When exporting, Merge on agreement combines the labels of a task into one row when everyone agrees. It only works once the labels no longer disagree, so resolve conflicts first."
+    },
+    "labelPerDate": {
+      "question": "I want a separate label for each date. How do I set that up?",
+      "answer": [
+        "Use custom form questions. Add one Category question for each date you want labelled, such as Crop in May and Crop in August, with the same options. Annotators answer each one in the task panel, and each becomes its own column in the export.",
+        "Turn on Required for questions every answer must include. Use the class label for the date that matters most, because agreement and statistics are based on it."
+      ],
+      "note": "The Campaign setup guide shows this example under Ask more with custom form questions."
+    },
+    "multipleLabels": {
+      "question": "I need several labels for the same point. Is that possible?",
+      "answer": [
+        "Yes, with a Multi category custom form question. Annotators can tick any number of its options, and the export lists every ticked option in that question's column.",
+        "In a classification task, each answer still needs one class label: it's required, and agreement, task status and statistics are based on it. If none of your labels is the main one, use broad classes, such as Cropland and Not cropland, or a single class such as Labelled, and put the detailed labels in the Multi category question."
+      ],
+      "note": "With a single class for every answer, agreement no longer tells you anything. Compare the form answers in the export instead, with Merge on agreement turned off so you get every annotator's row."
+    }
+  },
+  "guidesHeading": "Guides",
+  "faqHeading": "Frequently asked questions",
+  "sectionResults": "Guide sections",
+  "readGuide": "Read the guide",
+  "backToHelp": "Help & guides",
+  "onThisPage": "On this page",
+  "scenariosTitle": "Real-world setups",
+  "scenariosIntro": "How the steps above fit together for common kinds of projects.",
+  "goal": "Goal",
+  "result": "Result",
+  "tips": "Tips",
+  "inScreenshot": "In the screenshot",
+  "openFullSize": "Open the screenshot at full size",
+  "relatedQuestions": "Related questions",
+  "relatedGuide": "More detail: {{title}}",
+  "notFound": "This guide doesn't exist.",
+  "onAnnotate": "On the Annotate page"
+}
