@@ -15,6 +15,8 @@ from src.auth.dependencies import require_authenticated_user
 from src.auth.models import User
 from src.campaigns.dependencies import require_campaign_access
 from src.campaigns.models import Campaign
+from src.campaigns.schemas import CampaignUpdate
+from src.campaigns.service import update_campaign
 from src.database import engine, get_db
 from src.geometry import ewkt
 from src.organizations.models import Organization
@@ -103,6 +105,28 @@ def test_create_delete_and_repeated_replay_keep_identity_and_metadata(history_db
         ) == history.comparable([saved])
         history.replay(db, campaign, user.id, deleted, undo=False)
         assert db.get(Annotation, saved["id"]) is None
+
+
+def test_reused_field_id_cannot_restore_crop_as_city(history_db):
+    db, campaign, user = history_db
+    campaign.form_fields = [{"id": 1, "type": "text", "title": "Crop"}]
+    create(db, campaign, user)
+    unrelated = action_id(db)
+    annotation = create(db, campaign, user, form_values={"1": "Maize"})
+    created = action_id(db)
+    service.delete_annotations(db, [annotation.id], campaign, user.id)
+    deleted = action_id(db)
+
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[]))
+    update_campaign(
+        db, campaign, CampaignUpdate(form_fields=[{"id": 1, "type": "text", "title": "City"}])
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        history.replay(db, campaign, user.id, deleted, undo=True)
+    assert exc.value.status_code == 404
+    assert db.get(AnnotationAction, created) is None
+    history.replay(db, campaign, user.id, unrelated, undo=True)
 
 
 def test_updates_can_walk_back_and_forward_without_timestamp_conflicts(history_db):

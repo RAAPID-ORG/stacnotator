@@ -1,4 +1,6 @@
 import { getCampaignWithImageryWindows, getTaskSummary } from '~/api/client';
+import i18n from '~/shared/i18n';
+import { hasDuplicateLabelIds } from '~/shared/utils/labelIds';
 import { decodeTaskSummary } from '~/shared/utils/taskSummary';
 import { restoreSnapshot } from './campaign/imageryNav';
 import { layoutForView } from './canvas/grid';
@@ -46,6 +48,9 @@ export async function loadCampaign(
 
   const campaign = campaignRes.data;
   if (!campaign) throw new Error(`loadCampaign: no data for ${campaignId}`);
+  if (hasDuplicateLabelIds(campaign.settings.labels)) {
+    throw new Error(i18n.t('campaigns:validation.duplicateLabelIds'));
+  }
   const summary = summaryRes.data;
   if (!summary?.task_sets) throw new Error(`loadCampaign: missing task sets for ${campaignId}`);
   const tasks = decodeTaskSummary(summary);

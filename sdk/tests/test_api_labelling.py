@@ -97,6 +97,15 @@ def server(monkeypatch):
     return calls
 
 
+def test_duplicate_label_ids_stop_labelling_before_any_task():
+    from stacnotator.api_labelling import Labeller
+    from stacnotator.errors import StacnotatorError
+
+    context = {"labels": [{"id": 1, "name": "Crop"}, {"id": 1, "name": "Water"}]}
+    with pytest.raises(StacnotatorError, match="duplicate label IDs"):
+        Labeller(None, "rules", context, [])
+
+
 def test_a_session_runs_the_tools_and_feeds_back_rejected_labels(server):
     model = ScriptedModel(
         [

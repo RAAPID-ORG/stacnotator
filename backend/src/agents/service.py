@@ -62,6 +62,7 @@ def register_agent(
     db: Session, campaign: Campaign, owner: User, req: AgentRegister
 ) -> LabellingAgent:
     role = owner_role(db, campaign, owner)
+    campaign.require_unique_labels()
     if len(owned_agents(db, campaign.id, owner)) >= MAX_AGENTS_PER_OWNER:
         raise HTTPException(
             status_code=409,
@@ -264,7 +265,8 @@ def _task_out(task: Task) -> AgentTaskOut:
 
 
 def next_tasks(db: Session, agent_id: UUID, owner: User) -> NextTasksOut:
-    agent, _, _ = get_agent(db, agent_id, owner)
+    agent, campaign, _ = get_agent(db, agent_id, owner)
+    campaign.require_unique_labels()
     upcoming = _upcoming_tasks(db, agent)
     if not upcoming and agent.takes_over_work and _take_over_task(db, agent):
         upcoming = _upcoming_tasks(db, agent)

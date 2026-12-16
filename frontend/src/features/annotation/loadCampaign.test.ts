@@ -79,6 +79,17 @@ function mockApi({
   return campaign;
 }
 
+it('does not start labelling when two classes share an ID', async () => {
+  const campaign = mockApi();
+  campaign.settings.labels = [
+    { id: 1, name: 'Crop', geometry_type: 'polygon' },
+    { id: 1, name: 'Water', geometry_type: 'polygon' },
+  ];
+  await expect(loadCampaign(campaign.id, { now: 0, currentUserId: null })).rejects.toThrow(
+    'Multiple labels share an ID'
+  );
+});
+
 beforeEach(() => {
   vi.mocked(getCampaignWithImageryWindows).mockReset();
   vi.mocked(getTaskSummary).mockReset();

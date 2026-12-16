@@ -1,6 +1,8 @@
+from collections import Counter
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from fastapi import HTTPException
 from sqlalchemy import (
     TIMESTAMP,
     Boolean,
@@ -193,7 +195,15 @@ class Campaign(Base):
 
     @property
     def label_names(self) -> dict[int, str]:
-        return {label["id"]: label["name"] for label in self.labels}
+        counts = Counter(label["id"] for label in self.labels)
+        return {label["id"]: label["name"] for label in self.labels if counts[label["id"]] == 1}
+
+    def require_unique_labels(self) -> None:
+        if len(self.label_names) != len(self.labels):
+            raise HTTPException(
+                status_code=409,
+                detail="This campaign has duplicate label IDs. Review the labels before labelling.",
+            )
 
     @property
     def settings(self) -> "Campaign":

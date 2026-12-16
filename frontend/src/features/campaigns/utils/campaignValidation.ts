@@ -1,5 +1,6 @@
 import type { CampaignCreate } from '~/api/client';
 import i18n from '~/shared/i18n';
+import { hasDuplicateLabelIds } from '~/shared/utils/labelIds';
 import {
   emptyVizParams,
   isPlanetSceneConfig,
@@ -36,7 +37,8 @@ function validateCampaignStep(form: CampaignCreate): StepValidationResult {
 }
 
 /** The one rule for label names, the wizard's and the settings' alike. */
-export function labelNamesError(labels: { name: string }[]): string | null {
+export function labelNamesError(labels: { id: number; name: string }[]): string | null {
+  if (hasDuplicateLabelIds(labels)) return t('validation.duplicateLabelIds');
   const names = labels.map((label) => label.name.trim());
   const empty = names.filter((name) => !name).length;
   if (empty > 0) return t('validation.emptyLabels', { count: empty });

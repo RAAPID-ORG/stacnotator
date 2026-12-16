@@ -84,6 +84,7 @@
     "emptyLabels_many": "{{count}} etiquetas tienen el nombre vacío.",
     "emptyLabels_other": "{{count}} etiquetas tienen el nombre vacío.",
     "duplicateLabels": "Los nombres de las etiquetas deben ser únicos.",
+    "duplicateLabelIds": "Varias etiquetas comparten un ID. Pide a un administrador del proyecto que revise las etiquetas antes de etiquetar.",
     "sourcesRequired": "Añade al menos una fuente de imágenes.",
     "sourceNameRequired": "Fuente {{index}}: el nombre es obligatorio.",
     "vizRequired": "Fuente \"{{source}}\": se requiere al menos una visualización.",

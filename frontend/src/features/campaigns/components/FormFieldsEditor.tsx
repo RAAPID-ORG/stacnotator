@@ -14,11 +14,16 @@ function isFieldType(value: string): value is FieldType {
 
 type FieldBase = Pick<FormField, 'id' | 'title' | 'description' | 'required'>;
 
+// A deleted field or option may still be shown in another annotator's open form.
+function newId(): number {
+  return Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
+}
+
 function makeField(type: FieldType, base: FieldBase): FormField {
   switch (type) {
     case 'category':
     case 'multicategory':
-      return { ...base, type, options: [{ id: 1, name: '' }] };
+      return { ...base, type, options: [{ id: newId(), name: '' }] };
     case 'number':
       return {
         ...base,
@@ -51,12 +56,12 @@ export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => 
   const titleRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
   const addField = useCallback(() => {
-    const nextId = value.length === 0 ? 1 : Math.max(...value.map((f) => f.id)) + 1;
-    const field = makeField('category', { id: nextId, title: '', required: false });
+    const id = newId();
+    const field = makeField('category', { id, title: '', required: false });
     onChange([...value, field]);
 
     requestAnimationFrame(() => {
-      titleRefs.current.get(nextId)?.focus();
+      titleRefs.current.get(id)?.focus();
     });
   }, [value, onChange]);
 
@@ -205,8 +210,7 @@ const CategoryOptionsConfig = ({
   const setOptions = (options: FormFieldOption[]) => onChange({ ...field, options });
 
   const addOption = () => {
-    const nextId = field.options.length === 0 ? 1 : Math.max(...field.options.map((o) => o.id)) + 1;
-    setOptions([...field.options, { id: nextId, name: '' }]);
+    setOptions([...field.options, { id: newId(), name: '' }]);
   };
 
   return (

@@ -1,5 +1,5 @@
 import logging
-from typing import Any
+from collections import Counter
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from src.agents.models import LabellingAgent
 from src.annotation.forms import campaign_form_fields
+from src.annotation.history import discard_incompatible_actions
 from src.annotation.models import Annotation
 from src.auth.models import User
+from src.campaigns.form_fields import FormField
 from src.campaigns.models import Campaign
 from src.campaigns.policy import _reject_anyone_kind_if_private
 from src.campaigns.schemas import (
@@ -189,7 +191,7 @@ def update_campaign(db: Session, campaign: Campaign, changes: CampaignUpdate) ->
     if "task_output" in sent and changes.task_output is not None:
         _check_task_output_change(db, campaign, changes.task_output)
     if "labels" in sent and changes.labels is not None:
-        _check_label_changes(db, campaign, changes.labels)
+        _apply_label_changes(db, campaign, changes.labels)
         campaign.labels = [label.model_dump() for label in changes.labels]
     if "form_fields" in sent and changes.form_fields is not None:
         _apply_form_field_changes(db, campaign, changes.form_fields)
@@ -254,7 +256,20 @@ def _check_task_output_change(db: Session, campaign: Campaign, task_output: str)
         )
 
 
-def _check_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase]) -> None:
+def _reassigned_ids(old: dict[int, str], new: dict[int, str]) -> set[int]:
+    # A rename keeps the ID. Moving another definition's name onto it is a reassignment.
+    previous = {key: name.strip().casefold() for key, name in old.items() if key in new}
+    names = set(previous.values())
+    return {
+        key
+        for key, name in new.items()
+        if key in previous
+        and name.strip().casefold() in names
+        and name.strip().casefold() != previous[key]
+    }
+
+
+def _apply_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase]) -> None:
     """Labels keep their ids for life, since annotations store them: renames and
     additions are fine, removing a label or changing the geometry of one in use
     is not."""
@@ -268,26 +283,30 @@ def _check_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase
                 f"Missing label id(s): {sorted(removed)}"
             ),
         )
-    for label in labels:
-        old_type = existing.get(label.id, {}).get("geometry_type", label.geometry_type)
-        if old_type == label.geometry_type:
-            continue
-        in_use = db.scalar(
-            select(
-                exists().where(
-                    Annotation.campaign_id == campaign.id, Annotation.label_id == label.id
-                )
-            )
+    counts = Counter(label["id"] for label in campaign.labels)
+    changed = {key for key, count in counts.items() if count > 1}
+    changed.update(
+        _reassigned_ids(
+            {key: label["name"] for key, label in existing.items()},
+            {label.id: label.name for label in labels},
         )
-        if in_use:
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    f"Cannot change geometry_type for label {label.id} from "
-                    f"'{old_type}' to '{label.geometry_type}': "
-                    "annotations using this label already exist"
-                ),
-            )
+    )
+    changed.update(
+        label.id
+        for label in labels
+        if label.id not in existing
+        or existing[label.id].get("geometry_type", "polygon") != label.geometry_type
+    )
+    if changed and db.scalar(
+        select(
+            exists().where(Annotation.campaign_id == campaign.id, Annotation.label_id.in_(changed))
+        )
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot reassign a label ID or change its geometry_type while annotations use it",
+        )
+    discard_incompatible_actions(db, campaign.id, label_ids=changed)
 
 
 def _answered_form_field_keys(db: Session, campaign_id: int) -> set[str]:
@@ -305,16 +324,24 @@ def _answered_form_field_keys(db: Session, campaign_id: int) -> set[str]:
     )
 
 
-def _apply_form_field_changes(db: Session, campaign: Campaign, form_fields: list) -> None:
+def _apply_form_field_changes(
+    db: Session, campaign: Campaign, form_fields: list[FormField]
+) -> None:
     """Field ids anchor the stored answers: edit = same id, add = new id. A field
     missing from the list goes with every answer stored for it (the caller confirms
     that with the user). Reshaping a field that has answers (type, number type,
     removed options) is rejected: those answers would become unreadable rather
     than deliberately discarded."""
     existing = {str(f.id): f for f in campaign_form_fields(campaign)}
-    removed = set(existing) - {str(field.id) for field in form_fields}
+    incoming = {str(field.id) for field in form_fields}
+    removed = set(existing) - incoming
+    added = incoming - set(existing)
+    reassigned = _reassigned_ids(
+        {field.id: field.title for field in existing.values()},
+        {field.id: field.title for field in form_fields},
+    )
 
-    reshaped: list[tuple[Any, str]] = []
+    reshaped: list[tuple[FormField, str]] = []
     for field in form_fields:
         old = existing.get(str(field.id))
         if not old:
@@ -322,12 +349,22 @@ def _apply_form_field_changes(db: Session, campaign: Campaign, form_fields: list
         shape_changed = old.type != field.type or getattr(old, "number_type", None) != getattr(
             field, "number_type", None
         )
-        old_option_ids = {option.id for option in getattr(old, "options", [])}
-        new_option_ids = {option.id for option in getattr(field, "options", [])}
-        if shape_changed or old_option_ids - new_option_ids:
+        old_options = {option.id: option.name for option in getattr(old, "options", [])}
+        new_options = {option.id: option.name for option in getattr(field, "options", [])}
+        if field.id in reassigned:
+            reshaped.append((field, "identity"))
+        elif (
+            shape_changed
+            or old_options.keys() - new_options.keys()
+            or _reassigned_ids(old_options, new_options)
+        ):
             reshaped.append((field, "type" if shape_changed else "options"))
 
-    answered = _answered_form_field_keys(db, campaign.id) if (reshaped or removed) else set()
+    answered = (
+        _answered_form_field_keys(db, campaign.id) if (reshaped or removed or added) else set()
+    )
+    if added & answered:
+        raise HTTPException(status_code=409, detail="Stored answers already use this field ID")
     for field, what in reshaped:
         if str(field.id) in answered:
             raise HTTPException(
@@ -338,6 +375,11 @@ def _apply_form_field_changes(db: Session, campaign: Campaign, form_fields: list
                 ),
             )
 
+    discard_incompatible_actions(
+        db,
+        campaign.id,
+        field_keys=added | removed | {str(f.id) for f, _ in reshaped},
+    )
     # Only once every reshape is accepted, so a 409 leaves stored answers alone.
     # `jsonb - text[]` drops just the removed keys.
     strip = removed & answered

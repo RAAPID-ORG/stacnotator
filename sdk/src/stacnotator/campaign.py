@@ -7,6 +7,7 @@ import pandas as pd
 
 from stacnotator._http import Http
 from stacnotator._samples import samples_frame
+from stacnotator.errors import StacnotatorError
 
 # Class rasters are typically uint8; this also bounds the colormap baked into tile URLs.
 MAX_CLASSES = 256
@@ -15,6 +16,15 @@ MAX_CLASSES = 256
 # legend can draw their gradient. Mirrors the backend's ColormapName literal.
 COLORMAPS = ("viridis", "plasma", "magma", "inferno", "cividis", "turbo", "rdylgn", "rdbu")
 Colormap = Literal["viridis", "plasma", "magma", "inferno", "cividis", "turbo", "rdylgn", "rdbu"]
+
+
+def label_names(labels: list[dict[str, Any]]) -> dict[int, str]:
+    names = {int(label["id"]): label["name"] for label in labels}
+    if len(names) != len(labels):
+        raise StacnotatorError(
+            "Campaign has duplicate label IDs. Review the labels before labelling."
+        )
+    return names
 
 
 class Campaign:
@@ -35,7 +45,7 @@ class Campaign:
     @property
     def labels(self) -> dict[int, str]:
         settings = self._data.get("settings") or {}
-        return {int(label["id"]): label["name"] for label in settings.get("labels") or []}
+        return label_names(settings.get("labels") or [])
 
     @property
     def extent(self) -> tuple[float, float, float, float]:

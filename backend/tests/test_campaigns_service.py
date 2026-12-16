@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from src.annotation.models import Annotation
+from src.annotation.service import validate_label_id
 from src.campaigns.form_fields import CategoryFormField, TextFormField
 from src.campaigns.models import Campaign
 from src.campaigns.schemas import CampaignUpdate
@@ -895,6 +896,38 @@ def test_create_campaign_creates_default_task_set(sample_settings_data, sample_u
     assert added_task_sets[0].name == DEFAULT_TASK_SET_NAME
 
 
+def test_ambiguous_legacy_labels_cannot_be_used_or_silently_merged():
+    db = _mock_db()
+    db.scalar.return_value = True
+    crop = {"id": 1, "name": "Crop"}
+    campaign = Campaign(id=1, labels=[crop, {"id": 1, "name": "Water"}])
+    assert 1 not in campaign.label_names
+    with pytest.raises(HTTPException, match="not a label"):
+        validate_label_id(campaign, 1)
+    with pytest.raises(HTTPException, match="reassign"):
+        update_campaign(db, campaign, CampaignUpdate(labels=[crop]))
+    db.commit.assert_not_called()
+
+
+def test_used_labels_can_be_renamed_but_not_swapped():
+    db = _mock_db()
+    db.scalar.return_value = True
+    campaign = Campaign(id=1, labels=[{"id": 1, "name": "Crop"}, {"id": 2, "name": "Water"}])
+    with pytest.raises(HTTPException, match="reassign"):
+        update_campaign(
+            db,
+            campaign,
+            CampaignUpdate(labels=[{"id": 1, "name": "Water"}, {"id": 2, "name": "Crop"}]),
+        )
+    with patch("src.campaigns.service.get_campaign_full"):
+        update_campaign(
+            db,
+            campaign,
+            CampaignUpdate(labels=[{"id": 1, "name": "Cropland"}, {"id": 2, "name": "Water"}]),
+        )
+    assert campaign.label_names[1] == "Cropland"
+
+
 def _save_form_fields(db, campaign, fields):
     return update_campaign(db, campaign, CampaignUpdate(form_fields=fields))
 
@@ -940,7 +973,26 @@ class TestUpdateCampaignFormFields:
         assert [f["id"] for f in stored] == [1, 2]
         assert stored[0]["title"] == "Crop type"
         db.commit.assert_called_once()
-        db.scalars.assert_not_called()  # no shape change, no removal -> no annotation lookup
+
+    def test_swapping_options_of_an_answered_field_is_rejected(self):
+        db = _mock_db()
+        campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
+        self._answered(db, "1")
+        with pytest.raises(HTTPException, match="options"):
+            _save_form_fields(
+                db,
+                campaign,
+                [self._category(options=[{"id": 1, "name": "Other"}, {"id": 2, "name": "Maize"}])],
+            )
+        db.execute.assert_not_called()
+
+    def test_new_field_cannot_adopt_an_orphaned_answer(self):
+        db = _mock_db()
+        campaign = self._campaign(db, [])
+        self._answered(db, "1")
+        with pytest.raises(HTTPException, match="Stored answers"):
+            _save_form_fields(db, campaign, [TextFormField(id=1, type="text", title="City")])
+        db.commit.assert_not_called()
 
     def test_removing_a_field_drops_it_and_strips_its_stored_answers(self):
         db = _mock_db()
@@ -951,7 +1003,6 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [TextFormField(id=2, type="text", title="Notes")])
 
         assert [f["id"] for f in campaign.form_fields] == [2]
-        db.execute.assert_called_once()
         sql = _compile(db.execute.call_args[0][0])
         # Discards only the removed field's key (leaving answers to surviving
         # fields intact), and only within this campaign.
@@ -966,7 +1017,7 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [TextFormField(id=2, type="text", title="Notes")])
 
         assert [f["id"] for f in campaign.form_fields] == [2]
-        db.execute.assert_not_called()
+        assert all("UPDATE" not in str(call.args[0]) for call in db.execute.call_args_list)
 
     def test_keeping_every_field_touches_no_annotation(self):
         db = _mock_db()
@@ -986,7 +1037,6 @@ class TestUpdateCampaignFormFields:
         with patch("src.campaigns.service.get_campaign_full"):
             _save_form_fields(db, campaign, [])
 
-        db.execute.assert_called_once()
         assert "form_values - CAST(ARRAY['1', '7'] AS TEXT[])" in _compile(
             db.execute.call_args[0][0]
         )

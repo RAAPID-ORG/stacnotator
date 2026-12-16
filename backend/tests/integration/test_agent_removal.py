@@ -86,6 +86,14 @@ def assignments_of(db, user_id):
     return db.scalars(select(TaskAssignment).where(TaskAssignment.user_id == user_id)).all()
 
 
+def test_ambiguous_labels_stop_registration_before_assigning_tasks(agent_db):
+    db, campaign, owner = agent_db
+    campaign.labels = [*campaign.labels, {"id": 1, "name": "Water"}]
+    with pytest.raises(HTTPException, match="duplicate label IDs"):
+        register(db, campaign, owner, task_count=3)
+    assert service.owned_agents(db, campaign.id, owner) == []
+
+
 def test_removing_an_agent_that_labelled_frees_its_tasks_and_keeps_its_work(agent_db):
     db, campaign, owner = agent_db
     agent = register(db, campaign, owner, task_count=3)

@@ -66,6 +66,15 @@ class LabelBase(BaseModel):
     geometry_type: Literal["point", "polygon", "line"] = "polygon"
 
 
+def _check_labels(labels: list[LabelBase]) -> list[LabelBase]:
+    if len({label.id for label in labels}) != len(labels):
+        raise ValueError("duplicate label id in campaign labels")
+    return labels
+
+
+ValidatedLabels = Annotated[list[LabelBase], AfterValidator(_check_labels)]
+
+
 PolicyAudienceKind = Literal["admins", "authoritative", "assignees", "members", "anyone"]
 
 # Labelling policies options per kind of task/explore
@@ -196,7 +205,7 @@ class CampaignSettingsOut(BaseModel):
 
 
 class CampaignSettingsCreate(BaseModel):
-    labels: list[LabelBase]
+    labels: ValidatedLabels
     bbox_west: Longitude
     bbox_south: Latitude
     bbox_east: Longitude
@@ -342,7 +351,7 @@ class CampaignUpdate(BaseModel):
     sample_extent_meters: float | None = None
     research_sharing: bool | None = None
     task_output: TaskOutput | None = None
-    labels: list[LabelBase] | None = None
+    labels: ValidatedLabels | None = None
     form_fields: ValidatedFormFields | None = None
     embedding_year: int | None = None
     labelling_policy: LabellingPolicy | None = None
