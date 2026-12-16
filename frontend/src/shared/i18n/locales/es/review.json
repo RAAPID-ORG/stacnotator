@@ -77,7 +77,7 @@
     "merge": "Combinar si hay acuerdo",
     "mergeDisabledTip": "Deshabilitado: esta campaña tiene tareas en conflicto. Resuélvelas en el modo de revisión antes de combinar por acuerdo.",
     "mergeDisabled": "Deshabilitado: resuelve primero las tareas en conflicto.",
-    "mergeHint": "Agrupa en una sola fila las tareas con varios anotadores cuando todos coinciden.",
+    "mergeHint": "Agrupa las respuestas de cada tarea en una fila. Se combinan los comentarios. Solo las respuestas que determinan el resultado se usan para calcular la confianza media. La de menor ID aporta la geometría, los campos del formulario y las imágenes. Si ninguna respuesta cuenta, se mantienen las filas separadas.",
     "geojsonHint": "FeatureCollection (.geojson)",
     "csvHint": "Exportación tabular (.csv)"
   },

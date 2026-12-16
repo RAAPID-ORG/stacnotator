@@ -229,6 +229,7 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 - **Explore Review** - annotation distribution map, location-based browsing
 - **Inter-Annotator Agreement** - Krippendorff's Alpha, pairwise agreement, per-user statistics
 - Authoritative reviewer role (project-scoped) for validation: disagreement can be resolved by an authoritative label (which alone completes the task) or by the users changing their labels to agreement.
+- **Merge on agreement** - CSV and GeoJSON combine comments from answered rows and average confidence only over the answers that determine the result. The lowest-ID annotation among those answers supplies geometry, form values and any saved imagery metadata. Tasks with no counting answer keep separate rows. Classification submissions do not attribute the decision to the last visible image; use slice notes for specific observations.
 
 ## User Management
 

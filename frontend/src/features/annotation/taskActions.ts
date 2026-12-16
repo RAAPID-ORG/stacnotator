@@ -120,7 +120,8 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
   const { task, currentUserId, labelId, comment } = params;
   // Read before the first await: what the user is looking at can change while
   // the validation round trip is out.
-  const imagerySliceId = viewedSliceId();
+  const imagerySliceId =
+    params.outcome === 'drawn' || params.outcome === 'none_found' ? viewedSliceId() : null;
   const activeMs = readTaskActiveMs(task.id);
 
   // Guarded here rather than only in the button's disabled state: the Enter

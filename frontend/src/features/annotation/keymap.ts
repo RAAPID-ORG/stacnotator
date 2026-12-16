@@ -657,8 +657,8 @@ function mapBindings(): Binding[] {
       key: 'shift+c',
       help: t('keymap.commentImagery'),
       run: () => {
-        const { address } = imagery();
-        if (address) useWorkStore.getState().openSliceComment(address);
+        const { address, showBasemap } = imagery();
+        if (address && !showBasemap) useWorkStore.getState().openSliceComment(address);
       },
     },
 

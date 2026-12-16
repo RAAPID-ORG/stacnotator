@@ -289,7 +289,7 @@ function MainMapActions() {
   const catalog = useCatalog();
   const mode = useCampaignStore((s) => s.workMode);
   const view = useCampaignStore((s) => s.view);
-  const address = useImageryStore((s) => s.address);
+  const address = useImageryStore((s) => (s.showBasemap ? null : s.address));
   const isTaskMode = mode === 'tasks';
   const sourceIds = view?.source_ids ?? [];
   const hidden = useLayoutStore((s) => s.currentLayout.hidden);
