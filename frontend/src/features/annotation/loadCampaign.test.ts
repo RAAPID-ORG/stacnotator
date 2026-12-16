@@ -8,7 +8,6 @@ import {
   makeSlice,
   makeSource,
   makeTaskRow,
-  makeTaskSet,
   makeTaskSummary,
   type TaskRowOverrides,
   makeView,
@@ -114,18 +113,6 @@ beforeEach(() => {
 });
 
 describe('loadCampaign happy path', () => {
-  it('keeps a linked set when an older backend omits set names', async () => {
-    mockApi();
-    vi.mocked(getTaskSummary).mockResolvedValue(
-      apiSuccess(makeTaskSummary([task({ task_set_id: 7 })], SERVER_TIME))
-    );
-    vi.mocked(listTaskSets).mockResolvedValue(apiSuccess([makeTaskSet({ id: 7 })]));
-
-    await loadCampaign(5, { now: 1000, currentUserId: 'u1', taskSetId: 7 });
-
-    expect(useTasksStore.getState().filter.taskSetId).toBe(7);
-  });
-
   it('opens a linked set from the task summary without requesting progress separately', async () => {
     const myTask = task({ task_set_id: 7, assignments: [{ user_id: 'u1', status: 'pending' }] });
     const taskSets = [

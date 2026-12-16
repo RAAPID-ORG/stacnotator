@@ -116,7 +116,9 @@ export async function routeTaskList(page: Page, list: () => MockTaskList): Promi
     const since = new URL(route.request().url()).searchParams.get('since');
     const current = list();
     await route.fulfill({
-      json: toTaskSummary(since ? { campaign_id: current.campaign_id, tasks: [] } : current),
+      json: toTaskSummary(
+        since ? { campaign_id: current.campaign_id, tasks: [] } : { task_sets: [], ...current }
+      ),
     });
   });
   await page.route('**/api/campaigns/*/tasks/details*', async (route) => {
