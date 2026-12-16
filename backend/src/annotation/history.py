@@ -174,8 +174,8 @@ def replay(
             )
         record_annotation_deletions(db, campaign.id, deleted_ids)
         touch_tasks(db, task_ids)
-        bump_campaign_annotations_version(db, campaign.id)
         action.undone = undo
+        bump_campaign_annotations_version(db, campaign.id)
         db.commit()
         db.expire_all()
     except IntegrityError as exc:

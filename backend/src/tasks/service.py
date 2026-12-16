@@ -392,11 +392,11 @@ def delete_tasks(
             # Detaching is nobody's work; an author's last activity reads updated_at.
             row.updated_at = Annotation.updated_at
         drop = [row for row in task_rows if row.outcome is not None]
+    for doomed in (*drop, *tasks):
+        db.delete(doomed)
     if task_rows or drop:
         record_annotation_deletions(db, campaign_id, [row.id for row in drop])
         bump_campaign_annotations_version(db, campaign_id)
-    for doomed in (*drop, *tasks):
-        db.delete(doomed)
 
 
 def delete_campaign_tasks(

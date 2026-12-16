@@ -73,6 +73,8 @@ def bump_campaign_annotations_version(db: Session, campaign_id: int) -> None:
     commits atomically with the change. The counter is the cache-busting key in
     annotation vector-tile URLs; any change invalidates the affected tiles.
     """
+    # Finish pending writes before taking the campaign-wide row lock.
+    db.flush()
     db.execute(
         update(Campaign)
         .where(Campaign.id == campaign_id)

@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from src.annotation import history, service
@@ -176,6 +176,7 @@ def test_batch_is_one_action_and_replay_preserves_original_author(history_db):
 
 def test_task_submissions_do_not_record_undo_history(history_db):
     db, campaign, user = history_db
+    db.autoflush = False
     task_set = TaskSet(campaign_id=campaign.id, name="Test")
     db.add(task_set)
     db.flush()
@@ -190,10 +191,18 @@ def test_task_submissions_do_not_record_undo_history(history_db):
     db.add(TaskAssignment(task_id=task.id, user_id=user.id))
     db.commit()
     task_id = task.id
+    version = campaign.annotations_version
+
+    @event.listens_for(db, "do_orm_execute")
+    def check_pending_writes(state):
+        if state.is_update and state.bind_mapper is Campaign.__mapper__:
+            assert not (db.new or db.dirty or db.deleted)
+
     service.submit_task_annotation(
         db, campaign, task_id, TaskAnswerCreate(label_id=1, active_ms=12000), user.id
     )
     service.submit_task_annotation(db, campaign, task_id, TaskAnswerCreate(), user.id)
+    assert campaign.annotations_version == version + 2
     assert (
         db.scalar(select(AnnotationAction).where(AnnotationAction.campaign_id == campaign.id))
         is None
