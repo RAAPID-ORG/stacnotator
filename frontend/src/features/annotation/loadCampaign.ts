@@ -1,4 +1,4 @@
-import { getCampaignWithImageryWindows, getTaskSummary } from '~/api/client';
+import { getCampaignWithImageryWindows, getTaskSummary, listTaskSets } from '~/api/client';
 import { decodeTaskSummary } from '~/shared/utils/taskSummary';
 import { restoreSnapshot } from './campaign/imageryNav';
 import { layoutForView } from './canvas/grid';
@@ -48,7 +48,9 @@ export async function loadCampaign(
   if (!campaign) throw new Error(`loadCampaign: no data for ${campaignId}`);
   const summary = summaryRes.data;
   const tasks = summary ? decodeTaskSummary(summary) : [];
-  const taskSets = summary?.task_sets ?? [];
+  // Older backends omit task_sets during a rolling deploy.
+  const taskSets =
+    summary?.task_sets ?? (await listTaskSets({ path: { campaign_id: campaignId } })).data ?? [];
   const catalog = catalogFor(campaign);
   const view = campaign.imagery_views[0] ?? null;
 
