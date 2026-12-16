@@ -178,6 +178,9 @@ export function AnnotationPage() {
   // ------------------------------------------------------------------
   const timedTaskId = useTasksStore((s) => s.visibleTasks[s.currentIndex]?.id ?? null);
   useEffect(() => {
+    if (workMode === 'tasks') useWorkStore.getState().clearEdit();
+  }, [timedTaskId, workMode]);
+  useEffect(() => {
     focusTimedTask(timedTaskId);
     return () => focusTimedTask(null);
   }, [timedTaskId]);

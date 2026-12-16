@@ -77,7 +77,7 @@ export const ConfirmDialog = ({
       </div>
 
       <div className="border-t border-neutral-100 flex gap-2 p-4 justify-end bg-neutral-50/50 rounded-b-xl">
-        <Button variant="secondary" onClick={handleCancel} disabled={isLoading}>
+        <Button autoFocus variant="secondary" onClick={handleCancel} disabled={isLoading}>
           {cancelText ?? t('actions.cancel')}
         </Button>
         <Button

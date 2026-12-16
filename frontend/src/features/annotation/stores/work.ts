@@ -127,6 +127,7 @@ interface WorkState {
   /** Local saves not yet covered by the task summary, with IDs when available. */
   drawnShapes: ReadonlyMap<number, number[]>;
   selection: number[];
+  pendingSelection: object | null;
   /** Where the selection's on-map controls sit: the top-right of the geometry
    *  being edited, or of the box that selected many. */
   selectionAnchor: LonLat | null;
@@ -171,6 +172,7 @@ interface WorkState {
    *  for editing - it has nothing else pending to ride along with - and drafts
    *  it onto the next save otherwise. */
   saveSliceComment: (comment: SliceComment) => Promise<void>;
+  beginSelection: () => object;
   setSelection: (ids: number[], anchor: LonLat | null) => void;
   /** Move the active probe here, or drop a new one when `add` is set or there
    *  is no active probe yet. */
@@ -407,6 +409,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
     draftLink: {},
     drawnShapes: new Map(),
     selection: [],
+    pendingSelection: null,
     selectionAnchor: null,
     edit: null,
     tileKey: newTileKey(),
@@ -430,7 +433,13 @@ export const useWorkStore = create<WorkState>((set, get) => {
     setSliceNotes: (sliceNotes) => set({ sliceNotes }),
     openSliceComment: (commenting) => set({ commenting }),
     closeSliceComment: () => set({ commenting: null }),
-    setSelection: (selection, selectionAnchor) => set({ selection, selectionAnchor }),
+    beginSelection: () => {
+      const pendingSelection = {};
+      set({ pendingSelection, edit: null, selection: [], selectionAnchor: null });
+      return pendingSelection;
+    },
+    setSelection: (selection, selectionAnchor) =>
+      set({ selection, selectionAnchor, edit: null, pendingSelection: null }),
     // At the cap the oldest probe gives way, so the tool keeps working rather
     // than silently doing nothing.
     probeAt: (point, add = false) =>
@@ -506,7 +515,9 @@ export const useWorkStore = create<WorkState>((set, get) => {
           : {}
       ),
     setEditAnnotation: (annotation) =>
-      set((s) => (s.edit ? { edit: { ...s.edit, annotation } } : {})),
+      set((s) =>
+        s.edit?.annotation.id === annotation.id ? { edit: { ...s.edit, annotation } } : {}
+      ),
     setEditBusy: (busy) => set((s) => (s.edit ? { edit: { ...s.edit, busy } } : {})),
     refreshTiles: () => set((s) => ({ tileKey: newTileKey(), delta: rotate(s.delta) })),
     recordWrites: (writes, restoreDeleted) =>
@@ -579,6 +590,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
         draftLink: {},
         drawnShapes: new Map(),
         selection: [],
+        pendingSelection: null,
         selectionAnchor: null,
         edit: null,
         tileKey: newTileKey(),
@@ -716,14 +728,17 @@ export const useWorkStore = create<WorkState>((set, get) => {
     },
 
     openEdit: async (annotationId) => {
+      const request = get().beginSelection();
       try {
         const result = await getAnnotation({
           path: { campaign_id: campaignState().campaign.id, annotation_id: annotationId },
           throwOnError: false,
         });
+        if (get().pendingSelection !== request) return;
         // Someone deleted it between our last poll and this click. The click
         // is how we found out, so it is also where we stop drawing it.
         if (result.response?.status === 404) {
+          get().clearEdit();
           get().recordDeletes([annotationId]);
           return;
         }
@@ -731,11 +746,14 @@ export const useWorkStore = create<WorkState>((set, get) => {
         if (!annotation) throw result.error;
         const geometry = wktToGeometry(annotation.geometry_wkt);
         set({
+          pendingSelection: null,
           edit: { annotation, geometry, pending: null, busy: false },
           selection: [annotationId],
           selectionAnchor: geometryTopRight(geometry),
         });
       } catch (error) {
+        if (get().pendingSelection !== request) return;
+        get().clearEdit();
         handleError(error, t('work.openFailed'));
       }
     },
@@ -745,7 +763,9 @@ export const useWorkStore = create<WorkState>((set, get) => {
     // subscriber a fresh empty selection.
     clearEdit: () =>
       set((s) =>
-        s.edit || s.selection.length > 0 ? { edit: null, selection: [], selectionAnchor: null } : {}
+        s.pendingSelection || s.edit || s.selection.length > 0
+          ? { pendingSelection: null, edit: null, selection: [], selectionAnchor: null }
+          : {}
       ),
 
     saveSliceComment: async (comment) => {

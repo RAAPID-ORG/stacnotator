@@ -257,6 +257,7 @@ export function handleFormFieldKey(e: KeyboardEvent, ctx: FormKeyContext): FormK
 
 export interface SubmitReadiness {
   selectedLabelId: number | null;
+  isAuthoritative?: boolean;
   hasExistingLabel: boolean;
   mayLabel: boolean;
   isSubmitting: boolean;
@@ -275,7 +276,7 @@ export function isRemovingLabel(
  *  same permission check. */
 export function maySubmitTask(state: SubmitReadiness): boolean {
   if (state.isSubmitting || !state.mayLabel) return false;
-  return state.selectedLabelId !== null || isRemovingLabel(state);
+  return state.selectedLabelId !== null || (!state.isAuthoritative && isRemovingLabel(state));
 }
 
 // ---------------------------------------------------------------------------

@@ -27,6 +27,7 @@ import {
   formFields,
   mayModifyAnnotation,
   originTaskId,
+  useCampaignStore,
   useCanModifyAnnotation,
   useDrawsShapes,
   useLabels,
@@ -34,7 +35,7 @@ import {
 } from './stores/campaign';
 import { useImageryStore } from './stores/imagery';
 import { usePrefsStore } from './stores/prefs';
-import { currentTask } from './stores/tasks';
+import { currentTask, useCurrentTask } from './stores/tasks';
 import { useWorkStore, type TaskLink } from './stores/work';
 
 const t = i18n.getFixedT(null, 'annotation');
@@ -135,10 +136,10 @@ function reportLabelOutcome(outcome: LabelOutcome): void {
 
 /** Save the dragged geometry, and nothing else: an update leaves out what it
  *  does not change, so a detail edit saved a moment ago cannot be overwritten. */
-export async function commitEdit(): Promise<boolean> {
+export async function commitEdit(selection = useWorkStore.getState().selection): Promise<boolean> {
   const work = useWorkStore.getState();
   const edit = work.edit;
-  if (!edit || !edit.pending || edit.busy) return false;
+  if (selection !== work.selection || !edit?.pending || edit.busy) return false;
 
   work.setEditBusy(true);
   try {
@@ -153,7 +154,6 @@ export async function commitEdit(): Promise<boolean> {
       return false;
     }
     if (!result.data) throw result.error;
-    work.setEditAnnotation(result.data);
     work.recordWrites([
       {
         id: edit.annotation.id,
@@ -162,11 +162,11 @@ export async function commitEdit(): Promise<boolean> {
         origin: 'local',
       },
     ]);
-    work.clearEdit();
+    if (useWorkStore.getState().selection === selection) work.clearEdit();
     alert(t('drawing.updated'), 'success');
     return true;
   } catch (error) {
-    useWorkStore.getState().setEditBusy(false);
+    if (useWorkStore.getState().selection === selection) work.setEditBusy(false);
     handleError(error, t('drawing.geometryFailed'));
     return false;
   }
@@ -175,10 +175,9 @@ export async function commitEdit(): Promise<boolean> {
 /** Delete the selection - one annotation, or the whole box selection in a
  *  single request. Cleared before the request goes out so a second Delete
  *  cannot fire the same delete twice. */
-export async function deleteSelection(): Promise<number> {
+export async function deleteSelection(ids = useWorkStore.getState().selection): Promise<number> {
   const work = useWorkStore.getState();
-  const ids = work.selection;
-  if (ids.length === 0) return 0;
+  if (ids !== work.selection || ids.length === 0 || work.edit?.busy) return 0;
   work.clearEdit();
 
   const campaignId = campaignState().campaign.id;
@@ -203,6 +202,7 @@ export async function deleteSelection(): Promise<number> {
 /** Shift+drag with the edit tool. The ids come from the server because the
  *  geometry never leaves it; the map highlights them from the selection. */
 async function selectInBox(bbox: Bbox): Promise<void> {
+  const request = useWorkStore.getState().beginSelection();
   try {
     const result = await getAnnotationIdsInBbox({
       path: { campaign_id: campaignState().campaign.id },
@@ -210,13 +210,17 @@ async function selectInBox(bbox: Bbox): Promise<void> {
         bbox: bbox.join(','),
         include_tasks: useImageryStore.getState().showTaskAnnotations,
       },
+      throwOnError: true,
     });
-    const work = useWorkStore.getState();
-    work.clearEdit();
+    if (useWorkStore.getState().pendingSelection !== request) return;
     // The box's own top-right is the only geometry a bulk selection has: the
     // ids come from the server, the shapes never leave it.
-    work.setSelection((result.data ?? []).map(Number).filter(Number.isFinite), [bbox[2], bbox[3]]);
+    useWorkStore
+      .getState()
+      .setSelection((result.data ?? []).map(Number).filter(Number.isFinite), [bbox[2], bbox[3]]);
   } catch (error) {
+    if (useWorkStore.getState().pendingSelection !== request) return;
+    useWorkStore.getState().clearEdit();
     handleError(error, t('drawing.boxFailed'));
   }
 }
@@ -232,13 +236,14 @@ async function handleDrawEnd(geometry: GeoJSON.Geometry): Promise<void> {
   const work = useWorkStore.getState();
   const labelId = work.selectedLabelId;
   if (labelId === null) return;
+  const link = shapeTaskLink();
 
   if (work.draft.phase === 'draft' && (await work.closeDraft()) === 'save-failed') {
     alert(t('drawing.previousUnsaved'), 'error');
     return;
   }
 
-  useWorkStore.getState().beginDraft(labelId, shapeTaskLink());
+  useWorkStore.getState().beginDraft(labelId, link);
   if ((await useWorkStore.getState().drawEnd(geometry)) === 'save-failed') {
     alert(t('drawing.saveFailed'), 'error');
   }
@@ -298,7 +303,7 @@ export async function handleMapClick(event: MapClickEvent): Promise<void> {
         const opened = useWorkStore.getState().edit?.annotation;
         // It opens for reading either way; saying so is what stops the click
         // looking like it did nothing.
-        if (opened && !mayModifyAnnotation(opened)) {
+        if (opened?.id === clicked && !mayModifyAnnotation(opened)) {
           alert(t('drawing.notAuthorized'), 'error');
         }
       }
@@ -353,6 +358,8 @@ export function useDrawingInteractions(): {
   onMapClick: ((e: MapClickEvent) => void) | undefined;
 } {
   const drawsShapes = useDrawsShapes();
+  const task = useCurrentTask();
+  const drawTaskId = useCampaignStore((s) => s.workMode === 'tasks') ? task?.id : undefined;
   const tool = useWorkStore((s) => s.tool);
   const probeMode = useWorkStore((s) => s.probeMode);
   const probeSketchVersion = useWorkStore((s) => s.probeSketchVersion);
@@ -415,8 +422,11 @@ export function useDrawingInteractions(): {
       return {
         draw: {
           shape: DRAW_SHAPES[label.geometry_type],
+          resetKey: drawTaskId,
           sketchStyle,
-          onDrawEnd: (geometry) => void handleDrawEnd(geometry),
+          onDrawEnd: (geometry) => {
+            if (drawTaskId === shapeTaskLink().output_of_task_id) void handleDrawEnd(geometry);
+          },
         },
         snap: true,
       };
@@ -428,7 +438,10 @@ export function useDrawingInteractions(): {
         edit: {
           feature: { id: edit.annotation.id, geometry: edit.pending ?? edit.geometry },
           style: editStyle,
-          onGeometryChange: useWorkStore.getState().setPendingGeometry,
+          onGeometryChange: (geometry) => {
+            const work = useWorkStore.getState();
+            if (work.edit?.annotation.id === edit.annotation.id) work.setPendingGeometry(geometry);
+          },
         },
         boxSelect,
         snap: true,
@@ -450,6 +463,7 @@ export function useDrawingInteractions(): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     drawsShapes,
+    drawTaskId,
     tool,
     probeMode,
     probeSketchVersion,
