@@ -3,7 +3,7 @@
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -20,6 +20,7 @@ from src.campaigns.service import (
     update_campaign,
 )
 from src.campaigns.statistics import (
+    Answer,
     _calculate_krippendorff_alpha,
     _calculate_pairwise_agreement,
     _scoped_to_set,
@@ -161,55 +162,78 @@ class TestKrippendorffAlpha:
         assert _calculate_krippendorff_alpha(data) == pytest.approx(1.0)
 
 
+type TaskAnswers = dict[int, list[tuple[UUID, Answer]]]
+
+
 class TestPairwiseAgreement:
     """Pure-logic: no DB needed."""
 
     def test_no_shared_tasks(self):
         u1, u2 = uuid4(), uuid4()
-        data = {1: [(u1, 1)], 2: [(u2, 2)]}
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct is None
-        assert shared == 0
+        data: TaskAnswers = {1: [(u1, 1)], 2: [(u2, 2)]}
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage is None
+        assert pair.shared_tasks == 0
 
     def test_perfect_agreement(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, 1)],
             2: [(u1, 2), (u2, 2)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct == 100.0
-        assert shared == 2
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage == 100.0
+        assert pair.shared_tasks == 2
 
     def test_zero_agreement(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, 2)],
             2: [(u1, 2), (u2, 1)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct == 0.0
-        assert shared == 2
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage == 0.0
+        assert pair.shared_tasks == 2
 
     def test_partial_agreement(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, 1)],
             2: [(u1, 1), (u2, 2)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct == 50.0
-        assert shared == 2
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage == 50.0
+        assert pair.shared_tasks == 2
 
     def test_ignores_none_labels(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, None)],
             2: [(u1, 1), (u2, 1)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert shared == 1
-        assert pct == 100.0
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.shared_tasks == 1
+        assert pair.agreement_percentage == 100.0
+
+    def test_sorted_pairs_include_annotators_without_task_answers(self):
+        a, b, c, d = sorted(uuid4() for _ in range(4))
+        data: TaskAnswers = {
+            1: [(c, "none_found"), (b, "drawn"), (a, "drawn")],
+            2: [(a, 0), (c, 0), (b, None)],
+            3: [(b, "none_found"), (a, "drawn")],
+        }
+        pairs = _calculate_pairwise_agreement([d, b, a, c], data)
+        assert [
+            (p.annotator1_id, p.annotator2_id, p.shared_tasks, p.agreement_percentage)
+            for p in pairs
+        ] == [
+            (str(a), str(b), 2, 50.0),
+            (str(a), str(c), 2, 50.0),
+            (str(a), str(d), 0, None),
+            (str(b), str(c), 1, 0.0),
+            (str(b), str(d), 0, None),
+            (str(c), str(d), 0, None),
+        ]
 
 
 class TestUpdateCampaign:
