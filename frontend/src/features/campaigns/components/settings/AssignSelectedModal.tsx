@@ -4,6 +4,7 @@ import { ProjectMembersHint } from './ProjectMembersHint';
 import { useTranslation } from 'react-i18next';
 import type { ProjectUserOut } from '~/api/client';
 import { Button, Input } from '~/shared/ui/forms';
+import { handleError } from '~/shared/utils/errorHandler';
 import { searchUsers } from '~/shared/utils/utility';
 
 type AssignSelectedMode = 'every-user-every-task' | 'distribute-evenly';
@@ -69,6 +70,8 @@ export const AssignSelectedModal = ({
     try {
       setAssigning(true);
       await onAssign(buildMapping(), role);
+    } catch (error) {
+      handleError(error, t('tasksPage.errors.assign'));
     } finally {
       setAssigning(false);
     }

@@ -41,7 +41,8 @@ export const MoveTasksDialog = ({
   if (!isOpen) return null;
 
   const trimmedNewSetName = newSetName.trim();
-  const canMove = targetId !== '' || trimmedNewSetName !== '';
+  const destination = taskSets.find((set) => set.id === targetId);
+  const canMove = destination !== undefined || trimmedNewSetName !== '';
 
   const handleMove = async () => {
     setMoving(true);
@@ -53,8 +54,8 @@ export const MoveTasksDialog = ({
         setTargetId(createdId);
         setNewSetName('');
         await onMove(createdId, withAssignments);
-      } else if (targetId !== '') {
-        await onMove(targetId, withAssignments);
+      } else if (destination) {
+        await onMove(destination.id, withAssignments);
       }
     } finally {
       setMoving(false);
@@ -95,7 +96,7 @@ export const MoveTasksDialog = ({
         {taskSets.length > 0 && (
           <>
             <select
-              value={targetId}
+              value={destination?.id ?? ''}
               onChange={(e) => {
                 setTargetId(Number(e.target.value));
                 setNewSetName('');
