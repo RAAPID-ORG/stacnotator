@@ -1,6 +1,7 @@
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from itertools import combinations
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -81,34 +82,32 @@ def _calculate_krippendorff_alpha(
 
 
 def _calculate_pairwise_agreement(
-    user1_id: UUID, user2_id: UUID, annotations_by_task: dict[int, list[tuple[UUID, Answer]]]
-) -> tuple[float | None, int]:
-    """Percentage (0-100) of the tasks both annotators answered on which they
-    agree, and how many such tasks there were. None when there were none."""
-    shared_annotations = []
+    user_ids: Iterable[UUID], annotations_by_task: dict[int, list[tuple[UUID, Answer]]]
+) -> list[PairwiseAgreement]:
+    shared: Counter[tuple[UUID, UUID]] = Counter()
+    agreements: Counter[tuple[UUID, UUID]] = Counter()
+    for annots in annotations_by_task.values():
+        if len(annots) < 2:
+            continue
+        answers = dict(annots)
+        answered = sorted(user for user, answer in answers.items() if answer is not None)
+        for pair in combinations(answered, 2):
+            shared[pair] += 1
+            if answers[pair[0]] == answers[pair[1]]:
+                agreements[pair] += 1
 
-    for _task_id, annots in annotations_by_task.items():
-        user1_label = None
-        user2_label = None
-
-        for user_id, label_id in annots:
-            if user_id == user1_id:
-                user1_label = label_id
-            elif user_id == user2_id:
-                user2_label = label_id
-
-        # Only count if both users annotated this task
-        if user1_label is not None and user2_label is not None:
-            shared_annotations.append((user1_label, user2_label))
-
-    if not shared_annotations:
-        return None, 0
-
-    # Calculate agreement
-    agreements = sum(1 for label1, label2 in shared_annotations if label1 == label2)
-    agreement_pct = (agreements / len(shared_annotations)) * 100.0
-
-    return agreement_pct, len(shared_annotations)
+    pairwise = []
+    for pair in combinations(sorted(user_ids), 2):
+        count = shared[pair]
+        pairwise.append(
+            PairwiseAgreement(
+                annotator1_id=str(pair[0]),
+                annotator2_id=str(pair[1]),
+                agreement_percentage=agreements[pair] / count * 100.0 if count else None,
+                shared_tasks=count,
+            )
+        )
+    return pairwise
 
 
 class AnnotatorDurations(NamedTuple):
@@ -216,22 +215,6 @@ def get_campaign_statistics(
         )
     annotators.sort(key=lambda x: x.total_annotations, reverse=True)
 
-    user_ids = sorted(annotations_by_user)
-    pairwise = []
-    for i, user1_id in enumerate(user_ids):
-        for user2_id in user_ids[i + 1 :]:
-            agreement_pct, shared_tasks = _calculate_pairwise_agreement(
-                user1_id, user2_id, annotations_by_task
-            )
-            pairwise.append(
-                PairwiseAgreement(
-                    annotator1_id=str(user1_id),
-                    annotator2_id=str(user2_id),
-                    agreement_percentage=agreement_pct,
-                    shared_tasks=shared_tasks,
-                )
-            )
-
     return CampaignStatistics(
         campaign_id=campaign.id,
         campaign_name=campaign.name,
@@ -242,5 +225,5 @@ def get_campaign_statistics(
         overall_label_distribution=label_distribution(annotations),
         krippendorff_alpha=_calculate_krippendorff_alpha(annotations_by_task),
         annotators=annotators,
-        pairwise_agreements=pairwise,
+        pairwise_agreements=_calculate_pairwise_agreement(annotations_by_user, annotations_by_task),
     )
