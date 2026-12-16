@@ -108,8 +108,7 @@ export interface DeltaOverlay {
 /** How a map draws the campaign's saved annotations: the tiles it fetches, the
  *  paint it applies to them, and the overlay of what the tiles do not carry. */
 export interface SavedAnnotations {
-  /** The version the tiles are fetched at. */
-  version: number;
+  version: string;
   labels: ExtendedLabel[];
   /** Rendered transparent because the user is editing them locally. */
   hiddenIds?: ReadonlySet<number>;
@@ -150,7 +149,7 @@ export interface ComposeState extends ImageryNavState {
  *  them again, through both the browser and OL caches. `include_tasks` is
  *  always spelled out so a filtered tile and an unfiltered one are different
  *  URLs - neither the HTTP cache nor a retained OL source can mix them. */
-const annotationTilesUrl = (campaignId: number, version: number, includeTasks: boolean) =>
+const annotationTilesUrl = (campaignId: number, version: string, includeTasks: boolean) =>
   apiUrl(
     `/api/campaigns/${campaignId}/annotations/tiles/{z}/{x}/{y}.pbf` +
       `?v=${version}&include_tasks=${includeTasks}`

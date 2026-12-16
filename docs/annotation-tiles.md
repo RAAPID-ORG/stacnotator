@@ -56,11 +56,11 @@ The tile URL carries `?v=<version>`. Changing it is what fetches the tiles
 again, through both the browser cache and OL's; it also drops every loaded tile,
 which is why it is not done per write.
 
-The version is the campaign's stored `annotations_version` plus the number of
-refreshes this session has asked for. The stored counter is incremented in the
-same transaction as every annotation write (`bump_campaign_annotations_version`),
-so a page that loads after a change gets fresh tiles. A page that is already open
-keeps its tiles and draws the difference itself.
+The browser generates a fresh cache key each time it opens the campaign or
+refreshes the tile layer. All maps on the page share the key. Reopening a
+campaign fetches fresh visible tiles even if nobody edited it. Ordinary edits
+keep the key and draw the difference over the tiles. The server always renders
+current data and checks campaign access independently of the cache key.
 
 ## The delta: what the tiles do not show yet
 

@@ -30,7 +30,6 @@ from src.annotation.models import Annotation
 from src.annotation.schemas import AnnotationCreate, AnnotationUpdate, TaskAnswerCreate
 from src.annotation.service import (
     add_annotation_for_task,
-    create_annotation,
     create_annotations,
     delete_annotations,
     update_annotation,
@@ -433,22 +432,20 @@ class TestUpdateAnnotation:
 
         assert existing.comment == "updated comment"
 
-    def test_relabelling_an_explore_shape_stores_the_label_and_redraws(self):
+    def test_relabelling_an_explore_shape_stores_the_label(self):
         db = _mock_db()
         existing = _make_annotation(ann_id=5, task_id=None, label_id=1)
         db.execute.return_value.scalar_one_or_none.return_value = existing
 
-        with patch("src.annotation.service.bump_campaign_annotations_version") as bump:
-            update_annotation(
-                db,
-                5,
-                AnnotationUpdate(label_id=2, form_values={}),
-                uuid4(),
-                campaign=_make_campaign(),
-            )
+        update_annotation(
+            db,
+            5,
+            AnnotationUpdate(label_id=2, form_values={}),
+            uuid4(),
+            campaign=_make_campaign(),
+        )
 
         assert existing.label_id == 2
-        bump.assert_called_once_with(db, existing.campaign_id)
         db.commit.assert_called_once()
 
     def test_update_geometry_replaces_the_rows_own(self):
@@ -1722,10 +1719,6 @@ class TestCreateAnnotationsFromGeojson:
 
     def test_happy_path_creates_annotations(self):
         db = MagicMock()
-        db.execute.side_effect = [
-            MagicMock(),  # annotation insert
-            MagicMock(),  # annotations version bump
-        ]
         user_id = uuid4()
         contents = self._fc([self._feature(1), self._feature("2")])
 
@@ -1733,8 +1726,7 @@ class TestCreateAnnotationsFromGeojson:
 
         assert num == 2
         db.commit.assert_called_once()
-        # The first execute call carries the annotation records.
-        annotation_records = db.execute.call_args_list[0][0][1]
+        annotation_records = db.execute.call_args.args[1]
         assert [r["label_id"] for r in annotation_records] == [1, 2]
         assert all(r["task_id"] is None for r in annotation_records)
         assert all(r["created_by_user_id"] == user_id for r in annotation_records)
@@ -1867,69 +1859,15 @@ class TestCreateAnnotationsFromGeojson:
         db.execute.assert_not_called()
 
 
-def _bump_create(db):
-    payload = AnnotationCreate(label_id=1, comment=None, geometry_wkt="POINT(0 0)", confidence=None)
-    create_annotation(db, _make_campaign(), payload, uuid4())
-
-
-def _bump_create_bulk(db):
-    payload = AnnotationCreate(label_id=1, comment=None, geometry_wkt="POINT(0 0)", confidence=None)
-    create_annotations(db, _make_campaign(), [payload], uuid4())
-
-
-def _bump_update(db):
-    existing = _make_annotation(ann_id=5, task_id=None, label_id=1)
-    db.execute.return_value.scalar_one_or_none.return_value = existing
-    payload = AnnotationUpdate(label_id=3, comment=None, geometry_wkt=None)
-    update_annotation(db, 5, payload, existing.created_by_user_id, campaign=_make_campaign())
-
-
-def _bump_delete(db):
-    existing = _make_annotation(ann_id=10, task_id=None, campaign_id=1)
-    db.scalars.return_value.all.return_value = [existing]
-    delete_annotations(db, [10], _make_campaign(), existing.created_by_user_id)
-
-
-def _bump_import(db):
-    feature = {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [10.0, 20.0]},
-        "properties": {"stacnotator_label_id": 1},
-    }
-    contents = json.dumps({"type": "FeatureCollection", "features": [feature]}).encode()
-    db.execute.side_effect = [[SimpleNamespace(id=101)], MagicMock()]
-    campaign = SimpleNamespace(id=1, label_names={1: "A"}, form_fields=[])
-    with patch("src.annotation.ingest.bump_campaign_annotations_version") as bump:
-        create_annotations_from_geojson(db, campaign, contents, uuid4())
-    bump.assert_called_once()
-
-
-@pytest.mark.parametrize(
-    "mutate",
-    [_bump_create, _bump_create_bulk, _bump_update, _bump_delete],
-    ids=["create", "create_bulk", "update", "delete"],
-)
-def test_every_mutation_bumps_the_campaigns_annotation_version(mutate):
-    """The annotation map keys its tile cache on the campaign's
-    annotations_version, so a mutating path that forgets to bump it leaves
-    every annotator on a stale map with nothing to report."""
-    db = _mock_db()
-    with patch("src.annotation.service.bump_campaign_annotations_version") as bump:
-        mutate(db)
-    bump.assert_called_once()
-
-
-def test_an_import_bumps_the_campaigns_annotation_version():
-    _bump_import(MagicMock())
-
-
 def test_a_delete_tombstones_what_it_removed():
     """A deletion is the only change that leaves no row for the changes poll to
     read, so a path that forgets to record one leaves every other annotator
     drawing a shape that is gone."""
     db = _mock_db()
+    existing = _make_annotation(ann_id=10, task_id=None, campaign_id=1)
+    db.scalars.return_value.all.return_value = [existing]
     with patch("src.annotation.service.record_annotation_deletions") as record:
-        _bump_delete(db)
+        delete_annotations(db, [10], _make_campaign(), existing.created_by_user_id)
     assert record.call_args.args[2] == [10]
 
 

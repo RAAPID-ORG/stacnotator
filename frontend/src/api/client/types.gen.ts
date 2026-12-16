@@ -1358,10 +1358,6 @@ export type CampaignOut = {
         [key: string]: unknown;
     }> | null;
     /**
-     * Annotations Version
-     */
-    annotations_version?: number;
-    /**
      * Viewer Is Admin
      */
     viewer_is_admin?: boolean;
@@ -1447,10 +1443,6 @@ export type CampaignOutFull = {
     embedding_errors?: Array<{
         [key: string]: unknown;
     }> | null;
-    /**
-     * Annotations Version
-     */
-    annotations_version?: number;
     /**
      * Viewer Is Admin
      */
@@ -1743,10 +1735,6 @@ export type CampaignSummaryOut = {
     embedding_errors?: Array<{
         [key: string]: unknown;
     }> | null;
-    /**
-     * Annotations Version
-     */
-    annotations_version?: number;
     /**
      * Viewer Is Admin
      */

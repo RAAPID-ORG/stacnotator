@@ -85,11 +85,6 @@ class Campaign(Base):
     )
     embedding_errors: Mapped[list | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
 
-    # Monotonic counter bumped on every annotation create/update/delete. Used as
-    # a cache-busting key in annotation vector-tile URLs so edits invalidate the
-    # affected tiles without a manual purge.
-    annotations_version: Mapped[int] = mapped_column(Integer, server_default="0", nullable=False)
-
     project_id: Mapped[int] = mapped_column(
         ForeignKey("data.projects.id", ondelete="CASCADE"), nullable=False
     )

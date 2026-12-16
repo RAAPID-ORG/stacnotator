@@ -162,10 +162,7 @@ export function MinimapBody() {
   // The dots stand for the same annotations the map draws, so they follow the
   // same filter - otherwise the overview would advertise work the map hides.
   const showTaskAnnotations = useImageryStore((s) => s.showTaskAnnotations);
-  // A drawn shape has to reach the overview too. The campaign's stored
-  // annotations_version is read once at page load and never refreshed, so it
-  // cannot say that; the work store's revision counts every write and delete
-  // this page sees, its own and the poll's.
+  // Refresh density for local and remote edits, even when the map reuses its tiles.
   const annotationRevision = useWorkStore((s) => s.annotationRevision);
   const [density, setDensity] = useState<AnnotationDensityCell[]>([]);
   useEffect(() => {

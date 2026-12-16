@@ -113,6 +113,15 @@ beforeEach(() => {
 });
 
 describe('loadCampaign happy path', () => {
+  it('fetches fresh annotation tiles when reopening the same campaign', async () => {
+    mockApi();
+    const options = { now: 1000, currentUserId: 'u1' };
+    await loadCampaign(5, options);
+    const first = useWorkStore.getState().tileKey;
+    await loadCampaign(5, options);
+    expect(useWorkStore.getState().tileKey).not.toBe(first);
+  });
+
   it('opens a linked set from the task summary without requesting progress separately', async () => {
     const myTask = task({ task_set_id: 7, assignments: [{ user_id: 'u1', status: 'pending' }] });
     const taskSets = [

@@ -242,7 +242,6 @@ class CampaignSummaryOut(BaseModel):
     embedding_status: str = "ready"
     registration_errors: list[dict] | None = None
     embedding_errors: list[dict] | None = None
-    annotations_version: int = 0
 
     viewer_is_admin: bool = False
     viewer_is_member: bool = False

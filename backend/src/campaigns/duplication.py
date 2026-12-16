@@ -349,7 +349,6 @@ def duplicate_campaign(
         embedding_status=campaign.embedding_status if plan.tasks else "ready",
         registration_heartbeat_at=None,
         embedding_heartbeat_at=None,
-        annotations_version=0,
     )
     db.add(dup)
     db.flush()

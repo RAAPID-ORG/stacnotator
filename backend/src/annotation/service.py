@@ -26,11 +26,7 @@ from src.annotation.schemas import (
     TaskAnswerCreate,
     normalize_slice_comments,
 )
-from src.annotation.sync import (
-    bump_campaign_annotations_version,
-    record_annotation_deletions,
-    touch_tasks,
-)
+from src.annotation.sync import record_annotation_deletions, touch_tasks
 from src.auth.models import User
 from src.campaigns.models import Campaign
 from src.campaigns.policy import (
@@ -387,8 +383,6 @@ def add_annotation_for_task(
             annotation_create.active_ms / 1000
         )
 
-    # A task's answer is drawn in the annotation tiles too, coloured by its label.
-    bump_campaign_annotations_version(db, campaign.id)
     db.commit()
     db.refresh(annotation)
     annotation.counts_toward_completion = counts_toward_completion(policy, has_assignments, ctx)
@@ -484,7 +478,6 @@ def create_annotations(
         ]
         db.add_all(annotations)
         history.record(db, campaign.id, user_id, before, annotations)
-        bump_campaign_annotations_version(db, campaign.id)
         db.commit()
         return annotations
 
@@ -589,7 +582,6 @@ def update_annotation(
             annotation.flag_comment = annotation_update.flag_comment
 
         history.record(db, campaign.id, user_id, before, [annotation])
-        bump_campaign_annotations_version(db, annotation.campaign_id)
         db.commit()
         db.refresh(annotation)
 
@@ -862,7 +854,6 @@ def delete_annotations(
         history.record(db, campaign.id, user_id, before, [])
         record_annotation_deletions(db, campaign.id, sorted(found_ids))
         touch_tasks(db, (a.task_id for a in annotations if a.task_id is not None))
-        bump_campaign_annotations_version(db, campaign.id)
         db.commit()
         return len(annotations)
 

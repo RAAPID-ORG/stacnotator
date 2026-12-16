@@ -13,10 +13,7 @@ from src.annotation import spatial
 from src.annotation.constants import CHANGES_OVERLAP, AssignmentStatus, TaskStatus
 from src.annotation.models import Annotation
 from src.annotation.schemas import AnnotationFromTaskOut
-from src.annotation.sync import (
-    bump_campaign_annotations_version,
-    record_annotation_deletions,
-)
+from src.annotation.sync import record_annotation_deletions
 from src.auth.models import User
 from src.campaigns.models import Campaign
 from src.campaigns.policy import (
@@ -396,9 +393,7 @@ def delete_tasks(
             # Detaching is nobody's work; an author's last activity reads updated_at.
             row.updated_at = Annotation.updated_at
         drop = [row for row in task_rows if row.outcome is not None]
-    if task_rows or drop:
-        record_annotation_deletions(db, campaign_id, [row.id for row in drop])
-        bump_campaign_annotations_version(db, campaign_id)
+    record_annotation_deletions(db, campaign_id, [row.id for row in drop])
     for doomed in (*drop, *tasks):
         db.delete(doomed)
 

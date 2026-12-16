@@ -20,7 +20,6 @@ from src.annotation.forms import (
 )
 from src.annotation.models import Annotation
 from src.annotation.service import validate_label_id
-from src.annotation.sync import bump_campaign_annotations_version
 from src.campaigns.models import Campaign
 from src.geometry import ewkt
 from src.tasks.ingest import MAX_FILE_SIZE, GeoJSONParseError, parse_geojson_features
@@ -151,7 +150,6 @@ def create_annotations_from_geojson(
         ]
 
         db.execute(insert(Annotation), annotation_records)
-        bump_campaign_annotations_version(db, campaign.id)
         db.commit()
         return len(annotation_records)
 
