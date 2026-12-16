@@ -341,12 +341,16 @@ def add_annotation_for_task(
         enforce_required=outcome == "labelled",
     )
 
-    # Check if annotation already exists for this task
+    # Keep campaign deletion from cascading through an answer we're updating.
+    # KEY SHARE allows concurrent non-key version increments.
     existing_annotation = db.execute(
-        select(Annotation).where(
+        select(Annotation)
+        .join(Campaign, Campaign.id == Annotation.campaign_id)
+        .where(
             Annotation.task_id == task.id,
             Annotation.created_by_user_id == user_id,
         )
+        .with_for_update(read=True, key_share=True, of=Campaign)
     ).scalar_one_or_none()
 
     values = annotation_values(
