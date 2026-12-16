@@ -241,6 +241,17 @@ def _slice_comments_cell(annotation: Annotation) -> str | None:
     return " | ".join(lines) if lines else None
 
 
+def _source_properties(task: Task) -> dict:
+    # A reimported export may still carry IDs and drawing links from its previous campaign.
+    return {
+        key: value
+        for key, value in (task.raw_source_data or {}).items()
+        if key not in _STACNOTATOR_COLUMN_ORDER
+        and key != "stacnotator_form_values"
+        and not key.startswith("stacnotator_field_")
+    }
+
+
 def _build_export_record_for_annotation(
     annotation: Annotation,
     campaign: Campaign,
@@ -266,8 +277,7 @@ def _build_export_record_for_annotation(
 
     task = annotation.task
     if task is not None:
-        if task.raw_source_data:
-            record.update(task.raw_source_data)
+        record.update(_source_properties(task))
         record["stacnotator_task_id"] = task.id
         record["stacnotator_annotation_number"] = task.annotation_number
         record["stacnotator_task_status"] = task_status
@@ -314,13 +324,9 @@ def _answered(annotations: list[Annotation]) -> list[Annotation]:
     return [a for a in annotations if task_answer(a) is not None]
 
 
-def _canonical(task_anns: list[Annotation]) -> Annotation:
-    """The row a merged task speaks for: one its agreed answer rests on."""
-    return (agreed_answers(task_anns) or _answered(task_anns))[0]
-
-
 def _build_export_record_merged(
-    anns: list[Annotation],
+    labeled: list[Annotation],
+    basis: list[Annotation],
     campaign: Campaign,
     user_name_map: dict[UUID, str],
     task_status: str | None,
@@ -337,8 +343,7 @@ def _build_export_record_merged(
     to a single annotation row, and ``stacnotator_task_id`` is the stable
     join key in merged mode.
     """
-    labeled = _answered(anns)
-    canonical = _canonical(anns)
+    canonical = basis[0]
     agreed_label_id = canonical.label_id
 
     usernames = sorted(
@@ -350,29 +355,26 @@ def _build_export_record_merged(
         for a in labeled
         if a.comment and a.comment.strip()
     ]
-    confidences = [a.confidence for a in labeled if a.confidence is not None]
+    confidences = [a.confidence for a in basis if a.confidence is not None]
     mean_confidence = round(sum(confidences) / len(confidences), 2) if confidences else None
     latest_created_at = max((a.created_at for a in labeled if a.created_at), default=None)
 
     record: dict = {}
     task = canonical.task
     if task is not None:
-        if task.raw_source_data:
-            record.update(task.raw_source_data)
+        record.update(_source_properties(task))
         record["stacnotator_task_id"] = task.id
         record["stacnotator_annotation_number"] = task.annotation_number
         record["stacnotator_task_status"] = task_status
-        # True if any contributing label counts toward completion - the merged
-        # row represents the task's resolved label, so it counts if the
-        # resolution itself was reachable by a counting contributor.
-        record["stacnotator_counts_toward_completion"] = any(
-            a.counts_toward_completion for a in labeled
-        )
+        record["stacnotator_counts_toward_completion"] = True
         record["stacnotator_outcome"] = canonical.outcome
 
     record["stacnotator_label_id"] = agreed_label_id
     record["stacnotator_label_name"] = _resolve_label_name(campaign, agreed_label_id)
     record.update(form_schema.cells(canonical.form_values))
+    record["stacnotator_imagery_source_name"] = canonical.imagery_source_name
+    record["stacnotator_imagery_start_date"] = canonical.imagery_start_date
+    record["stacnotator_imagery_end_date"] = canonical.imagery_end_date
     record["stacnotator_comment"] = " | ".join(comments) if comments else None
     slice_comments = [
         f"{user_name_map.get(a.created_by_user_id, 'unknown')}: {cell}"
@@ -381,7 +383,7 @@ def _build_export_record_merged(
     ]
     record["stacnotator_slice_comments"] = " | ".join(slice_comments) if slice_comments else None
     record["stacnotator_confidence"] = mean_confidence
-    record["stacnotator_is_authoritative"] = any(a.is_authoritative for a in labeled)
+    record["stacnotator_is_authoritative"] = canonical.is_authoritative
     record["stacnotator_flagged_for_review"] = any(a.flagged_for_review for a in labeled)
     flag_comments = [
         f"{user_name_map.get(a.created_by_user_id, 'unknown')}: {a.flag_comment}"
@@ -429,10 +431,15 @@ def _build_annotation_records(
         task_status = _compute_task_status_for_export(task, task_anns)
         labeled = _answered(task_anns)
 
+        basis = None
         if merge_on_agreement and len(labeled) >= 2:
+            labeled.sort(key=lambda ann: ann.id)
+            basis = agreed_answers(labeled)
+        if basis:
             records.append(
                 _build_export_record_merged(
-                    task_anns,
+                    labeled,
+                    basis,
                     campaign,
                     user_name_map,
                     task_status,
@@ -440,7 +447,7 @@ def _build_annotation_records(
                     form_schema,
                 )
             )
-            canonical_annotations.append(_canonical(task_anns))
+            canonical_annotations.append(basis[0])
         else:
             labeled_count = len(labeled)
             for ann in task_anns:
@@ -567,9 +574,9 @@ def build_annotations_export(
 ) -> pd.DataFrame:
     """Build CSV export of all annotations and tasks for a campaign.
 
-    When ``merge_on_agreement`` is True, tasks labeled by multiple annotators
-    whose labels unanimously agree are collapsed into a single row. If any
-    task has disagreeing labels, the export is rejected with HTTP 400 - the
+    When ``merge_on_agreement`` is True, multi-annotator tasks with an agreed
+    answer collapse into one row. Without a counting answer, rows stay separate.
+    If any task has conflicting answers, the export is rejected with HTTP 400 - the
     frontend disables this option in that case, so reaching it here means
     something bypassed the UI. All stacnotator-generated columns carry the
     ``stacnotator_`` prefix; ``raw_source_data`` keys (user-provided ingest
