@@ -124,9 +124,7 @@ interface WorkState {
   draft: Draft;
   /** The task the shape being drawn is saved against. */
   draftLink: TaskLink;
-  /** Draw tasks this user saved shapes for in this session, with the ids of
-   *  those shapes where the save reported them; the server's
-   *  `drawn_by_user_ids` covers the ones from before it. */
+  /** Local saves not yet covered by the task summary, with IDs when available. */
   drawnShapes: ReadonlyMap<number, number[]>;
   selection: number[];
   /** Where the selection's on-map controls sit: the top-right of the geometry
@@ -215,6 +213,7 @@ interface WorkState {
 
   beginDraft: (labelId: number, link?: TaskLink) => void;
   noteDrawn: (link: TaskLink, ids: number[]) => void;
+  reconcileDrawn: (tasks: TaskRow[], atStart: ReadonlyMap<number, number[]>) => void;
   /** A shape finished drawing. Only an unanswered required question holds it
    *  back as a draft; otherwise it is stored right away, with its optional
    *  questions still open for answers. */
@@ -268,7 +267,7 @@ const REMOTE_POLL_MS = 5_000;
 const newTileKey = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
 
 /** Forget deleted shapes. A task whose last known shape went is no longer
- *  drawn; one saved in a batch, whose ids never came back, stays drawn. */
+ *  drawn; a batch without IDs is reconciled by the next task summary. */
 function withoutShapes(
   drawn: ReadonlyMap<number, number[]>,
   deleted: number[]
@@ -635,6 +634,16 @@ export const useWorkStore = create<WorkState>((set, get) => {
           ...ids,
         ]),
       }));
+    },
+
+    reconcileDrawn: (tasks, atStart) => {
+      if (!atStart.size) return;
+      // The summary covers prior saves, not shapes saved while the poll was in flight.
+      const drawnShapes = new Map(get().drawnShapes);
+      for (const { id } of tasks) {
+        if (drawnShapes.get(id) === atStart.get(id)) drawnShapes.delete(id);
+      }
+      set({ drawnShapes });
     },
 
     beginDraft: (labelId, link = {}) =>

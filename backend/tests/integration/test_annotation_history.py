@@ -18,7 +18,7 @@ from src.campaigns.models import Campaign
 from src.database import engine, get_db
 from src.geometry import ewkt
 from src.organizations.models import Organization
-from src.projects.models import Project
+from src.projects.models import Project, ProjectUser
 from src.tasks.models import Task, TaskAssignment, TaskSet
 
 pytestmark = pytest.mark.skipif(
@@ -174,8 +174,7 @@ def test_batch_is_one_action_and_replay_preserves_original_author(history_db):
     assert len(db.scalars(select(Annotation).where(Annotation.id.in_(ids))).all()) == 3
 
 
-def test_task_submissions_do_not_record_undo_history(history_db):
-    db, campaign, user = history_db
+def make_task(db, campaign, user):
     task_set = TaskSet(campaign_id=campaign.id, name="Test")
     db.add(task_set)
     db.flush()
@@ -189,7 +188,12 @@ def test_task_submissions_do_not_record_undo_history(history_db):
     db.flush()
     db.add(TaskAssignment(task_id=task.id, user_id=user.id))
     db.commit()
-    task_id = task.id
+    return task.id
+
+
+def test_task_submissions_do_not_record_undo_history(history_db):
+    db, campaign, user = history_db
+    task_id = make_task(db, campaign, user)
     service.submit_task_annotation(
         db, campaign, task_id, TaskAnswerCreate(label_id=1, active_ms=12000), user.id
     )
@@ -198,6 +202,133 @@ def test_task_submissions_do_not_record_undo_history(history_db):
         db.scalar(select(AnnotationAction).where(AnnotationAction.campaign_id == campaign.id))
         is None
     )
+
+
+@pytest.mark.parametrize(
+    ("original", "new", "answer"),
+    [
+        ("classify", "draw", TaskAnswerCreate(label_id=1)),
+        ("draw", "classify", TaskAnswerCreate(outcome="none_found")),
+    ],
+)
+def test_replay_rejects_answer_after_task_output_changes(history_db, original, new, answer):
+    db, campaign, user = history_db
+    campaign.task_output = original
+    task_id = make_task(db, campaign, user)
+    answer_id = service.submit_task_annotation(db, campaign, task_id, answer, user.id).annotation.id
+    service.delete_annotations(db, [answer_id], campaign, user.id)
+    campaign.task_output = new
+    db.commit()
+    with pytest.raises(HTTPException) as conflict:
+        history.replay(db, campaign, user.id, action_id(db), undo=True)
+    assert conflict.value.status_code == 409
+    assert db.get(Annotation, answer_id) is None
+
+
+def test_last_shape_requires_explicit_reopening_of_its_authors_answer(history_db):
+    db, campaign, user = history_db
+    campaign.task_output = "draw"
+    db.add(
+        ProjectUser(
+            project_id=campaign.project_id,
+            user_id=user.id,
+            is_admin=False,
+            is_authoritative_reviewer=True,
+        )
+    )
+    task_id = make_task(db, campaign, user)
+    ids = [create(db, campaign, user, output_of_task_id=task_id).id for _ in range(2)]
+    other = User(
+        issuer="history-test",
+        external_uid=str(uuid4()),
+        email=f"{uuid4()}@example.test",
+        is_platform_admin=True,
+    )
+    db.add(other)
+    db.flush()
+    create(db, campaign, other, output_of_task_id=task_id)
+    other_answer = service.submit_task_annotation(
+        db, campaign, task_id, TaskAnswerCreate(outcome="drawn"), other.id
+    ).annotation.id
+    answer_id = service.submit_task_annotation(
+        db, campaign, task_id, TaskAnswerCreate(outcome="drawn", is_authoritative=True), user.id
+    ).annotation.id
+    service.delete_annotations(db, [ids[0]], campaign, user.id)
+    assert db.get(Annotation, answer_id).is_authoritative
+    with pytest.raises(HTTPException) as conflict:
+        service.delete_annotations(db, [ids[1]], campaign, user.id)
+    assert conflict.value.status_code == 409
+    assert db.get(Annotation, ids[1]) is not None
+    assert db.get(Annotation, answer_id).is_authoritative
+    status = service.delete_annotation_with_status(db, answer_id, campaign, user.id)
+    assert status.assignment_status == "pending"
+    assert service.delete_annotations(db, [ids[1]], campaign, user.id) == 1
+    assert db.get(Annotation, other_answer).outcome == "drawn"
+
+
+def test_bulk_drawing_cannot_silently_replace_none_found_or_remove_all_evidence(history_db):
+    db, campaign, user = history_db
+    campaign.task_output = "draw"
+    task_id = make_task(db, campaign, user)
+    answer_id = service.submit_task_annotation(
+        db, campaign, task_id, TaskAnswerCreate(outcome="none_found", comment="Keep"), user.id
+    ).annotation.id
+    db.info.clear()
+    db.autoflush = False
+    batch = [
+        AnnotationCreate(label_id=1, geometry_wkt=f"POINT({x} 2)", output_of_task_id=task_id)
+        for x in range(2)
+    ]
+    with pytest.raises(HTTPException) as conflict:
+        service.create_annotations(db, campaign, batch, user.id)
+    assert conflict.value.status_code == 409
+    assert db.get(Annotation, answer_id).comment == "Keep"
+    assert db.scalar(select(Annotation).where(Annotation.output_of_task_id == task_id)) is None
+    service.delete_annotations(db, [answer_id], campaign, user.id)
+    shapes = service.create_annotations(db, campaign, batch, user.id)
+    ids = [shape.id for shape in shapes]
+    drawn = service.submit_task_annotation(
+        db, campaign, task_id, TaskAnswerCreate(outcome="drawn"), user.id
+    ).annotation.id
+    with pytest.raises(HTTPException) as conflict:
+        service.delete_annotations(db, ids, campaign, user.id)
+    assert conflict.value.status_code == 409
+    assert db.get(Annotation, drawn).outcome == "drawn"
+    assert all(db.get(Annotation, shape_id) is not None for shape_id in ids)
+
+
+def test_undo_cannot_remove_the_last_shape_after_done(history_db):
+    db, campaign, user = history_db
+    campaign.task_output = "draw"
+    task_id = make_task(db, campaign, user)
+    shape_id = create(db, campaign, user, output_of_task_id=task_id).id
+    created = action_id(db)
+    answer_id = service.submit_task_annotation(
+        db, campaign, task_id, TaskAnswerCreate(outcome="drawn"), user.id
+    ).annotation.id
+    with pytest.raises(HTTPException) as conflict:
+        history.replay(db, campaign, user.id, created, undo=True)
+    assert conflict.value.status_code == 409
+    assert db.get(Annotation, shape_id) is not None
+    assert db.get(Annotation, answer_id).outcome == "drawn"
+
+
+def test_replay_cannot_restore_drawn_without_shapes(history_db):
+    db, campaign, user = history_db
+    campaign.task_output = "draw"
+    task_id = make_task(db, campaign, user)
+    shape_id = create(db, campaign, user, output_of_task_id=task_id).id
+    answer_id = service.submit_task_annotation(
+        db, campaign, task_id, TaskAnswerCreate(outcome="drawn"), user.id
+    ).annotation.id
+    service.delete_annotations(db, [answer_id], campaign, user.id)
+    deleted = action_id(db)
+    service.delete_annotations(db, [shape_id], campaign, user.id)
+    with pytest.raises(HTTPException) as conflict:
+        history.replay(db, campaign, user.id, deleted, undo=True)
+    assert conflict.value.status_code == 409
+    assert db.get(Annotation, answer_id) is None
+    assert db.get(DeletedAnnotation, answer_id) is not None
 
 
 def test_http_history_header_and_replay_response(history_db):

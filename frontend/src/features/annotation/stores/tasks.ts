@@ -502,6 +502,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   syncRemoteTasks: async () => {
     try {
       const { campaign, catalog } = campaignState();
+      const drawnAtStart = useWorkStore.getState().drawnShapes;
       const result = await getTaskSummary({
         path: { campaign_id: campaign.id },
         query: { since: get().syncCursor },
@@ -517,7 +518,10 @@ export const useTasksStore = create<TasksState>((set, get) => ({
         a.created_by_user_id !== currentUserId && !current?.annotations.some((b) => b.id === a.id);
       set({ syncCursor: data.server_time });
       if (fresh?.annotations.some(isNew)) set({ answeredElsewhereId: fresh.id });
-      if (tasks.length > 0) get().mergeTasks(tasks, catalog);
+      if (tasks.length > 0) {
+        get().mergeTasks(tasks, catalog);
+        useWorkStore.getState().reconcileDrawn(tasks, drawnAtStart);
+      }
       ensureDetails(catalog);
     } catch {
       // A missed poll is picked up by the next one.

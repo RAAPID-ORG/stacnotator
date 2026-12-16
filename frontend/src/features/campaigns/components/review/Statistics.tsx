@@ -9,6 +9,7 @@ import { Skeleton } from '~/shared/ui/Skeleton';
 
 interface StatisticsProps {
   campaignId: number;
+  showAgreement: boolean;
   /** Restricts the figures to one task set; omitted means the whole campaign. */
   taskSetId?: number;
 }
@@ -34,7 +35,7 @@ const labelShare = (annotator: AnnotatorInfo, label: string) =>
 const heatBackground = (intensity: number) =>
   intensity <= 0 ? undefined : `rgba(50, 98, 71, ${(0.08 + 0.77 * intensity).toFixed(3)})`;
 
-export const Statistics = ({ campaignId, taskSetId }: StatisticsProps) => {
+export const Statistics = ({ campaignId, taskSetId, showAgreement }: StatisticsProps) => {
   const { t } = useTranslation('review');
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -81,7 +82,7 @@ export const Statistics = ({ campaignId, taskSetId }: StatisticsProps) => {
 
   // The figures worth seeing without asking. Agreement stays in the row even when it
   // cannot be computed - a blank slot reads better than a grid that changes shape.
-  const hasAlpha = alpha !== null && alpha !== undefined;
+  const hasAlpha = showAgreement && alpha !== null && alpha !== undefined;
   const headline: { label: string; value: string; tone?: string; hint?: string }[] = [
     { label: t('statistics.annotations'), value: statistics.total_annotations.toLocaleString() },
     {
@@ -92,19 +93,15 @@ export const Statistics = ({ campaignId, taskSetId }: StatisticsProps) => {
       label: t('statistics.multiAnnotatedTasks'),
       value: statistics.tasks_with_multiple_annotations.toLocaleString(),
     },
-    hasAlpha
-      ? {
-          label: t('statistics.agreement'),
-          value: alpha.toFixed(3),
-          hint: t('statistics.alphaSummary'),
-        }
-      : {
-          label: t('statistics.agreement'),
-          value: '-',
-          tone: 'text-neutral-400',
-          hint: t('statistics.agreementHint'),
-        },
   ];
+  if (showAgreement) {
+    headline.push({
+      label: t('statistics.agreement'),
+      value: hasAlpha ? alpha.toFixed(3) : '-',
+      tone: hasAlpha ? undefined : 'text-neutral-400',
+      hint: hasAlpha ? t('statistics.alphaSummary') : t('statistics.agreementHint'),
+    });
+  }
 
   return (
     <div>
@@ -140,7 +137,7 @@ export const Statistics = ({ campaignId, taskSetId }: StatisticsProps) => {
           {hasAlpha && (
             <p className="section-description max-w-prose">{t('statistics.alphaSummary')}</p>
           )}
-          {annotators.length > 1 ? (
+          {!showAgreement ? null : annotators.length > 1 ? (
             <div>
               <h3 className="section-heading">{t('statistics.pairwiseHeading')}</h3>
               <p className="section-description max-w-prose">

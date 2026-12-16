@@ -138,23 +138,7 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
   // "Take my label off this task": nothing chosen and one already there. The
   // form carries the stored comment along, so a comment is no sign of a skip.
   if (!params.isSkip && labelId === null && mine?.label_id != null) {
-    try {
-      const { data } = await deleteAnnotation({
-        path: { campaign_id: campaignId, annotation_id: mine.id },
-      });
-      if (!data) return { kind: 'error', message: t('taskActions.submitFailed') };
-      return {
-        kind: 'removed',
-        task: {
-          ...task,
-          annotations: task.annotations.filter((a) => a.id !== mine.id),
-          assignments: withAssignmentStatus(task, currentUserId, data.assignment_status),
-          task_status: data.task_status,
-        },
-      };
-    } catch (error) {
-      return { kind: 'error', message: extractErrorMessage(error) };
-    }
+    return removeAnswer(task, currentUserId, mine.id);
   }
 
   if (params.knnValidationEnabled && labelId !== null && !params.confirmMismatch) {
@@ -204,6 +188,31 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
         ],
         assignments: withAssignmentStatus(task, currentUserId, result.assignment_status),
         task_status: result.task_status,
+      },
+    };
+  } catch (error) {
+    return { kind: 'error', message: extractErrorMessage(error) };
+  }
+}
+
+async function removeAnswer(
+  task: TaskRow,
+  currentUserId: string,
+  id: number
+): Promise<SubmitOutcome> {
+  try {
+    const { data } = await deleteAnnotation({
+      path: { campaign_id: campaignState().campaign.id, annotation_id: id },
+      throwOnError: true,
+    });
+    if (!data) return { kind: 'error', message: t('taskActions.submitFailed') };
+    return {
+      kind: 'removed',
+      task: {
+        ...task,
+        annotations: task.annotations.filter((a) => a.id !== id),
+        assignments: withAssignmentStatus(task, currentUserId, data.assignment_status),
+        task_status: data.task_status,
       },
     };
   } catch (error) {
@@ -408,6 +417,37 @@ export async function skipCurrent(): Promise<void> {
   }
   await guarded(async () => {
     await run({ labelId: null, isSkip: true, outcome: 'skipped' });
+  });
+}
+
+export function reopenDrawTask(): Promise<void> {
+  return guarded(async () => {
+    const task = currentTask();
+    const { campaign, currentUserId, catalog } = useCampaignStore.getState();
+    const mine = task?.annotations.find((a) => a.created_by_user_id === currentUserId);
+    if (!task || !mine || !currentUserId || !catalog || campaign?.settings.task_output !== 'draw')
+      return;
+    const confirmed = await useGlobalLayoutStore.getState().showConfirmDialog({
+      title: t('taskActions.reopen.title'),
+      description: t('taskActions.reopen.description'),
+      confirmText: t('taskActions.reopen.confirm'),
+      cancelText: t('common:actions.cancel'),
+      isDangerous: true,
+    });
+    if (!confirmed) return;
+    const current = currentTask();
+    if (
+      useCampaignStore.getState().campaign !== campaign ||
+      current?.id !== task.id ||
+      !current.annotations.some((a) => a.id === mine.id && a.updated_at === mine.updated_at)
+    ) {
+      alert(t('taskActions.reopen.changed'), 'error');
+      return;
+    }
+    const result = await removeAnswer(current, currentUserId, mine.id);
+    if (result.kind === 'error') alert(result.message, 'error');
+    if (result.kind === 'removed' && useCampaignStore.getState().campaign === campaign)
+      useTasksStore.getState().replaceTask(result.task, catalog);
   });
 }
 

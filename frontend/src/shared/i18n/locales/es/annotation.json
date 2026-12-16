@@ -722,6 +722,12 @@
   },
   "sliceFallback": "Corte {{number}}",
   "taskActions": {
+    "reopen": {
+      "title": "¿Volver a abrir esta tarea?",
+      "changed": "La tarea o la respuesta cambió. No se eliminó nada.",
+      "description": "Se eliminará tu respuesta, incluidas sus notas, la marca de revisión y el tiempo registrado. Tus figuras permanecerán en el mapa. Vuelve a enviar la respuesta cuando termines de editar.",
+      "confirm": "Volver a abrir"
+    },
     "taskDeleted": "Un administrador eliminó esta tarea. Pasamos a la siguiente.",
     "submitFailed": "No se pudo enviar la tarea",
     "noTask": "No hay ninguna tarea actual que enviar",
