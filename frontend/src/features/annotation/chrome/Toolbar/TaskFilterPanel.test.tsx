@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { TaskSetOut } from '~/api/client';
+import type { TaskSetRef } from '~/api/client';
 import type { TaskRow } from '~/shared/utils/taskSummary';
 import type { TaskStatus } from '~/shared/utils/taskStatus';
 import { makeCampaign, makeTaskRow } from '~/features/annotation/testing/fixtures';
@@ -13,7 +13,7 @@ const TASKS: TaskRow[] = [
   makeTaskRow({ id: 2, assignments: [] }),
 ];
 
-const TASK_SETS: TaskSetOut[] = [];
+const TASK_SETS: TaskSetRef[] = [];
 
 const BASE_FILTER = {
   assignedTo: [] as string[],
@@ -25,6 +25,30 @@ const BASE_FILTER = {
 };
 
 describe('TaskFilterPanel', () => {
+  it('counts resolved tasks per set and keeps empty sets visible', () => {
+    render(
+      <TaskFilterPanel
+        tasks={[
+          makeTaskRow({ id: 1, task_set_id: 7, task_status: 'skipped' }),
+          makeTaskRow({ id: 2, task_set_id: 7, task_status: 'conflicting' }),
+          makeTaskRow({ id: 3, task_set_id: 7, task_status: 'pending' }),
+        ]}
+        taskSets={[
+          { id: 7, name: 'North' },
+          { id: 8, name: 'South' },
+        ]}
+        taskFilter={BASE_FILTER}
+        onTaskFilterChange={vi.fn()}
+        currentUserId="u1"
+        isReviewMode={false}
+      />
+    );
+
+    const picker = within(screen.getByTestId('task-set-picker'));
+    expect(picker.getByRole('radio', { name: /North\s*2\/3/ })).toBeTruthy();
+    expect(picker.getByRole('radio', { name: /South\s*0\/0/ })).toBeTruthy();
+  });
+
   it('materializes the implicit "all" set and drops the unassigned id when unchecked', () => {
     const onTaskFilterChange = vi.fn();
     render(

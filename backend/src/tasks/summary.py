@@ -8,8 +8,10 @@ author, which is a handful of people however many tasks there are.
 """
 
 from collections.abc import Collection, Sequence
+from datetime import datetime
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlalchemy import Row, select, text
 from sqlalchemy.orm import Session
 
@@ -18,7 +20,15 @@ from src.campaigns.models import Campaign
 from src.campaigns.policy import get_labelling_policy, load_standing
 from src.projects.models import Project
 from src.tasks.completion import author_completion
-from src.tasks.schemas import CampaignProgressOut, TaskProgressOut
+from src.tasks.schemas import (
+    CampaignProgressOut,
+    TaskProgressOut,
+    TaskSummaryAnswers,
+    TaskSummaryAssignments,
+    TaskSummaryOut,
+    TaskSummaryTasks,
+    TaskSummaryUsers,
+)
 from src.tasks.status import STATUS_SQL
 
 _STATUS_INPUTS_SQL = (
@@ -202,17 +212,36 @@ answer_cols AS (
     JOIN status_answers s ON s.task_id = r.task_id AND s.user_id = r.created_by_user_id
     JOIN people p ON p.user_id = r.created_by_user_id
 )
-SELECT CAST(json_build_object(
-    'campaign_id', CAST(:campaign_id AS int),
-    'server_time', now(),
-    'users', (SELECT j FROM user_cols),
-    'tasks', (SELECT j FROM task_cols),
-    'assignments', (SELECT j FROM assignment_cols),
-    'answers', (SELECT j FROM answer_cols)
+SELECT CAST(json_object(
+    'campaign_id' VALUE CAST(:campaign_id AS int),
+    'server_time' VALUE now(),
+    'task_sets' VALUE CASE WHEN CAST(:task_ids AS int[]) IS NULL THEN (
+        SELECT coalesce(json_agg(json_build_object('id', s.id, 'name', s.name) ORDER BY s.id), '[]')
+        FROM data.task_sets s WHERE s.campaign_id = :campaign_id
+    ) END,
+    'users' VALUE (SELECT j FROM user_cols),
+    'tasks' VALUE (SELECT j FROM task_cols),
+    'assignments' VALUE (SELECT j FROM assignment_cols),
+    'answers' VALUE (SELECT j FROM answer_cols)
+    ABSENT ON NULL
 ) AS text),
 """
     + _UNKNOWN_AUTHORS_SQL
 )
+
+
+def empty_delta(campaign_id: int, cursor: datetime) -> str:
+    def columns[T: BaseModel](model: type[T]) -> T:
+        return model.model_validate({name: [] for name in model.model_fields})
+
+    return TaskSummaryOut(
+        campaign_id=campaign_id,
+        server_time=cursor,
+        users=columns(TaskSummaryUsers),
+        tasks=columns(TaskSummaryTasks),
+        assignments=columns(TaskSummaryAssignments),
+        answers=columns(TaskSummaryAnswers),
+    ).model_dump_json(exclude_unset=True)
 
 
 def task_summary_json(

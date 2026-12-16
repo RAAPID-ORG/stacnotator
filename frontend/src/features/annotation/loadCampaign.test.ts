@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TaskSetOut } from '~/api/client';
+import type { TaskSetRef } from '~/api/client';
 import type { TaskRow } from '~/shared/utils/taskSummary';
 import {
   apiSuccess,
@@ -55,16 +55,18 @@ const SERVER_TIME = '2024-01-01T00:00:00Z';
 const task = (overrides: TaskRowOverrides = {}): TaskRow =>
   makeTaskRow({ id: 1, lon: 0, lat: 0, ...overrides });
 
-const mockTasks = (tasks: TaskRow[]) =>
-  vi.mocked(getTaskSummary).mockResolvedValue(apiSuccess(makeTaskSummary(tasks, SERVER_TIME)));
+const mockTasks = (tasks: TaskRow[], taskSets: TaskSetRef[] = []) =>
+  vi
+    .mocked(getTaskSummary)
+    .mockResolvedValue(apiSuccess({ ...makeTaskSummary(tasks, SERVER_TIME), task_sets: taskSets }));
 
 function mockApi({
   tasks = [task()],
-  taskSets = [] as TaskSetOut[],
+  taskSets = [],
   isPublic = false,
 }: {
   tasks?: TaskRow[];
-  taskSets?: TaskSetOut[];
+  taskSets?: TaskSetRef[];
   isPublic?: boolean;
 } = {}) {
   const campaign = makeCampaign({
@@ -73,8 +75,7 @@ function mockApi({
     imagery_views: [view],
   });
   vi.mocked(getCampaignWithImageryWindows).mockResolvedValue(apiSuccess(campaign));
-  mockTasks(tasks);
-  vi.mocked(listTaskSets).mockResolvedValue(apiSuccess(taskSets));
+  mockTasks(tasks, taskSets);
   return campaign;
 }
 
@@ -112,13 +113,20 @@ beforeEach(() => {
 });
 
 describe('loadCampaign happy path', () => {
-  it('seeds session, workspace, and imagery stores from one campaign+tasks+taskSets round trip', async () => {
-    const myTask = task({ assignments: [{ user_id: 'u1', status: 'pending' }] });
-    mockApi({ tasks: [myTask] });
+  it('opens a linked set from the task summary without requesting progress separately', async () => {
+    const myTask = task({ task_set_id: 7, assignments: [{ user_id: 'u1', status: 'pending' }] });
+    const taskSets = [
+      { id: 7, name: 'North' },
+      { id: 8, name: 'Empty' },
+    ];
+    mockApi({ tasks: [myTask], taskSets });
 
-    await loadCampaign(5, { now: 1000, currentUserId: 'u1' });
+    await loadCampaign(5, { now: 1000, currentUserId: 'u1', taskSetId: 7 });
 
     expect(getCampaignWithImageryWindows).toHaveBeenCalledWith({ path: { campaign_id: 5 } });
+    expect(listTaskSets).not.toHaveBeenCalled();
+    expect(useTasksStore.getState().taskSets).toEqual(taskSets);
+    expect(useTasksStore.getState().filter.taskSetId).toBe(7);
     expect(useTasksStore.getState().allTasks).toEqual([myTask]);
     // Polling resumes from the summary's clock, so nothing written since is missed.
     expect(useTasksStore.getState().syncCursor).toBe(SERVER_TIME);
@@ -153,7 +161,6 @@ describe('loadCampaign happy path', () => {
     });
     vi.mocked(getCampaignWithImageryWindows).mockResolvedValue(apiSuccess(campaign));
     mockTasks([task()]);
-    vi.mocked(listTaskSets).mockResolvedValue(apiSuccess([]));
 
     usePrefsStore.getState().setPinnedStart(1, 20);
 

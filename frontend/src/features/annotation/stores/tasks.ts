@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { getTaskDetails, getTaskSummary, type TaskOut, type TaskSetOut } from '~/api/client';
+import { getTaskDetails, getTaskSummary, type TaskOut, type TaskSetRef } from '~/api/client';
 import {
   decodeTaskSummary,
   taskRowFromTaskOut,
@@ -53,7 +53,7 @@ const EMPTY_FILTER: TaskFilter = {
 
 export interface TasksState {
   allTasks: TaskRow[];
-  taskSets: TaskSetOut[];
+  taskSets: TaskSetRef[];
   visibleTasks: TaskRow[];
   currentIndex: number;
   /** Everything about the current task the summary leaves out (geometry, form
@@ -87,7 +87,7 @@ export interface TasksState {
 
   initialize: (options: {
     tasks: TaskRow[];
-    taskSets: TaskSetOut[];
+    taskSets: TaskSetRef[];
     /** The summary's `server_time`, so the first poll picks up what was
      *  written since the tasks were read. */
     syncCursor: string | null;
@@ -124,7 +124,7 @@ export interface TasksState {
 
 const initialState = {
   allTasks: [] as TaskRow[],
-  taskSets: [] as TaskSetOut[],
+  taskSets: [] as TaskSetRef[],
   visibleTasks: [] as TaskRow[],
   currentIndex: 0,
   currentDetails: null as TaskOut | null,

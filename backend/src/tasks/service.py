@@ -39,7 +39,9 @@ from src.tasks.status import (
 )
 
 
-def get_changed_task_ids(db: Session, campaign_id: int, since: datetime) -> list[int]:
+def get_changed_task_ids(
+    db: Session, campaign_id: int, since: datetime
+) -> tuple[list[int], datetime]:
     """Tasks that changed since ``since``, for the task poll: an answer written,
     or anything ``touch_tasks`` stamps on the task itself."""
     after = since - CHANGES_OVERLAP
@@ -49,7 +51,9 @@ def get_changed_task_ids(db: Session, campaign_id: int, since: datetime) -> list
         Annotation.updated_at >= after,
     )
     touched = select(Task.id).where(Task.campaign_id == campaign_id, Task.changed_at >= after)
-    return list(db.scalars(union(answered, touched)))
+    changed = union(answered, touched).subquery()
+    ids, cursor = db.execute(select(func.array_agg(changed.c.task_id), func.now())).one()
+    return ids or [], cursor
 
 
 def require_task_access(

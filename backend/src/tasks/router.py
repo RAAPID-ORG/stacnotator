@@ -73,7 +73,13 @@ def get_task_summary(
     """Every task of the campaign as a columnar summary, or with ``since`` only the
     tasks changed since that cursor, so a page keeps one list current without
     reloading it. Built by Postgres and passed through as it comes."""
-    task_ids = None if since is None else service.get_changed_task_ids(db, campaign.id, since)
+    task_ids = None
+    if since is not None:
+        task_ids, cursor = service.get_changed_task_ids(db, campaign.id, since)
+        if not task_ids:
+            return Response(
+                content=summary.empty_delta(campaign.id, cursor), media_type="application/json"
+            )
     body = summary.task_summary_json(db, campaign, task_ids, with_email=user.is_platform_admin)
     return Response(content=body, media_type="application/json")
 
