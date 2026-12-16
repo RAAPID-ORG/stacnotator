@@ -438,7 +438,7 @@ export function reopenDrawTask(): Promise<void> {
     if (!confirmed) return;
     const current = currentTask();
     if (
-      useCampaignStore.getState().campaign !== campaign ||
+      useCampaignStore.getState().campaign?.id !== campaign.id ||
       current?.id !== task.id ||
       !current.annotations.some((a) => a.id === mine.id && a.updated_at === mine.updated_at)
     ) {
@@ -447,7 +447,7 @@ export function reopenDrawTask(): Promise<void> {
     }
     const result = await removeAnswer(current, currentUserId, mine.id);
     if (result.kind === 'error') alert(result.message, 'error');
-    if (result.kind === 'removed' && useCampaignStore.getState().campaign === campaign)
+    if (result.kind === 'removed' && useCampaignStore.getState().campaign?.id === campaign.id)
       useTasksStore.getState().replaceTask(result.task, catalog);
   });
 }

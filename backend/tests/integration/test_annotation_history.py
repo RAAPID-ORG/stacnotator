@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -20,6 +21,7 @@ from src.geometry import ewkt
 from src.organizations.models import Organization
 from src.projects.models import Project, ProjectUser
 from src.tasks.models import Task, TaskAssignment, TaskSet
+from src.tasks.service import get_changed_task_ids
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ANNOTATION_HISTORY_DATABASE_TESTS") != "1",
@@ -189,6 +191,21 @@ def make_task(db, campaign, user):
     db.add(TaskAssignment(task_id=task.id, user_id=user.id))
     db.commit()
     return task.id
+
+
+def test_nearby_shape_and_undo_both_refresh_the_origin_task(history_db):
+    db, campaign, user = history_db
+    task_id = make_task(db, campaign, user)
+    task = db.get(Task, task_id)
+    since = task.changed_at
+    task.changed_at = since - timedelta(days=1)
+    db.commit()
+    create(db, campaign, user, origin_task_id=task_id)
+    assert get_changed_task_ids(db, campaign.id, since)[0] == [task_id]
+    task.changed_at = since - timedelta(days=1)
+    db.commit()
+    history.replay(db, campaign, user.id, action_id(db), undo=True)
+    assert get_changed_task_ids(db, campaign.id, since)[0] == [task_id]
 
 
 def test_task_submissions_do_not_record_undo_history(history_db):

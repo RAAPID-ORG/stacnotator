@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from src.annotation.constants import TaskOutcome
 from src.annotation.models import Annotation, AnnotationAction, DeletedAnnotation
-from src.annotation.sync import record_annotation_deletions, touch_tasks
+from src.annotation.sync import record_annotation_deletions
 from src.campaigns.models import Campaign
 from src.database import get_db
 from src.tasks.status import resolve_task_outcome
@@ -177,10 +177,8 @@ def replay(
                 ),
                 {"snapshot": json.dumps(saved)},
             )
-        if campaign.task_output == "draw":
-            service._check_draw_answers(db, current + restored)
+        service._sync_task_answers(db, campaign, current + restored)
         record_annotation_deletions(db, campaign.id, deleted_ids)
-        touch_tasks(db, task_ids)
         action.undone = undo
         db.commit()
         db.expire_all()

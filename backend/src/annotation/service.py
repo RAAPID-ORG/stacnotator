@@ -267,17 +267,19 @@ def _standalone_annotation(
     )
 
 
-def _lock_draw_tasks(db: Session, task_ids: set[int]) -> None:
-    # Serialize submissions and shape changes, even when no answer exists yet.
-    db.execute(
-        select(Task.id)
-        .where(Task.id.in_(task_ids))
-        .order_by(Task.id)
-        .with_for_update(key_share=True)
+def _sync_task_answers(db: Session, campaign: Campaign, rows: Sequence[Annotation]) -> None:
+    # The timestamp UPDATE also serializes shape changes with submissions, even
+    # when there is no answer row yet. Read the resulting state after that lock.
+    touch_tasks(
+        db,
+        (
+            task_id
+            for row in rows
+            if (task_id := row.task_id or row.output_of_task_id or row.origin_task_id) is not None
+        ),
     )
-
-
-def _check_draw_answers(db: Session, rows: Sequence[Annotation]) -> None:
+    if campaign.task_output != "draw":
+        return
     pairs = {
         (task_id, row.created_by_user_id)
         for row in rows
@@ -285,7 +287,6 @@ def _check_draw_answers(db: Session, rows: Sequence[Annotation]) -> None:
     }
     if not pairs:
         return
-    _lock_draw_tasks(db, {task_id for task_id, _ in pairs})
     db.flush()
     shape = aliased(Annotation)
     has_shapes = exists().where(
@@ -360,7 +361,7 @@ def add_annotation_for_task(
     existing_annotation = db.execute(existing).scalar_one_or_none()
 
     if outcome in ("drawn", "none_found"):
-        _lock_draw_tasks(db, {task.id})
+        db.execute(select(Task.id).where(Task.id == task.id).with_for_update(key_share=True))
         has_shapes = db.scalar(
             select(
                 exists().where(
@@ -517,11 +518,8 @@ def create_annotations(
             for a, form_values in zip(annotations_create, normalized_form_values, strict=True)
         ]
         db.add_all(annotations)
-        _check_draw_answers(db, annotations)
+        _sync_task_answers(db, campaign, annotations)
         history.record(db, campaign.id, user_id, before, annotations)
-        touch_tasks(
-            db, (a.output_of_task_id for a in annotations if a.output_of_task_id is not None)
-        )
         db.commit()
         return annotations
 
@@ -901,18 +899,9 @@ def delete_annotations(
     try:
         for annotation in annotations:
             db.delete(annotation)
-        if campaign.task_output == "draw":
-            _check_draw_answers(db, annotations)
+        _sync_task_answers(db, campaign, annotations)
         history.record(db, campaign.id, user_id, before, [])
         record_annotation_deletions(db, campaign.id, sorted(found_ids))
-        touch_tasks(
-            db,
-            (
-                task_id
-                for a in annotations
-                if (task_id := a.task_id or a.output_of_task_id) is not None
-            ),
-        )
         db.commit()
         return len(annotations)
 
