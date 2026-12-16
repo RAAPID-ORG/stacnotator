@@ -146,7 +146,7 @@ describe('classify submission', () => {
   it('keeps a click made after a partial numeric shortcut', async () => {
     render(<TaskControls />);
     press('1');
-    fireEvent.click(screen.getByText('label 3'));
+    fireEvent.click(screen.getByText('Label 3'));
     await act(async () => press('enter'));
     expect(vi.mocked(api.annotateTask).mock.calls[0]?.[0].body.label_id).toBe(3);
   });
