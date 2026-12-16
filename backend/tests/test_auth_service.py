@@ -1,11 +1,13 @@
 """Tests for auth service layer and auth dependencies."""
 
 import asyncio
+import threading
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 
 from src.auth.constants import TERMS_VERSION
 from src.auth.dependencies import require_authenticated_user, require_platform_admin
@@ -43,6 +45,17 @@ def _make_user(user_id=None, email="test@example.com", admin=False):
 
 
 class TestRegisterUser:
+    @pytest.mark.parametrize("at_flush", [False, True])
+    def test_concurrent_first_login_returns_the_same_identity(self, at_flush):
+        db = _mock_db()
+        existing = _make_user()
+        db.scalar.side_effect = [None, None, existing] if at_flush else [None, existing]
+        db.flush.side_effect = IntegrityError("insert", {}, Exception("duplicate"))
+        token = {"uid": existing.external_uid, "email": existing.email}
+        assert register_user(db, token, existing.issuer) is existing
+        db.commit.assert_not_called()
+        assert db.rollback.called == at_flush
+
     def test_existing_user_returned(self):
         db = _mock_db()
         existing = _make_user(email="existing@test.com")
@@ -222,13 +235,20 @@ class TestRequireAuthenticatedUser:
 
         assert exc_info.value.status_code == 401
 
-    def test_authenticated_user_is_registered_and_returned(self):
+    def test_authenticated_user_is_registered_off_the_event_loop_and_returned(self):
         provider = self._provider(returns={"uid": "x", "email": "a@b.com"})
         user = _make_user()
+        loop_thread = threading.get_ident()
+
+        def register_in_worker(*args):
+            assert threading.get_ident() != loop_thread
+            return user
 
         with (
             patch("src.auth.dependencies.get_auth_provider", return_value=provider),
-            patch("src.auth.dependencies.service.register_user", return_value=user) as register,
+            patch(
+                "src.auth.dependencies.service.register_user", side_effect=register_in_worker
+            ) as register,
         ):
             result = asyncio.run(require_authenticated_user(request=MagicMock(), db=_mock_db()))
 

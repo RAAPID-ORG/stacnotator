@@ -106,9 +106,8 @@ async def tile_db_slot() -> AsyncIterator[None]:
 async def tile_slot() -> AsyncIterator[None]:
     """FastAPI dependency form of :func:`tile_db_slot`.
 
-    Declare it as the route's *first* dependency: FastAPI resolves route-level
-    ``dependencies`` before parameter defaults, so it wraps DB-backed access checks
-    (which open their own session) rather than just the endpoint body.
+    Declare it before DB-backed authentication. FastAPI resolves router
+    dependencies first, then route dependencies, then parameter defaults.
     """
     async with tile_db_slot():
         yield

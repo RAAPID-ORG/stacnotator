@@ -78,7 +78,10 @@ def register_user(
     if not email:
         raise ValueError("Cannot register user without email from authentication provider")
 
-    if _get_user_by_email(db, email):
+    existing = _get_user_by_email(db, email)
+    if existing:
+        if existing.issuer == issuer and existing.external_uid == token["uid"]:
+            return existing
         raise HTTPException(
             status_code=409,
             detail="An account with this email already exists under a different login method.",
@@ -96,7 +99,15 @@ def register_user(
     )
 
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        # A concurrent first request may have registered this identity.
+        db.rollback()
+        existing = _get_user_by_external_id(db, issuer, token["uid"])
+        if existing is None:
+            raise
+        return existing
 
     consume_invites_for_new_user(db, user)
 

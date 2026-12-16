@@ -3,8 +3,13 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from src import tile_bulkhead
+from src.auth.dependencies import require_authenticated_user
+from src.database import get_db
+from src.main import app
 from src.tile_bulkhead import TileCapacityError, tile_db_slot
 
 
@@ -18,6 +23,24 @@ def _reset():
 
 def _settings(slots: int, timeout: float):
     return lambda: SimpleNamespace(TILE_DB_SLOTS=slots, DB_TILE_QUEUE_TIMEOUT=timeout)
+
+
+def test_annotation_tile_waits_before_auth_and_db_but_regular_reads_do_not(monkeypatch):
+    monkeypatch.setattr(tile_bulkhead, "get_settings", _settings(0, 0.01))
+    calls = []
+
+    def authenticate():
+        calls.append("auth")
+        raise HTTPException(status_code=401)
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: calls.append("db"))
+    monkeypatch.setitem(app.dependency_overrides, require_authenticated_user, authenticate)
+    client = TestClient(app, headers={"Authorization": "Bearer test-token"})
+    path = "/api/campaigns/1/annotations"
+    assert client.get(f"{path}/tiles/9/0/0.pbf").status_code == 503
+    assert not calls
+    assert client.get(path).status_code == 401
+    assert calls == ["auth"]
 
 
 def test_concurrent_tiles_are_capped_at_the_slot_count(monkeypatch):
