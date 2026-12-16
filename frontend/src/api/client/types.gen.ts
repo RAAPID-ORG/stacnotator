@@ -4756,6 +4756,20 @@ export type TaskSetOut = {
 };
 
 /**
+ * TaskSetRef
+ */
+export type TaskSetRef = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * TaskSetRename
  */
 export type TaskSetRename = {
@@ -4896,6 +4910,12 @@ export type TaskSummaryOut = {
      * Server Time
      */
     server_time: string;
+    /**
+     * Task Sets
+     *
+     * Full summaries only.
+     */
+    task_sets?: Array<TaskSetRef>;
     users: TaskSummaryUsers;
     tasks: TaskSummaryTasks;
     assignments: TaskSummaryAssignments;

@@ -1,5 +1,5 @@
 import i18n from '~/shared/i18n';
-import type { LabellingPolicy, TaskOut, TaskSetOut } from '~/api/client';
+import type { LabellingPolicy, TaskOut, TaskSetRef } from '~/api/client';
 import { isAudienceMember, type PolicyContext } from '~/features/campaigns/utils/labellingPolicy';
 import type { TaskRow, TaskRowAnswer, TaskRowAssignment } from '~/shared/utils/taskSummary';
 import { TASK_STATUSES, type TaskStatus } from '~/shared/utils/taskStatus';
@@ -91,7 +91,7 @@ const RESOLVED: TaskStatus[] = ['done', 'skipped', 'conflicting'];
 
 type ProgressInput = Pick<TaskRow, 'task_status' | 'assignments'>;
 
-const isResolved = (task: ProgressInput): boolean => RESOLVED.includes(task.task_status);
+export const isResolved = (task: ProgressInput): boolean => RESOLVED.includes(task.task_status);
 
 /**
  * Progress within `assignedTo`'s scope (everything when empty). Scoped to
@@ -263,7 +263,7 @@ export function widenFilterForTask(
  */
 export function seedFilter(
   allTasks: TaskRow[],
-  taskSets: TaskSetOut[],
+  taskSets: TaskSetRef[],
   currentUserId: string | null | undefined,
   now: number,
   deepLink: { taskSetId?: number; isPublic?: boolean } = {}

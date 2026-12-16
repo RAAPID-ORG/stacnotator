@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 /** A full task list as the specs describe it: TaskOut-shaped mocks. */
 export interface MockTaskList {
   campaign_id: number;
+  task_sets?: { id: number; name: string }[];
   tasks: any[];
 }
 
@@ -94,6 +95,7 @@ export function toTaskSummary(list: MockTaskList, serverTime = '2024-01-01T00:00
   });
   return {
     campaign_id: list.campaign_id,
+    task_sets: list.task_sets,
     server_time: serverTime,
     users: {
       id: [...people.keys()],
@@ -114,7 +116,7 @@ export async function routeTaskList(page: Page, list: () => MockTaskList): Promi
     const since = new URL(route.request().url()).searchParams.get('since');
     const current = list();
     await route.fulfill({
-      json: toTaskSummary(since ? { ...current, tasks: [] } : current),
+      json: toTaskSummary(since ? { campaign_id: current.campaign_id, tasks: [] } : current),
     });
   });
   await page.route('**/api/campaigns/*/tasks/details*', async (route) => {

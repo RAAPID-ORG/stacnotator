@@ -1,15 +1,15 @@
 import { useTranslation } from 'react-i18next';
-import type { TaskSetOut } from '~/api/client';
+import type { TaskSetRef } from '~/api/client';
 import type { TaskRow } from '~/shared/utils/taskSummary';
 import { extendedLabels } from '../../campaign/annotation';
 import { TASK_STATUSES, type TaskStatus } from '~/shared/utils/taskStatus';
-import { computeTaskProgress, UNASSIGNED, UNLABELLED, type TaskFilter } from '../../campaign/tasks';
+import { isResolved, UNASSIGNED, UNLABELLED, type TaskFilter } from '../../campaign/tasks';
 import { useCampaignStore } from '../../stores/campaign';
 import { IconFlag } from '~/shared/ui/Icons';
 
 export interface TaskFilterPanelProps {
   tasks: TaskRow[];
-  taskSets: TaskSetOut[];
+  taskSets: TaskSetRef[];
   taskFilter: TaskFilter;
   onTaskFilterChange: (patch: Partial<TaskFilter>) => void;
   currentUserId: string | null;
@@ -45,7 +45,13 @@ export function TaskFilterPanel({
   };
 
   const userMap = new Map<string, UserEntry>();
+  const progressBySet = new Map(taskSets.map(({ id }) => [id, { total: 0, completed: 0 }]));
   for (const task of tasks) {
+    const progress = progressBySet.get(task.task_set_id);
+    if (progress) {
+      progress.total++;
+      if (isResolved(task)) progress.completed++;
+    }
     for (const assignment of task.assignments) {
       if (!userMap.has(assignment.user_id)) {
         userMap.set(assignment.user_id, {
@@ -192,10 +198,7 @@ export function TaskFilterPanel({
                 <span className="text-neutral-900">{t('taskFilter.allSets')}</span>
               </label>
               {taskSets.map((set) => {
-                const { total, completed } = computeTaskProgress(
-                  tasks.filter((task) => task.task_set_id === set.id),
-                  []
-                );
+                const { total, completed } = progressBySet.get(set.id)!;
                 return (
                   <label key={set.id} className={checkboxRow}>
                     <input

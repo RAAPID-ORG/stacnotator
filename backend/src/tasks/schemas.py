@@ -126,10 +126,16 @@ class TaskSummaryAnswers(BaseModel):
     answered_field_ids: list[list[str]]
 
 
+class TaskSetRef(BaseModel):
+    id: int
+    name: str
+
+
 class TaskSummaryOut(BaseModel):
     campaign_id: int
     # The cursor for the next `since`.
     server_time: datetime
+    task_sets: list[TaskSetRef] = Field(default_factory=list, description="Full summaries only.")
     users: TaskSummaryUsers
     tasks: TaskSummaryTasks
     assignments: TaskSummaryAssignments
