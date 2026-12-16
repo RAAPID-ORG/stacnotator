@@ -25,7 +25,7 @@ import {
   parseRescale,
   type ColorAdjust,
 } from '~/shared/imagery/colorAdjust';
-import { expressionAssets } from '~/shared/imagery/expressionAssets';
+import { expressionAssets, expressionBandCount } from '~/shared/imagery/expressionAssets';
 import { ConfirmDialog } from '~/shared/ui/ConfirmDialog';
 import { Tooltip } from '~/shared/ui/Tooltip';
 import { IconClose, IconQuestion, IconReset, IconSliders, IconTrash } from '~/shared/ui/Icons';
@@ -151,7 +151,7 @@ const withoutAssetBidx = (params: Record<string, unknown>) => {
 
 const outputBands = (params: Record<string, unknown>): number => {
   const expression = typeof params.expression === 'string' ? params.expression : '';
-  if (expression) return expression.split(',').filter((term) => term.trim()).length || 1;
+  if (expression) return expressionBandCount(expression);
   const whole = wholeAssetBands(params);
   if (whole) return whole.length;
   const bidx = Array.isArray(params.bidx) ? params.bidx : [];

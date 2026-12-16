@@ -28,6 +28,8 @@ interface FormState {
   cog_url: string;
   mlops_url: string;
   mode: 'continuous' | 'categorical';
+  band?: number;
+  nodata?: number | null;
   colormap_name: ColormapName;
   rescale_min: string;
   rescale_max: string;
@@ -61,6 +63,8 @@ const formFromMap = (m: CustomMapOut): FormState => {
     cog_url: m.cog_url,
     mlops_url: m.mlops_url ?? '',
     mode: rc.mode,
+    band: rc.band,
+    nodata: rc.nodata,
     colormap_name:
       rc.colormap_name && isColormapName(rc.colormap_name) ? rc.colormap_name : 'viridis',
     rescale_min: rc.rescale ? String(rc.rescale[0]) : '0',
@@ -197,6 +201,10 @@ export const CustomMapsEditor = ({ ownerKind, ownerId, projectId }: CustomMapsEd
   const sasReading = form.sas_token.trim() ? readSasToken(form.sas_token) : null;
   const invalidAccess =
     form.storage_mode === 'private' && (sasReading ? 'error' in sasReading : !savedAccess);
+  const classValues = form.entries.map(({ value }) => (value.trim() ? Number(value) : NaN));
+  const invalidClasses =
+    form.mode === 'categorical' &&
+    (!classValues.every(Number.isSafeInteger) || new Set(classValues).size !== classValues.length);
 
   const remove = useMutation({
     mutationFn: (mapId: number) => api.remove(mapId),
@@ -206,7 +214,7 @@ export const CustomMapsEditor = ({ ownerKind, ownerId, projectId }: CustomMapsEd
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (invalidAccess) return;
+    if (invalidAccess || invalidClasses) return;
     const renderConfig =
       form.mode === 'continuous'
         ? {
@@ -220,8 +228,8 @@ export const CustomMapsEditor = ({ ownerKind, ownerId, projectId }: CustomMapsEd
         : {
             mode: 'categorical' as const,
             entries: form.entries.map(
-              (e): CategoricalEntry => ({
-                value: Number(e.value),
+              (e, index): CategoricalEntry => ({
+                value: classValues[index],
                 color: e.color,
                 label: e.label || undefined,
               })
@@ -231,7 +239,7 @@ export const CustomMapsEditor = ({ ownerKind, ownerId, projectId }: CustomMapsEd
     save.mutate({
       name: form.name,
       cog_url: form.cog_url,
-      render_config: renderConfig,
+      render_config: { ...renderConfig, band: form.band, nodata: form.nodata },
       max_native_zoom: form.max_native_zoom !== '' ? Number(form.max_native_zoom) : null,
       mlops_url: form.mlops_url.trim() !== '' ? form.mlops_url.trim() : null,
       // Omitted when the project cannot use internal storage, so editing a map never
@@ -624,6 +632,11 @@ export const CustomMapsEditor = ({ ownerKind, ownerId, projectId }: CustomMapsEd
                   );
                 })}
               </ul>
+              {invalidClasses && (
+                <p role="alert" className="mt-1 text-xs text-red-700">
+                  {t('customMaps.invalidClasses')}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={addEntry}
@@ -639,7 +652,7 @@ export const CustomMapsEditor = ({ ownerKind, ownerId, projectId }: CustomMapsEd
             <Button
               type="submit"
               size="sm"
-              disabled={submitting || invalidAccess}
+              disabled={submitting || invalidAccess || invalidClasses}
               data-testid="add-custom-map"
             >
               {submitLabel}

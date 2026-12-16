@@ -835,6 +835,7 @@
     "rescaleMin": "Rescale min",
     "rescaleMax": "Rescale max",
     "classEntries": "Class entries",
+    "invalidClasses": "Enter a different whole number for each class.",
     "value": "Value",
     "color": "Color",
     "labelPlaceholder": "Label (optional)",

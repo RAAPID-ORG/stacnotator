@@ -13,6 +13,7 @@ import {
 } from './collectionPresets';
 import type { BandPreset, AssetInfo, Channel } from './collectionPresets';
 import type { VizParams } from './types';
+import { expressionBandCount } from '~/shared/imagery/expressionAssets';
 import { normalizeColorFormula, validateColorFormula } from './vizValidation';
 import { COMPOSITING_METHODS, noTilerNote } from './tilerCapabilities';
 import { IconChevronDown, IconChevronUp } from '~/shared/ui/Icons';
@@ -207,9 +208,7 @@ export const VizConfigPanel = ({
       ? pendingMapping
       : undefined;
   const channels = activeMapping?.channels ?? decodedChannels;
-  const expressionBands = vizParams.expression
-    ? vizParams.expression.split(',').filter((term) => term.trim()).length
-    : 0;
+  const expressionBands = vizParams.expression ? expressionBandCount(vizParams.expression) : 0;
   const activeRenderMode =
     singleBandMode === 'calculated'
       ? 'single'
