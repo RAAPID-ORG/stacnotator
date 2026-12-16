@@ -8,6 +8,8 @@ export interface SliceAddress {
   collectionId: number;
   sliceIndex: number;
   vizId: string;
+  /** Daily observation retained while comparing a wider period on another source. */
+  anchorDay?: number;
 }
 
 /** Slices known to render nothing at the current location, keyed `<collection>:<slice>`. */
@@ -505,17 +507,32 @@ export function sourceAddress(
   const slice = current && cat.collections.get(current.collectionId)?.slices[current.sliceIndex];
   const start = Date.parse(slice?.start_date || slice?.end_date || '');
   if (Number.isFinite(start)) {
+    const end = Date.parse(slice?.end_date || slice?.start_date || '');
+    const day = start === end ? start : current?.anchorDay;
     const options = {
       hidden,
       empties,
-      endTime: Date.parse(slice?.end_date || slice?.start_date || ''),
+      endTime: day ?? end,
       vizId: preferred && String(preferred.id),
     };
     const view = { source_ids: [sourceId] };
     const nearest =
-      nearestSlice(cat, start, current, view, options) ??
-      nearestSlice(cat, start, current, view, { ...options, includeCovers: true });
-    if (nearest) return { ...nearest, vizId: options.vizId ?? nearest.vizId };
+      nearestSlice(cat, day ?? start, current, view, options) ??
+      nearestSlice(cat, day ?? start, current, view, { ...options, includeCovers: true });
+    if (nearest) {
+      const target = cat.collections.get(nearest.collectionId)?.slices[nearest.sliceIndex];
+      if (
+        day !== undefined &&
+        target?.start_date &&
+        target.end_date &&
+        target.start_date !== target.end_date &&
+        Date.parse(target.start_date) <= day &&
+        day <= Date.parse(target.end_date)
+      ) {
+        nearest.anchorDay = day;
+      }
+      return { ...nearest, vizId: options.vizId ?? nearest.vizId };
+    }
   }
   const id = sourceStartCollectionId(cat, sourceId, pinnedStart, hidden);
   const fallback = id != null && collectionAddress(cat, id, current);

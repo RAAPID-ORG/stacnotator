@@ -87,11 +87,7 @@
     "multiAnnotatedTasks": "Multi-annotated tasks",
     "agreement": "Agreement (α)",
     "agreementHint": "Needs at least two annotators on the same task.",
-    "alphaSummary": {
-      "excellent": "Krippendorff's α indicates excellent agreement between annotators.",
-      "good": "Krippendorff's α indicates good agreement between annotators.",
-      "poor": "Krippendorff's α indicates poor agreement between annotators."
-    },
+    "alphaSummary": "Krippendorff’s α measures agreement on task answers, not accuracy. For drawing tasks, it compares whether annotators drew anything, not the shapes or their labels.",
     "hide": "Hide statistics",
     "more": "More statistics",
     "pairwiseHeading": "Pairwise agreement",

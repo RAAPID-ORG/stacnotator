@@ -167,6 +167,12 @@ describe('nearestSlice (catalog-level)', () => {
           id: 20,
           slices: [
             makeSlice({
+              id: 1999,
+              start_date: '2024-06-15',
+              end_date: '2024-06-15',
+              tiles: [makeTile({ visualization_id: 200 })],
+            }),
+            makeSlice({
               id: 2000,
               start_date: '2024-06-30',
               end_date: '2024-06-30',
@@ -183,7 +189,7 @@ describe('nearestSlice (catalog-level)', () => {
     const catalog = buildImageryCatalog(
       makeCampaign({ imagery_sources: [daily, { ...s2, collections: [june] }] })
     );
-    const current = { sourceId: 2, collectionId: 20, sliceIndex: 0, vizId: '200' };
+    const current = { sourceId: 2, collectionId: 20, sliceIndex: 1, vizId: '200' };
     const target = { sourceId: 1, collectionId: 10, sliceIndex: 1, vizId: '100' };
     expect(
       nearestSlice(
@@ -194,7 +200,13 @@ describe('nearestSlice (catalog-level)', () => {
         { sensor: 'SENTINEL2' }
       )
     ).toEqual(target);
-    expect(sourceAddress(catalog, 1, current, undefined, {}, [], {})).toEqual(target);
+    const monthly = sourceAddress(catalog, 1, current, undefined, {}, [], {});
+    expect(monthly).toMatchObject(target);
+    expect(sourceAddress(catalog, 2, monthly, undefined, {}, [], {})).toEqual(current);
+    expect(sourceAddress(catalog, 2, target, undefined, {}, [], {})).toEqual({
+      ...current,
+      sliceIndex: 0,
+    });
     const manual = buildImageryCatalog(makeCampaign({ imagery_sources: [daily, s2] }));
     expect(
       nearestSlice(
@@ -211,7 +223,7 @@ describe('nearestSlice (catalog-level)', () => {
         day('2024-06-30'),
         current,
         { source_ids: [2, 1] },
-        { empties: { '20:0': true } }
+        { empties: { '20:1': true } }
       )
     ).toEqual(target);
   });
