@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from src.annotation.constants import CHANGES_OVERLAP, DELETION_RETENTION
 from src.annotation.models import DeletedAnnotation
-from src.campaigns.models import Campaign
 from src.tasks.models import Task
 
 
@@ -16,10 +15,8 @@ def record_annotation_deletions(
     """Tombstone deleted annotations so the changes poll can report them.
 
     A deletion is the one change that leaves no row for the poll to read, so it
-    gets a record of its own. Issued in the same transaction as the delete, like
-    the version bump: a deletion nothing recorded is one no other annotator's
-    map can learn about. Tombstones the poll can no longer be asked for go at
-    the same time, which is what keeps the table the size of recent work.
+    gets a record of its own in the same transaction as the delete.
+    Remove tombstones outside the polling window at the same time.
     """
     if not annotation_ids:
         return
@@ -64,17 +61,3 @@ def touch_tasks(db: Session, task_ids: Iterable[int]) -> None:
     ids = sorted(set(task_ids))
     if ids:
         db.execute(update(Task).where(Task.id.in_(ids)).values(changed_at=func.now()))
-
-
-def bump_campaign_annotations_version(db: Session, campaign_id: int) -> None:
-    """Increment the campaign's annotation version counter.
-
-    Issued in the same transaction as an annotation mutation so the new value
-    commits atomically with the change. The counter is the cache-busting key in
-    annotation vector-tile URLs; any change invalidates the affected tiles.
-    """
-    db.execute(
-        update(Campaign)
-        .where(Campaign.id == campaign_id)
-        .values(annotations_version=Campaign.annotations_version + 1)
-    )

@@ -13,7 +13,6 @@ BASE = "https://app.example.org"
 CAMPAIGN_PAYLOAD = {
     "id": 42,
     "name": "Crop mapping",
-    "annotations_version": 3,
     "settings": {
         "labels": [
             {"id": 1, "name": "Maize", "geometry_type": "point"},

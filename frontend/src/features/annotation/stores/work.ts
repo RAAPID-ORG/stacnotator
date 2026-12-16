@@ -134,14 +134,10 @@ interface WorkState {
   selectionAnchor: LonLat | null;
   edit: EditSession | null;
 
-  /** Tile refreshes this session, added to the campaign's stored version to
-   *  make the tile URL: changing that URL is what a refresh is. */
-  tileRefreshes: number;
+  tileKey: string;
   /** Bumped on every annotation write and delete this page learns about, its
    *  own and the poll's. What the map draws from the delta directly, aggregate
-   *  views have to re-ask the server for; this is the signal that they should.
-   *  The campaign's own annotations_version cannot serve: it is read once at
-   *  load and never refreshed. */
+   *  views have to re-ask the server for; this is the signal that they should. */
   annotationRevision: number;
   /** Writes the tiles do not show yet: this session's, and other annotators'
    *  as the poll picks them up. */
@@ -268,6 +264,9 @@ const alert = (message: string, kind: 'error' | 'success') =>
  */
 const REMOTE_POLL_MS = 5_000;
 
+// Shared by all maps until the campaign is reopened or the overlay needs fresh tiles.
+const newTileKey = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
+
 /** Forget deleted shapes. A task whose last known shape went is no longer
  *  drawn; one saved in a batch, whose ids never came back, stays drawn. */
 function withoutShapes(
@@ -301,7 +300,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
       const delta = change(s.delta);
       const annotationRevision = s.annotationRevision + 1;
       return pendingCount(delta) >= TILE_REFRESH_AFTER
-        ? { delta: rotate(delta), tileRefreshes: s.tileRefreshes + 1, annotationRevision }
+        ? { delta: rotate(delta), tileKey: newTileKey(), annotationRevision }
         : { delta, annotationRevision };
     });
 
@@ -411,7 +410,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
     selection: [],
     selectionAnchor: null,
     edit: null,
-    tileRefreshes: 0,
+    tileKey: newTileKey(),
     annotationRevision: 0,
     delta: emptyDelta(),
     syncCursor: null,
@@ -510,8 +509,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
     setEditAnnotation: (annotation) =>
       set((s) => (s.edit ? { edit: { ...s.edit, annotation } } : {})),
     setEditBusy: (busy) => set((s) => (s.edit ? { edit: { ...s.edit, busy } } : {})),
-    refreshTiles: () =>
-      set((s) => ({ tileRefreshes: s.tileRefreshes + 1, delta: rotate(s.delta) })),
+    refreshTiles: () => set((s) => ({ tileKey: newTileKey(), delta: rotate(s.delta) })),
     recordWrites: (writes, restoreDeleted) =>
       applyDelta((d) => withWrites(d, writes, restoreDeleted)),
     // A deleted annotation leaves nothing to edit: its handles and confirm go too.
@@ -584,7 +582,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
         selection: [],
         selectionAnchor: null,
         edit: null,
-        tileRefreshes: 0,
+        tileKey: newTileKey(),
         delta: emptyDelta(),
         syncCursor: null,
         probes: [],
@@ -798,7 +796,7 @@ export function useSliceNotes(): SliceNotes {
 }
 
 /**
- * Everything the annotation layers draw: the tiles' version and paint, and the
+ * Everything the annotation layers draw: the tile cache key, styles, and the
  * overlay of what those tiles do not carry yet. Both the main map and the
  * imagery windows draw the same annotations, so they assemble them here rather
  * than each building their own.
@@ -813,12 +811,12 @@ export function useSavedAnnotations(
 ): SavedAnnotations {
   const campaign = useCampaignStore((s) => s.campaign);
   const labelStyles = usePrefsStore((s) => s.labelStyles);
-  const tileRefreshes = useWorkStore((s) => s.tileRefreshes);
+  const tileKey = useWorkStore((s) => s.tileKey);
   const delta = useWorkStore((s) => s.delta);
 
   return useMemo(
     () => ({
-      version: (campaign?.annotations_version ?? 0) + tileRefreshes,
+      tileKey,
       labels: extendedLabels(campaign),
       labelStyles,
       hiddenIds,
@@ -839,7 +837,7 @@ export function useSavedAnnotations(
         ids: deltaIds(delta),
       },
     }),
-    [campaign, labelStyles, tileRefreshes, delta, hiddenIds, highlightIds]
+    [campaign, labelStyles, tileKey, delta, hiddenIds, highlightIds]
   );
 }
 

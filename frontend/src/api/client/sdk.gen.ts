@@ -786,7 +786,7 @@ export const createAnnotation = <ThrowOnError extends boolean = false>(options: 
  * Batch Create Annotations
  *
  * Create many standalone annotations in one call (e.g. labelling many vector
- * features at once), in a single transaction with one annotations-version bump.
+ * features at once), in a single transaction.
  */
 export const batchCreateAnnotations = <ThrowOnError extends boolean = false>(options: Options<BatchCreateAnnotationsData, ThrowOnError>) => (options.client ?? client).post<BatchCreateAnnotationsResponses, BatchCreateAnnotationsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

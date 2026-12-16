@@ -1336,7 +1336,7 @@ export const createAnnotationMutation = (options?: Partial<Options<CreateAnnotat
  * Batch Create Annotations
  *
  * Create many standalone annotations in one call (e.g. labelling many vector
- * features at once), in a single transaction with one annotations-version bump.
+ * features at once), in a single transaction.
  */
 export const batchCreateAnnotationsMutation = (options?: Partial<Options<BatchCreateAnnotationsData>>): UseMutationOptions<BatchCreateAnnotationsResponse2, BatchCreateAnnotationsError, Options<BatchCreateAnnotationsData>> => {
     const mutationOptions: UseMutationOptions<BatchCreateAnnotationsResponse2, BatchCreateAnnotationsError, Options<BatchCreateAnnotationsData>> = {

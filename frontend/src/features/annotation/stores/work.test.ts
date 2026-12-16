@@ -65,7 +65,6 @@ beforeEach(() => {
     selection: [],
     edit: null,
     delta: emptyDelta(),
-    tileRefreshes: 0,
     syncCursor: null,
   });
 });
@@ -562,20 +561,22 @@ describe('what the tiles have not caught up with', () => {
       ...over,
     });
 
-  it('draws a stored shape without moving the tile version', async () => {
+  it('draws a saved shape without changing the tile cache key', async () => {
     seedFields([optionalField]);
+    const { tileKey } = useWorkStore.getState();
     vi.mocked(createAnnotation).mockResolvedValue(apiSuccess(savedAnnotation));
     useWorkStore.getState().beginDraft(1);
 
     expect(await useWorkStore.getState().drawEnd(geometry)).toBe('saved');
 
-    expect(useWorkStore.getState().tileRefreshes).toBe(0);
+    expect(useWorkStore.getState().tileKey).toBe(tileKey);
     expect(deltaWrites(useWorkStore.getState().delta)).toEqual([
       { id: 999, labelId: 1, geometry, origin: 'local' },
     ]);
   });
 
   it('refetches the tiles once the delta is full', () => {
+    const { tileKey } = useWorkStore.getState();
     const many = Array.from({ length: TILE_REFRESH_AFTER }, (_, i) => ({
       id: i + 1,
       labelId: 1,
@@ -585,7 +586,7 @@ describe('what the tiles have not caught up with', () => {
 
     useWorkStore.getState().recordWrites(many);
 
-    expect(useWorkStore.getState().tileRefreshes).toBe(1);
+    expect(useWorkStore.getState().tileKey).not.toBe(tileKey);
     // Still drawn: the tiles carrying them are only now being fetched.
     expect(deltaWrites(useWorkStore.getState().delta)).toHaveLength(TILE_REFRESH_AFTER);
   });
@@ -705,11 +706,12 @@ describe('what the tiles have not caught up with', () => {
   // More than an overlay should draw: the tiles are the cheaper way to catch up.
   it('refetches the tiles rather than merging a truncated poll', async () => {
     seedCampaign(makeCampaign({ id: 99 }), { currentUserId: 'me' });
+    const { tileKey } = useWorkStore.getState();
     vi.mocked(getAnnotationChanges).mockResolvedValue(changes({ truncated: true }));
 
     await useWorkStore.getState().syncRemoteAnnotations();
 
-    expect(useWorkStore.getState().tileRefreshes).toBe(1);
+    expect(useWorkStore.getState().tileKey).not.toBe(tileKey);
     expect(deltaWrites(useWorkStore.getState().delta)).toEqual([]);
   });
 });

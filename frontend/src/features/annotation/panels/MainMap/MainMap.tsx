@@ -634,10 +634,8 @@ export function MainMapBody() {
         data-probe-lat={lastPoint?.[1]}
         data-probe-count={probes.length}
         data-map-loading={mapLoading}
-        // How many annotations this map is drawing itself because the tiles do
-        // not carry them yet, and the version of the tiles it is drawing.
         data-annotation-delta={annotations.delta?.ids.size ?? 0}
-        data-annotation-tiles-version={annotations.version}
+        data-annotation-tile-key={annotations.tileKey}
         className="relative h-full min-w-0 flex-1"
       >
         <MapView

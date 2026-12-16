@@ -1056,9 +1056,8 @@ class TestDeleteTasks:
         db.scalars.return_value.all.side_effect = list(selects)
         return db
 
-    @patch("src.tasks.service.bump_campaign_annotations_version")
     @patch("src.tasks.service.record_annotation_deletions")
-    def test_labelled_answers_become_shapes(self, record_deletions, _bump):
+    def test_labelled_answers_become_shapes(self, record_deletions):
         task = MagicMock(id=1)
         labelled = MagicMock(id=7, outcome="labelled", task_id=1)
         skipped = MagicMock(id=8, outcome="skipped", task_id=1)
@@ -1070,9 +1069,8 @@ class TestDeleteTasks:
         assert [c.args[0] for c in db.delete.call_args_list] == [skipped, task]
         record_deletions.assert_called_once_with(db, 1, [8])
 
-    @patch("src.tasks.service.bump_campaign_annotations_version")
     @patch("src.tasks.service.record_annotation_deletions")
-    def test_deletes_answers_and_drawn_shapes_when_asked(self, record_deletions, _bump):
+    def test_deletes_answers_and_drawn_shapes_when_asked(self, record_deletions):
         task = MagicMock(id=1)
         answer = MagicMock(id=7, outcome="drawn")
         shape = MagicMock(id=9, outcome=None)

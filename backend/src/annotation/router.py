@@ -183,7 +183,7 @@ def batch_create_annotations(
 ) -> BatchCreateAnnotationsResponse:
     """
     Create many standalone annotations in one call (e.g. labelling many vector
-    features at once), in a single transaction with one annotations-version bump.
+    features at once), in a single transaction.
     """
     created = service.create_annotations(
         db=db,

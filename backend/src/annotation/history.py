@@ -10,11 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.annotation.models import Annotation, AnnotationAction, DeletedAnnotation
-from src.annotation.sync import (
-    bump_campaign_annotations_version,
-    record_annotation_deletions,
-    touch_tasks,
-)
+from src.annotation.sync import record_annotation_deletions, touch_tasks
 from src.campaigns.models import Campaign
 from src.database import get_db
 
@@ -174,7 +170,6 @@ def replay(
             )
         record_annotation_deletions(db, campaign.id, deleted_ids)
         touch_tasks(db, task_ids)
-        bump_campaign_annotations_version(db, campaign.id)
         action.undone = undo
         db.commit()
         db.expire_all()
