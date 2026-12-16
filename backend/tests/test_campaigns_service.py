@@ -1083,6 +1083,7 @@ class TestUpdateCampaignFormFields:
 
     def test_renaming_and_adding_options_succeeds(self):
         db = _mock_db()
+        db.scalar.return_value = False
         campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
         new_options = [
             {"id": 1, "name": "Maize (yellow)"},

@@ -107,6 +107,8 @@ def replay(
     from src.tasks.models import Task
     from src.tasks.service import require_task_access
 
+    # Definition edits must see restored answers or invalidate the action first.
+    db.refresh(campaign, ["labels", "form_fields"], with_for_update={"read": True})
     action = db.scalar(
         select(AnnotationAction)
         .where(

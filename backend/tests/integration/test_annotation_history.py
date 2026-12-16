@@ -107,6 +107,19 @@ def test_create_delete_and_repeated_replay_keep_identity_and_metadata(history_db
         assert db.get(Annotation, saved["id"]) is None
 
 
+@pytest.mark.parametrize(("kind", "value"), [("category", 3), ("multicategory", [3])])
+def test_new_option_cannot_reinterpret_stored_value(history_db, kind, value):
+    db, campaign, user = history_db
+    annotation = create(db, campaign, user)
+    field = {"id": 1, "type": kind, "title": "Crop", "options": [{"id": 1, "name": "Rice"}]}
+    campaign.form_fields = [field]
+    annotation.form_values = {"1": value}
+    db.flush()
+    updated = {**field, "options": [*field["options"], {"id": 3, "name": "Maize"}]}
+    with pytest.raises(HTTPException, match="option ID"):
+        update_campaign(db, campaign, CampaignUpdate(form_fields=[updated]))
+
+
 def test_reused_field_id_cannot_restore_crop_as_city(history_db):
     db, campaign, user = history_db
     campaign.form_fields = [{"id": 1, "type": "text", "title": "Crop"}]

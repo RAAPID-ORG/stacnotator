@@ -3,7 +3,8 @@ from collections import Counter
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import ARRAY, Text, cast, delete, exists, func, select, update
+from sqlalchemy import ARRAY, Text, cast, delete, exists, func, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from src.agents.models import LabellingAgent
@@ -188,6 +189,8 @@ def update_campaign(db: Session, campaign: Campaign, changes: CampaignUpdate) ->
     output each guard the annotations already made against them; a new area
     registers the imagery again, a new embedding year fetches embeddings again."""
     sent = changes.model_fields_set
+    if sent & {"labels", "form_fields"}:
+        db.refresh(campaign, ["labels", "form_fields"], with_for_update=True)
     if "task_output" in sent and changes.task_output is not None:
         _check_task_output_change(db, campaign, changes.task_output)
     if "labels" in sent and changes.labels is not None:
@@ -351,6 +354,15 @@ def _apply_form_field_changes(
         )
         old_options = {option.id: option.name for option in getattr(old, "options", [])}
         new_options = {option.id: option.name for option in getattr(field, "options", [])}
+        added_options = new_options.keys() - old_options.keys()
+        if added_options and not shape_changed:
+            value = Annotation.form_values[str(field.id)]
+            matches = or_(*(value.contains(cast(key, JSONB)) for key in added_options))
+            used = exists().where(Annotation.campaign_id == campaign.id, matches)
+            if db.scalar(select(used)):
+                raise HTTPException(
+                    status_code=409, detail="Stored answers already use this option ID"
+                )
         if field.id in reassigned:
             reshaped.append((field, "identity"))
         elif (
