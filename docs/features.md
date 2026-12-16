@@ -213,7 +213,8 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 - A polygon observation is the mean of the per-pixel index at the source's resolution and image projection. Clear, valid pixels contribute; if none are clear, the valid-pixel mean is flagged cloudy and hidden by **Remove cloudy**. Wholly masked observations are omitted. Each image is reduced separately, so partial scene coverage remains partial rather than being filled or mosaicked.
 - Polygon requests accept at most 50 km², 15,000 vertices and 10 parts. For more than 15,000 vertices, the chart samples an interior point of the largest polygon part and labels the result as a point sample. Area measurement follows straight longitude/latitude edges and subtracts holes independently of ring winding. Earth Engine reductions keep the source resolution (`bestEffort` is off); oversized or invalid zonal requests fail explicitly. The point GET remains available; polygons use POST on the same `/campaigns/{campaign_id}/timeseries/{timeseries_id}/data` path with a GeoJSON `geometry` body.
 - Requests spanning more than 180° of longitude are rejected to avoid ambiguous antimeridian geometry. Date windows include the entire selected final month.
-- Chart with Savitzky-Golay smoothing
+- Charts place observations and imagery slices by elapsed time. Clicking a point selects imagery for its observation time; clicking between points uses the date under the pointer and ignores hidden sensors.
+- For simultaneous observations, charts show the mean of the clear readings. If all are cloudy, they show the cloudy mean unless **Remove cloudy** is on. Optional Savitzky-Golay smoothing fits a local polynomial to each line's own observation times after cloud filtering, without filling gaps with readings from other lines.
 - Configurable per campaign; series are grouped into named canvas windows, which can be renamed without moving them on anyone's canvas
 
 ## Embeddings & Similarity

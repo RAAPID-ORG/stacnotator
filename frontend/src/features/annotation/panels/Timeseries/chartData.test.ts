@@ -1,94 +1,72 @@
 import { describe, it, expect } from 'vitest';
 import {
-  collectSeriesLabels,
-  formatDateForTooltip,
+  prepareSeries,
+  timeBounds,
+  formatDateLabel,
+  monthTicks,
   parseSeriesDate,
-  getOptimalMonthLabels,
   axisIdFor,
   seriesAxes,
   setSliceMarker,
   sliceMarkerFor,
 } from './chartData';
-import type { TimeSeriesData } from './cache';
 
-const row = (time: string) => ({ time, values: 0.5, cloud: 0 });
+const row = (time: string, values = 0.5, cloud = 0) => ({ time, values, cloud });
 
-// The cache fetches every campaign series for a point, so `data` here holds
-// series from multiple windows. A chart must build its x-axis from only the
-// series it renders, otherwise two windows covering different years (2022 vs
-// 2018) end up sharing one axis.
-const data: TimeSeriesData = {
-  81: [row('2022-01-01'), row('2022-06-01')], // "Time series" window
-  83: [row('2020-01-01'), row('2021-01-01')], // "2018" window
-};
-
-describe('collectSeriesLabels', () => {
-  it('spans only the requested series, not every fetched series', () => {
-    expect(collectSeriesLabels([81], data)).toEqual(['2022-01-01', '2022-06-01']);
-    expect(collectSeriesLabels([83], data)).toEqual(['2020-01-01', '2021-01-01']);
+describe('prepareSeries', () => {
+  it('resolves simultaneous scenes by quality before filtering, regardless of row order', () => {
+    const rows = [
+      row('20250115', 0.8),
+      row('2025-01-15T01:00:00+01:00', 0.7),
+      row('2025-01-15', 0.1, 1),
+      row('2025-01-16', 0.2, 1),
+    ];
+    for (const input of [rows, [...rows].reverse()]) {
+      expect(prepareSeries(input, true)).toEqual([
+        { x: Date.UTC(2025, 0, 15), y: 0.75, raw: 0.75, cloudy: false },
+      ]);
+      expect(prepareSeries(input, false).map((p) => p.y)).toEqual([0.75, 0.2]);
+    }
   });
 
-  it('unions and sorts across the requested series and probe data', () => {
-    const probe: TimeSeriesData = { 81: [row('2022-03-01')] };
-    expect(collectSeriesLabels([81], data, probe)).toEqual([
-      '2022-01-01',
-      '2022-03-01',
-      '2022-06-01',
-    ]);
-  });
-
-  it('handles missing series and empty sources', () => {
-    expect(collectSeriesLabels([999], data)).toEqual([]);
-    expect(collectSeriesLabels([81], null, undefined)).toEqual([]);
-  });
-});
-
-describe('formatDateForTooltip', () => {
-  it('formats YYYYMMDD dates', () => {
-    expect(formatDateForTooltip('20250115')).toBe('15 Jan 2025');
-  });
-
-  it('formats ISO dates', () => {
-    expect(formatDateForTooltip('2025-01-15')).toBe('15 Jan 2025');
-  });
-});
-
-describe('parseSeriesDate', () => {
-  it('parses YYYYMMDD as UTC midnight', () => {
-    expect(parseSeriesDate('20250115')).toBe(Date.UTC(2025, 0, 15));
-  });
-
-  it('parses ISO dates', () => {
-    expect(parseSeriesDate('2025-01-15')).toBe(new Date('2025-01-15').getTime());
-  });
-});
-
-describe('sliceMarkerFor', () => {
-  const labels = ['20240101', '20240201', '20240301', '20240401'];
-
-  it('spans every label inside the slice', () => {
-    expect(sliceMarkerFor(labels, '2024-02-01', '2024-03-31')).toEqual({
-      startIdx: 1,
-      endIdx: 2,
+  it('preserves a quadratic in elapsed time across irregular, cloud-filtered observations', () => {
+    const days = [1, 2, 3, 6, 13, 20, 28];
+    const rows = days.map((d) => row(`202501${String(d).padStart(2, '0')}`, d ** 2 / 1000));
+    rows.push(row('20250104', -1, 1));
+    const samples = prepareSeries(rows.reverse(), true, { window: 5, order: 2 });
+    expect(samples).toHaveLength(days.length);
+    samples.forEach(({ x, y }, i) => {
+      expect(x).toBe(Date.UTC(2025, 0, days[i]));
+      expect(y).toBeCloseTo(days[i] ** 2 / 1000, 8);
     });
   });
+});
 
-  it('snaps to the nearest label when the slice covers none', () => {
-    expect(sliceMarkerFor(labels, '2024-03-10', '2024-03-20')).toEqual({
-      startIdx: 2,
-      endIdx: 2,
-    });
+it('covers only plotted lines and gives single observations a one-day axis', () => {
+  const line = prepareSeries([row('20250115')], true);
+  expect(timeBounds([[], line])).toEqual({
+    min: Date.UTC(2025, 0, 14, 12),
+    max: Date.UTC(2025, 0, 15, 12),
   });
+  expect(timeBounds([line, prepareSeries([row('20250315')], false)])).toEqual({
+    min: Date.UTC(2025, 0, 15),
+    max: Date.UTC(2025, 2, 15),
+  });
+  expect(timeBounds([[]])).toBeUndefined();
+});
 
-  it('tracks the slice as it moves along the axis', () => {
-    expect(sliceMarkerFor(labels, '2024-01-01', '2024-01-31')?.startIdx).toBe(0);
-    expect(sliceMarkerFor(labels, '2024-04-01', '2024-04-30')?.startIdx).toBe(3);
-  });
+it('uses UTC for naive timestamps and date labels across timezone boundaries', () => {
+  expect(parseSeriesDate('2025-01-15T10:30:00')).toBe(Date.UTC(2025, 0, 15, 10, 30));
+  expect(formatDateLabel(parseSeriesDate('2025-01-15T23:00:00-07:00'), 'day')).toBe('16 Jan 2025');
+});
 
-  it('returns nothing without a date range or labels', () => {
-    expect(sliceMarkerFor(labels, null, '2024-01-31')).toBeNull();
-    expect(sliceMarkerFor([], '2024-01-01', '2024-01-31')).toBeNull();
+it('marks the actual slice dates even in observation gaps', () => {
+  expect(sliceMarkerFor('2024-03-10', '2024-03-20')).toEqual({
+    start: Date.UTC(2024, 2, 10),
+    end: Date.UTC(2024, 2, 21) - 1,
   });
+  expect(sliceMarkerFor(null, '2024-01-31')).toBeNull();
+  expect(sliceMarkerFor('2024-03-10', '2024-03-01')).toBeNull();
 });
 
 describe('setSliceMarker', () => {
@@ -100,13 +78,13 @@ describe('setSliceMarker', () => {
       },
     };
 
-    setSliceMarker(chart, { startIdx: 1, endIdx: 2 });
+    setSliceMarker(chart, { start: 1, end: 2 });
     expect(renders).toBe(1);
 
-    setSliceMarker(chart, { startIdx: 1, endIdx: 2 });
+    setSliceMarker(chart, { start: 1, end: 2 });
     expect(renders).toBe(1);
 
-    setSliceMarker(chart, { startIdx: 3, endIdx: 3 });
+    setSliceMarker(chart, { start: 3, end: 3 });
     expect(renders).toBe(2);
 
     setSliceMarker(chart, null);
@@ -114,31 +92,10 @@ describe('setSliceMarker', () => {
   });
 });
 
-describe('getOptimalMonthLabels', () => {
-  it('returns nothing for no dates', () => {
-    expect(getOptimalMonthLabels([])).toEqual([]);
-  });
-
-  it('labels every month for a short range', () => {
-    const dates = ['20240101', '20240201', '20240301'];
-    expect(getOptimalMonthLabels(dates).map((m) => m.label)).toEqual([
-      "Jan '24",
-      "Feb '24",
-      "Mar '24",
-    ]);
-  });
-
-  it('thins labels out and includes the last month for a long range', () => {
-    // 12 monthly points spans 12 months -> interval 2 (see calculateLabelInterval)
-    const dates = Array.from({ length: 12 }, (_, i) => {
-      const month = String(i + 1).padStart(2, '0');
-      return `2024${month}01`;
-    });
-    const labels = getOptimalMonthLabels(dates);
-    expect(labels[0].label).toBe("Jan '24");
-    // Every other month, starting from the first.
-    expect(labels.every((m, i) => i === labels.length - 1 || m.index % 2 === 0)).toBe(true);
-  });
+it('places calendar ticks in months without observations', () => {
+  const ticks = monthTicks(Date.UTC(2024, 0, 20), Date.UTC(2024, 2, 12));
+  expect(ticks).toEqual([Date.UTC(2024, 0, 20), Date.UTC(2024, 1, 1), Date.UTC(2024, 2, 1)]);
+  expect(ticks.map((t) => formatDateLabel(t))).toEqual(["Jan '24", "Feb '24", "Mar '24"]);
 });
 
 describe('seriesAxes', () => {

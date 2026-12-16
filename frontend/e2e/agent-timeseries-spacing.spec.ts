@@ -74,6 +74,56 @@ test('agent chart positions observations by elapsed days and keeps concise metad
   expect(peakX).toBeLessThan(0.2);
 });
 
+test('another sensor cannot change smoothed values or hide a simultaneous clear observation', async ({
+  appPage: page,
+}) => {
+  await page.route('**/api/campaigns/*/detailed', (route) =>
+    route.fulfill({
+      json: {
+        ...MOCK_CAMPAIGN,
+        time_series: [MOCK_TIMESERIES_ENTRY, { ...MOCK_TIMESERIES_ENTRY, id: 2 }],
+      },
+    })
+  );
+  const data = [0.2, 0.3, 0.4, 0.9, 0.4, 0.3, 0.2].map((values, i) => ({
+    time: `2024-06-0${i + 1}`,
+    values,
+    cloud: 0,
+  }));
+  data.push({ time: '2024-06-04', values: 0.1, cloud: 1 });
+  await page.route('**/api/campaigns/*/timeseries/1/data*', (route) =>
+    route.fulfill({ json: { data } })
+  );
+  await page.route('**/api/campaigns/*/timeseries/2/data*', (route) =>
+    route.fulfill({ json: { data: [{ time: '2024-06-03T12:00:00Z', values: 0.3, cloud: 0 }] } })
+  );
+  await page.goto('/agent-render?campaign=42');
+  await expect(page.getByText('Agent render page - ready')).toBeVisible();
+  const meta = await page.evaluate(async () => {
+    const [result] = await window.stacnotatorAgent!.render(
+      { task_id: 1, lat: 0, lon: 0, geometry_wkt: 'POINT(0 0)' },
+      [
+        {
+          cells: [[1], [1, 2]].map((timeseries_ids) => ({
+            timeseries_ids,
+            remove_cloudy: true,
+            smoothed: true,
+          })),
+          columns: 2,
+          cell_px: 400,
+        },
+      ],
+      { max_edge_px: 1600, max_megapixels: 4 }
+    );
+    if ('error' in result) throw new Error(result.error);
+    return result.meta;
+  });
+  const { cells } = meta as { cells: { series: { rows: unknown[][] }[] }[] };
+  const rows = cells[0].series[0].rows;
+  expect(rows[3]).toEqual(['2024-06-04', 0.9, 0, 0.576]);
+  expect(cells[1].series[0].rows).toEqual(rows);
+});
+
 test('agent chart draws monthly grid marks even across months without observations', async ({
   appPage: page,
 }) => {

@@ -38,7 +38,6 @@
     "firebase": "^12.7.0",
     "i18next": "^26.5.5",
     "i18next-browser-languagedetector": "^8.2.1",
-    "ml-savitzky-golay": "^5.0.0",
     "ol": "^10.8.0",
     "ol-mapbox-style": "^13.4.3",
     "ol-pmtiles": "^2.0.2",

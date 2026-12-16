@@ -1,7 +1,9 @@
 import type { ChartType, Plugin } from 'chart.js';
 import type { SpectralIndexOut } from '~/api/client';
 import i18n from '~/shared/i18n';
-import type { TimeSeriesData } from './cache';
+import type { SmoothingOptions } from '../../stores/prefs';
+import type { TimeSeriesRow } from './cache';
+import { savitzkyGolay } from './smoothing';
 
 declare module 'chart.js' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- required to match chart.js' own signature
@@ -10,120 +12,87 @@ declare module 'chart.js' {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Label / date formatting
-// ---------------------------------------------------------------------------
+export const DAY = 86_400_000;
 
-/** Sorted, de-duplicated timestamps across the given series (by id), taken
- *  from one or more data sources (main + probe reads). Scoped to `seriesIds`
- *  so a chart's x-axis spans only its own series' dates - a 2022 window and
- *  a 2018 window each show just the years they cover instead of a shared
- *  axis. */
-export function collectSeriesLabels(
-  seriesIds: number[],
-  ...sources: (TimeSeriesData | null | undefined)[]
-): string[] {
-  const times = new Set<string>();
-  for (const id of seriesIds) {
-    for (const source of sources) {
-      for (const row of source?.[id] ?? []) times.add(row.time);
-    }
-  }
-  return Array.from(times).sort();
+export function parseSeriesDate(date: string): number {
+  if (/^\d{8}$/.test(date))
+    return Date.parse(`${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`);
+  // Earth Engine timestamps arrive as timezone-naive UTC datetimes.
+  return Date.parse(/^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(date) ? `${date}Z` : date);
 }
 
-function shortMonth(monthIndex: number): string {
-  return new Intl.DateTimeFormat(i18n.resolvedLanguage ?? 'en', {
+export function prepareSeries(
+  rows: TimeSeriesRow[],
+  removeCloudy: boolean,
+  smoothing?: SmoothingOptions
+) {
+  const byTime = new Map<number, { cloud: number; values: number[] }>();
+  for (const row of rows) {
+    const x = parseSeriesDate(row.time);
+    if (!Number.isFinite(x) || !Number.isFinite(row.values)) continue;
+    const previous = byTime.get(x);
+    if (!previous || row.cloud < previous.cloud)
+      byTime.set(x, { cloud: row.cloud, values: [row.values] });
+    else if (row.cloud === previous.cloud) previous.values.push(row.values);
+  }
+  const samples = [...byTime]
+    .filter(([, row]) => !removeCloudy || row.cloud !== 1)
+    .sort(([a], [b]) => a - b);
+  // Average equally clear scenes in a fixed order so even rounding is reproducible.
+  const raw = samples.map(
+    ([, { values }]) =>
+      values.sort((a, b) => a - b).reduce((sum, value) => sum + value, 0) / values.length
+  );
+  const shown = smoothing
+    ? savitzkyGolay(
+        raw,
+        smoothing.window,
+        smoothing.order,
+        samples.map(([x]) => x)
+      )
+    : raw;
+  return samples.map(([x, row], i) => ({
+    x,
+    y: shown[i]!,
+    raw: raw[i],
+    cloudy: row.cloud === 1,
+  }));
+}
+
+export function timeBounds(lines: { x: number }[][]) {
+  const populated = lines.filter((line) => line.length);
+  if (!populated.length) return undefined;
+  const min = Math.min(...populated.map((line) => line[0].x));
+  const max = Math.max(...populated.map((line) => line[line.length - 1].x));
+  return min === max ? { min: min - DAY / 2, max: max + DAY / 2 } : { min, max };
+}
+
+export function monthTicks(min: number, max: number) {
+  const ticks = [min];
+  const month = new Date(min);
+  month.setUTCDate(1);
+  month.setUTCHours(0, 0, 0, 0);
+  month.setUTCMonth(month.getUTCMonth() + 1);
+  for (; month.getTime() <= max; month.setUTCMonth(month.getUTCMonth() + 1)) {
+    ticks.push(month.getTime());
+  }
+  return ticks;
+}
+
+export function formatDateLabel(time: number, detail: 'month' | 'day' | 'time' = 'month') {
+  const date = new Date(time);
+  const month = new Intl.DateTimeFormat(i18n.resolvedLanguage ?? 'en', {
     month: 'short',
     timeZone: 'UTC',
-  }).format(Date.UTC(2000, monthIndex, 1));
-}
-
-/** Format date string to "MMM 'YY" format. Handles both YYYYMMDD and ISO
- *  date formats. */
-export function formatDateLabel(dateStr: string): string {
-  if (/^\d{8}$/.test(dateStr)) {
-    const year = dateStr.slice(0, 4);
-    const month = parseInt(dateStr.slice(4, 6), 10);
-    return `${shortMonth(month - 1)} '${year.slice(2)}`;
-  }
-
-  const date = new Date(dateStr);
-  if (!isNaN(date.getTime())) {
-    return `${shortMonth(date.getMonth())} '${String(date.getFullYear()).slice(2)}`;
-  }
-
-  return dateStr;
-}
-
-/** Format date string for tooltip display (e.g., "15 Jan 2025"). */
-export function formatDateForTooltip(dateStr: string): string {
-  if (/^\d{8}$/.test(dateStr)) {
-    const year = dateStr.slice(0, 4);
-    const month = parseInt(dateStr.slice(4, 6), 10);
-    const day = parseInt(dateStr.slice(6, 8), 10);
-    return `${day} ${shortMonth(month - 1)} ${year}`;
-  }
-
-  const date = new Date(dateStr);
-  if (!isNaN(date.getTime())) {
-    return `${date.getDate()} ${shortMonth(date.getMonth())} ${date.getFullYear()}`;
-  }
-
-  return dateStr;
-}
-
-/** Parse a series date label to epoch ms. `new Date()` rejects the YYYYMMDD
- *  format the timeseries API returns, so handle it explicitly; both branches
- *  resolve to UTC midnight so labels and ISO slice dates share one clock. */
-export function parseSeriesDate(dateStr: string): number {
-  if (/^\d{8}$/.test(dateStr)) {
-    return Date.UTC(
-      Number(dateStr.slice(0, 4)),
-      Number(dateStr.slice(4, 6)) - 1,
-      Number(dateStr.slice(6, 8))
-    );
-  }
-  return new Date(dateStr).getTime();
-}
-
-/** Extract month key (YYYYMM) from a date string, for grouping. */
-function getMonthKey(dateStr: string): string | null {
-  if (/^\d{8}$/.test(dateStr)) return dateStr.slice(0, 6);
-
-  const date = new Date(dateStr);
-  if (!isNaN(date.getTime())) {
-    return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}`;
-  }
-
-  return null;
-}
-
-interface MonthLabel {
-  index: number;
-  label: string;
-}
-
-/** Unique month labels from sorted date strings: indices and formatted
- *  labels for the first occurrence of each month. */
-function getMonthLabels(dates: string[]): MonthLabel[] {
-  const seen = new Set<string>();
-  const result: MonthLabel[] = [];
-
-  dates.forEach((date, index) => {
-    const monthKey = getMonthKey(date);
-    if (monthKey && !seen.has(monthKey)) {
-      seen.add(monthKey);
-      result.push({ index, label: formatDateLabel(date) });
-    }
-  });
-
-  return result;
+  }).format(date);
+  if (detail === 'time') return `${date.getUTCDate()} ${month} ${date.toISOString().slice(11, 16)}`;
+  if (detail === 'day') return `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`;
+  return `${month} '${String(date.getUTCFullYear()).slice(2)}`;
 }
 
 /** Label interval (in months) based on total months covered: fewer months
  *  shown per label as the range grows, so the x-axis doesn't overcrowd. */
-function calculateLabelInterval(totalMonths: number): number {
+export function calculateLabelInterval(totalMonths: number): number {
   if (totalMonths <= 6) return 1;
   if (totalMonths <= 12) return 2;
   if (totalMonths <= 18) return 3;
@@ -132,75 +101,20 @@ function calculateLabelInterval(totalMonths: number): number {
   return 12;
 }
 
-/** Optimally spaced month labels for the x-axis: always includes the first
- *  month, then every nth month per `calculateLabelInterval`, plus the last
- *  month when it isn't already included and the gap to it is large enough
- *  to be worth a label. */
-export function getOptimalMonthLabels(dates: string[]): MonthLabel[] {
-  const allMonthLabels = getMonthLabels(dates);
-  if (allMonthLabels.length === 0) return [];
-
-  const interval = calculateLabelInterval(allMonthLabels.length);
-  const result: MonthLabel[] = [];
-  for (let i = 0; i < allMonthLabels.length; i += interval) {
-    result.push(allMonthLabels[i]);
-  }
-
-  const lastMonth = allMonthLabels[allMonthLabels.length - 1];
-  const lastIncluded = result[result.length - 1];
-  if (lastIncluded && lastMonth.index !== lastIncluded.index) {
-    const lastIncludedIdx = allMonthLabels.findIndex((m) => m.index === lastIncluded.index);
-    const monthsGap = allMonthLabels.length - 1 - lastIncludedIdx;
-    if (monthsGap >= interval / 2) result.push(lastMonth);
-  }
-
-  return result;
-}
-
-// ---------------------------------------------------------------------------
-// Chart.js plugins
-// ---------------------------------------------------------------------------
-
 export interface SliceMarker {
-  startIdx: number;
-  endIdx: number;
+  start: number;
+  end: number;
 }
 
-/** The label index range covered by a slice's date range. When no label falls
- *  inside it, the single label nearest the range's centre, so the marker still
- *  points at where the slice sits. */
 export function sliceMarkerFor(
-  labels: string[],
   startDate: string | null | undefined,
   endDate: string | null | undefined
 ): SliceMarker | null {
-  if (!startDate || !endDate || labels.length === 0) return null;
-  const start = new Date(startDate).getTime();
-  const end = new Date(endDate).getTime();
-  if (Number.isNaN(start) || Number.isNaN(end)) return null;
-
-  let startIdx = -1;
-  let endIdx = -1;
-  for (let i = 0; i < labels.length; i++) {
-    const time = parseSeriesDate(labels[i]);
-    if (time >= start && time <= end) {
-      if (startIdx === -1) startIdx = i;
-      endIdx = i;
-    }
-  }
-  if (startIdx !== -1) return { startIdx, endIdx };
-
-  const centre = (start + end) / 2;
-  let nearest = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < labels.length; i++) {
-    const dist = Math.abs(parseSeriesDate(labels[i]) - centre);
-    if (dist < bestDist) {
-      bestDist = dist;
-      nearest = i;
-    }
-  }
-  return { startIdx: nearest, endIdx: nearest };
+  if (!startDate || !endDate) return null;
+  const start = parseSeriesDate(startDate);
+  const end = parseSeriesDate(endDate);
+  if (!(end >= start)) return null;
+  return { start, end: /^\d{4}-?\d{2}-?\d{2}$/.test(endDate) ? end + DAY - 1 : end };
 }
 
 const markerByChart = new WeakMap<object, SliceMarker>();
@@ -215,7 +129,7 @@ interface Repaintable {
  *  update pass over every dataset. */
 export function setSliceMarker(chart: Repaintable, marker: SliceMarker | null): void {
   const current = markerByChart.get(chart) ?? null;
-  if (current?.startIdx === marker?.startIdx && current?.endIdx === marker?.endIdx) return;
+  if (current?.start === marker?.start && current?.end === marker?.end) return;
   if (marker) markerByChart.set(chart, marker);
   else markerByChart.delete(chart);
   chart.render();
@@ -233,13 +147,10 @@ export const sliceMarkerPlugin: Plugin<'line'> = {
     const { ctx, chartArea } = chart;
     if (!chartArea) return;
 
-    // Half-step padding so a single-point slice gets a visible band.
-    const halfStep =
-      marker.endIdx === marker.startIdx
-        ? Math.abs(xScale.getPixelForValue(1) - xScale.getPixelForValue(0)) / 2 || 4
-        : 0;
-    const xLeft = xScale.getPixelForValue(marker.startIdx) - halfStep;
-    const xRight = xScale.getPixelForValue(marker.endIdx) + halfStep;
+    if (marker.end < xScale.min || marker.start > xScale.max) return;
+    const halfStep = marker.start === marker.end ? 2 : 0;
+    const xLeft = xScale.getPixelForValue(marker.start) - halfStep;
+    const xRight = xScale.getPixelForValue(marker.end) + halfStep;
     const left = Math.max(chartArea.left, Math.min(xLeft, xRight));
     const right = Math.min(chartArea.right, Math.max(xLeft, xRight));
     if (right <= chartArea.left || left >= chartArea.right) return;
