@@ -44,7 +44,7 @@ status_answers AS (
     SELECT r.task_id, r.created_by_user_id AS user_id,
            CASE r.outcome WHEN 'labelled' THEN CAST(r.label_id AS text)
                           WHEN 'skipped' THEN NULL ELSE r.outcome END AS answer,
-           r.is_authoritative,
+           r.is_authoritative, c.user_id IS NULL AS missing_rule,
            CASE WHEN t.task_id IS NULL THEN c.on_unassigned_task
                 WHEN s.user_id IS NOT NULL THEN c.when_assigned
                 ELSE c.when_not_assigned END AS counts
@@ -58,10 +58,7 @@ status_answers AS (
 )
 
 _UNKNOWN_AUTHORS_SQL = """
-EXISTS (SELECT 1 FROM raw_answers r WHERE NOT EXISTS (
-    SELECT 1 FROM completion c
-    WHERE c.campaign_id = r.campaign_id AND c.user_id = r.created_by_user_id
-))
+EXISTS (SELECT 1 FROM status_answers WHERE missing_rule)
 """
 
 _PROGRESS_TOTALS_SQL = (
