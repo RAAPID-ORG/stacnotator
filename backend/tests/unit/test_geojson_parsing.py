@@ -64,7 +64,15 @@ def test_a_feature_id_is_read_as_the_id_property():
 
 def test_task_numbers_follow_the_csv_rules():
     assert validated_task_numbers([" 3", "4"]) == [3, 4]
-    for bad in (["1", "1"], ["a"], ["1", " "]):
+    for bad in (
+        ["1", "1"],
+        ["0556", "556"],
+        ["-0", "0"],
+        ["a"],
+        ["1", " "],
+        ["2147483648"],
+        ["9" * 5000],
+    ):
         with pytest.raises(HTTPException) as exc:
             validated_task_numbers(bad)
         assert exc.value.status_code == 400
