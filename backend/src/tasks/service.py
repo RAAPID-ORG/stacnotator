@@ -380,6 +380,12 @@ def delete_tasks(
     if not task_ids:
         return
     task_rows = db.scalars(select(Annotation).where(Annotation.task_id.in_(task_ids))).all()
+    # Explicitly detach surviving links so updated_at changes, unlike ON DELETE SET NULL.
+    db.execute(
+        update(Annotation)
+        .where(Annotation.origin_task_id.in_(task_ids))
+        .values(origin_task_id=None)
+    )
     drop = list(task_rows)
     if delete_annotations:
         drop += db.scalars(

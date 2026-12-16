@@ -469,11 +469,16 @@ export const useTasksStore = create<TasksState>((set, get) => ({
         .map((task) => task.id)
     );
     set((s) => {
-      const known = new Set(s.allTasks.map((task) => task.id));
-      const added = updated.filter((task) => !known.has(task.id));
+      const added = updated.filter((task) => !before.has(task.id));
+      const visibleTasks = swap(s.visibleTasks);
+      if (added.length) {
+        const { currentUserId } = useCampaignStore.getState();
+        const matching = applyTaskFilter(added, s.filter, currentUserId, Date.now());
+        for (const task of matching.visibleTasks) visibleTasks.push(task);
+      }
       return {
         allTasks: [...swap(s.allTasks), ...added],
-        visibleTasks: swap(s.visibleTasks),
+        visibleTasks,
         upcomingDetails: Object.fromEntries(
           Object.entries(s.upcomingDetails).filter(([id]) => !answersChanged.has(Number(id)))
         ),

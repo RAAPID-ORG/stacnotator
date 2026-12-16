@@ -103,15 +103,15 @@ afterEach(() => {
   useCampaignStore.setState({ view: null, taskStartCollectionId: null });
 });
 
-it('keeps missing rows on a delta and drops deleted tasks on reconciliation', async () => {
+it('keeps missing rows on a delta and shows their replacements on reconciliation', async () => {
   useCampaignStore.setState({ campaign: CAMPAIGN, catalog: CATALOG });
-  initialize([TASK_A, TASK_B]);
+  initialize([TASK_A]);
   useTasksStore.setState({ syncCursor: '2026-08-01T00:00:00Z' });
   vi.mocked(getTaskSummary)
     .mockResolvedValueOnce(apiSuccess(makeTaskSummary([])))
     .mockResolvedValueOnce(apiSuccess({ ...makeTaskSummary([TASK_B]), task_sets: [] }));
   await useTasksStore.getState().syncRemoteTasks();
-  expect(useTasksStore.getState().allTasks).toHaveLength(2);
+  expect(useTasksStore.getState().allTasks).toEqual([TASK_A]);
   useTasksStore.setState({ reconcileAt: 0 });
   await useTasksStore.getState().syncRemoteTasks();
   expect(vi.mocked(getTaskSummary).mock.calls.at(-1)?.[0].query?.since).toBeNull();
