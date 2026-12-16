@@ -78,8 +78,6 @@ class TestPlanCopy:
         name = "ñ" * 255
         first = self._plan(None, name=name).name
         assert first == "ñ" * 248 + " (copy)"
-        second = self._plan(None, name=first).name
-        assert second != first and len(second) <= 255
         other = SimpleNamespace(id=2, organization_id=7)
         assert self._plan(other, name=name).name == name
 

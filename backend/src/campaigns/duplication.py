@@ -82,13 +82,9 @@ def plan_copy(
     are on."""
     if target_project is None or target_project.id == campaign.project_id:
         suffix = " (copy)"
-        name = campaign.name[: 255 - len(suffix)] + suffix
-        if name == campaign.name:
-            name = suffix.strip() + " " + campaign.name[: 255 - len(suffix)]
         return CopyPlan(
             project_id=campaign.project_id,
-            # Only a same-project copy needs to be told apart from its original.
-            name=name,
+            name=campaign.name[: 255 - len(suffix)] + suffix,
             tasks=include_tasks,
             annotations=include_annotations,
             assignments=include_tasks and include_assignments,
