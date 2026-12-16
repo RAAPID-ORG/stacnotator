@@ -56,6 +56,15 @@ class TestRegisterUser:
         db.commit.assert_not_called()
         assert db.rollback.called == at_flush
 
+    def test_concurrent_email_collision_does_not_return_another_identity(self):
+        db = _mock_db()
+        existing = _make_user()
+        db.scalar.side_effect = [None, None, None, existing]
+        db.flush.side_effect = IntegrityError("insert", {}, Exception("duplicate"))
+        with pytest.raises(HTTPException) as error:
+            register_user(db, {"uid": "other", "email": existing.email}, existing.issuer)
+        assert error.value.status_code == 409
+
     def test_existing_user_returned(self):
         db = _mock_db()
         existing = _make_user(email="existing@test.com")
