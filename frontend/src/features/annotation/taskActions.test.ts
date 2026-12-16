@@ -155,6 +155,21 @@ describe('submitCurrent', () => {
     expect(api.annotateTask).not.toHaveBeenCalled();
   });
 
+  it.each([-1, 120, 1.5])(
+    'rejects an invalid optional count (%s) before sending it',
+    async (count) => {
+      const fields: FormField[] = [
+        { id: 1, title: 'Count', type: 'number', number_type: 'int', min: 0, max: 100 },
+      ];
+      seedCampaign(
+        makeCampaign({ id: 5, settings: { ...makeCampaign().settings, form_fields: fields } })
+      );
+      const outcome = await submitCurrent({ ...BASE_PARAMS, formValues: { '1': count } });
+      expect(outcome).toEqual({ kind: 'error', message: 'Check the number in Count.' });
+      expect(api.annotateTask).not.toHaveBeenCalled();
+    }
+  );
+
   it('removes the label via deleteAnnotation when clearing an existing label with no comment', async () => {
     const taskWithAnnotation: TaskRow = {
       ...TASK,

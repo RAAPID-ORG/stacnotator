@@ -692,6 +692,7 @@
   "formFields": {
     "from": "From",
     "to": "To",
+    "invalidNumber": "Check the number in {{field}}.",
     "wholeNumber": "Enter a whole number",
     "atLeast": "Must be at least {{value}}",
     "atMost": "Must be at most {{value}}"

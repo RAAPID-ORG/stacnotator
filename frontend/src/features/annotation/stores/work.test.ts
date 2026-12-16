@@ -305,9 +305,25 @@ describe('editDraftGeometry', () => {
 });
 
 describe('closeDraft', () => {
+  it('keeps an invalid numeric draft editable and accepts a correction at the boundary', async () => {
+    seedFields([{ id: 1, title: 'Cover', type: 'number', required: true, max: 100 }]);
+    const work = useWorkStore.getState();
+    work.beginDraft(1);
+    await work.drawEnd(geometry);
+    work.setFormValues({ '1': 120 });
+    expect(await work.closeDraft()).toBe('save-failed');
+    expect(createAnnotation).not.toHaveBeenCalled();
+    expect(useWorkStore.getState().draft.phase).toBe('draft');
+    work.setFormValues({ '1': 100 });
+    vi.mocked(createAnnotation).mockResolvedValue(apiSuccess(savedAnnotation));
+    expect(await work.closeDraft()).toBe('saved');
+  });
+
   it('discards an incomplete draft (required field unanswered)', async () => {
+    seedFields([requiredField, { id: 2, type: 'number', title: 'Cover', max: 100 }]);
     useWorkStore.getState().beginDraft(1);
     await useWorkStore.getState().drawEnd(geometry);
+    useWorkStore.getState().setFormValues({ '2': 120 });
     const outcome = await useWorkStore.getState().closeDraft();
     expect(outcome).toBe('discarded');
     expect(useWorkStore.getState().draft).toEqual({ phase: 'idle' });
