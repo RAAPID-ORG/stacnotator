@@ -7,7 +7,7 @@ it can be unit-tested without a database.
 
 MVT_LAYER_NAME = "annotations"
 
-# Below this the endpoint returns an empty tile without touching the database.
+# Below this the endpoint returns an empty tile without running the spatial query.
 # A tile spans 40075 km / 2^z, so this floor is a ~78 km tile: wide enough that
 # a side panel still shows tens of kilometres at any latitude, narrow enough
 # that a continental view of a dense campaign is never encoded. The frontend

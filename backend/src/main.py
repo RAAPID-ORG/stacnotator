@@ -18,6 +18,7 @@ import src.models  # noqa: F401 -- side-effect import: ensures all ORM models ar
 from src import perf
 from src.agents.router import router as agents_router
 from src.annotation.router import router as annotations_router
+from src.annotation.router import tile_router as annotation_tile_router
 from src.auth.router import router as auth_router
 from src.background import fail_stale_status_runs, requeue_stale_runs
 from src.campaigns.router import router as campaigns_router
@@ -403,6 +404,7 @@ app.include_router(organizations_router, prefix="/api")
 app.include_router(projects_router, prefix="/api")
 app.include_router(campaigns_router, prefix="/api")
 app.include_router(annotations_router, prefix="/api")
+app.include_router(annotation_tile_router, prefix="/api")
 app.include_router(tasks_router, prefix="/api")
 app.include_router(timeseries_router, prefix="/api")
 app.include_router(sampling_design_router, prefix="/api")

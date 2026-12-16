@@ -1,5 +1,6 @@
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from src.auth import service
 from src.auth.models import User
@@ -44,11 +45,13 @@ async def require_authenticated_user(
             detail="Authentication required",
         )
 
-    # Ensure user exists in DB (creates if first login)
-    user = service.register_user(
-        db, auth_user, auth_provider.name, auth_provider.grants_platform_admin
+    return await run_in_threadpool(
+        service.register_user,
+        db,
+        auth_user,
+        auth_provider.name,
+        auth_provider.grants_platform_admin,
     )
-    return user
 
 
 async def optional_user(

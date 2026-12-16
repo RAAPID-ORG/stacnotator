@@ -16,6 +16,7 @@ holding no connection of ours. Holding the DB budget across that wait, as this m
 used to, capped the whole proxy at roughly sixty tiles a second.
 """
 
+import asyncio
 import time
 from collections import OrderedDict
 from collections.abc import Callable
@@ -93,6 +94,7 @@ class TileTarget:
 # TILE_TARGET_CACHE_TTL and the edit shows up within that. Only successes are stored: a
 # 404 stays uncached so a newly created layer works immediately.
 _targets: OrderedDict[tuple, tuple[float, TileTarget]] = OrderedDict()
+_pending_targets: dict[tuple, asyncio.Task[TileTarget]] = {}
 
 
 def _cache_get(key: tuple) -> TileTarget | None:
@@ -122,13 +124,30 @@ def reset_target_cache() -> None:
 async def _resolve(key: tuple, lookup: Callable[[Session], TileTarget]) -> TileTarget:
     """The tile's upstream target, from cache when possible.
 
-    Only the miss touches the database, and only the miss holds a DB slot. The slot is
-    taken here rather than on the route so it is released before the provider fetch,
-    which is the slow part and needs no connection.
+    Concurrent misses for the same scoped layer share one lookup per worker. Its DB
+    slot is released before each tile makes its own provider request.
     """
     hit = _cache_get(key)
     if hit is not None:
         return hit
+
+    task = _pending_targets.get(key)
+    if task is None or task.done():
+        task = asyncio.create_task(_load_target(key, lookup))
+        _pending_targets[key] = task
+        task.add_done_callback(lambda done: _target_done(key, done))
+    # Cancelling any one tile must not cancel the lookup for the rest of the viewport.
+    return await asyncio.shield(task)
+
+
+def _target_done(key: tuple, task: asyncio.Task[TileTarget]) -> None:
+    if _pending_targets.get(key) is task:
+        del _pending_targets[key]
+    if not task.cancelled():
+        task.exception()  # Observe failures even if every waiter disconnected.
+
+
+async def _load_target(key: tuple, lookup: Callable[[Session], TileTarget]) -> TileTarget:
     async with tile_db_slot():
         value = await run_in_threadpool(_with_session, lookup)
     _cache_put(key, value)

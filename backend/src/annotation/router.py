@@ -54,9 +54,12 @@ from src.tasks.schemas import TaskStatusOut, TaskSubmitResponse
 from src.tile_bulkhead import tile_slot
 
 bearer = HTTPBearer()  # Using only for adding bearer scheme to Swagger OpenAPI
-router = APIRouter(
+auth_dependencies = [Depends(bearer), Depends(require_authenticated_user)]
+router = APIRouter(tags=["Annotations"], dependencies=auth_dependencies)
+# Router dependencies run before route dependencies, including DB-backed auth.
+tile_router = APIRouter(
     tags=["Annotations"],
-    dependencies=[Depends(bearer), Depends(require_authenticated_user)],
+    dependencies=[Depends(tile_slot), *auth_dependencies],
 )
 
 logger = logging.getLogger(__name__)
@@ -410,10 +413,7 @@ def get_annotation_facets(
     return service.get_annotation_facets(db, campaign)
 
 
-@router.get(
-    "/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf",
-    dependencies=[Depends(tile_slot)],
-)
+@tile_router.get("/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf")
 def get_annotation_tile(
     campaign_id: int,
     z: int,
