@@ -10,7 +10,7 @@ describe('expressionAssets', () => {
   });
 
   it('reads band references as bands of their asset', () => {
-    expect(expressionAssets('(data_b4-data_b3)/(data_b4+data_b3)')).toEqual({
+    expect(expressionAssets('(data_b4-data_b3)/(data_b4+data_b3+1e-6)*2.5E3')).toEqual({
       assets: ['data'],
       assetAsBand: false,
     });

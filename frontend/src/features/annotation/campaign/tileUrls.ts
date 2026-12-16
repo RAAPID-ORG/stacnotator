@@ -1,3 +1,4 @@
+import { expressionBandCount } from '~/shared/imagery/expressionAssets';
 import {
   campaignProxyBase,
   needsKeyProxy,
@@ -41,7 +42,7 @@ export function sliceLegend(
   const rescale = render?.rescale ?? query.get('rescale');
   const hasRange = typeof rescale === 'string' && rescale.trim() !== '';
   const singleBand = expression
-    ? typeof expression === 'string' && expression.split(';').length === 1
+    ? typeof expression === 'string' && expressionBandCount(expression) === 1
     : Array.isArray(bands) && bands.length
       ? bands.length === 1
       : !!colormap ||

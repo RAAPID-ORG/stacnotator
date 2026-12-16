@@ -81,6 +81,35 @@ const openEdit = async (map = MAP) => {
   await userEvent.click(await screen.findByLabelText('Edit custom map'));
 };
 
+describe('custom map rendering', () => {
+  it('preserves the selected band and zero nodata on rename', async () => {
+    const render_config = { ...MAP.render_config, band: 3, nodata: 0 };
+    await openEdit({ ...MAP, render_config });
+    await userEvent.type(screen.getByTestId('custom-map-name'), ' renamed');
+    await userEvent.click(screen.getByRole('button', { name: 'Save map' }));
+    await waitFor(() => expect(updateCustomMap).toHaveBeenCalledOnce());
+    expect(vi.mocked(updateCustomMap).mock.calls[0][0]?.body?.render_config).toEqual(render_config);
+  });
+
+  it('requires distinct class values and accepts an explicit zero', async () => {
+    await openEdit();
+    await userEvent.click(screen.getByRole('button', { name: 'Categorical' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add class' }));
+    const submit = screen.getByRole('button', { name: 'Save map' }) as HTMLButtonElement;
+    const second = screen.getAllByPlaceholderText('Value')[1];
+    expect(submit.disabled).toBe(true);
+    await userEvent.type(second, '01');
+    expect(submit.disabled).toBe(true);
+    await userEvent.clear(second);
+    await userEvent.type(second, '0');
+    await userEvent.click(submit);
+    await waitFor(() => expect(updateCustomMap).toHaveBeenCalledOnce());
+    expect(vi.mocked(updateCustomMap).mock.calls[0][0]?.body?.render_config?.entries).toMatchObject(
+      [{ value: 1 }, { value: 0 }]
+    );
+  });
+});
+
 describe('custom map private storage access', () => {
   it('requires valid read-only access and sends the token separately from the URL', async () => {
     await openCreate();

@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from src.custom_layers.schemas import CustomMapCreate, RenderConfig
+from src.custom_layers.schemas import CustomMapCreate, CustomMapUpdate, RenderConfig
 
 
 def test_unrenderable_config_is_rejected_at_parse():
@@ -31,6 +31,19 @@ def test_categorical_create_valid():
         },
     )
     assert m.render_config.entries[0].label == "crop"
+
+
+def test_duplicate_classes_can_be_read_but_not_written():
+    config = RenderConfig.model_validate(
+        {
+            "mode": "categorical",
+            "entries": [{"value": 0, "color": "#ff0000"}, {"value": 0, "color": "#000000"}],
+        }
+    )
+    with pytest.raises(ValidationError, match="must be unique"):
+        CustomMapCreate(name="mask", cog_url="https://example.com/mask.tif", render_config=config)
+    with pytest.raises(ValidationError, match="must be unique"):
+        CustomMapUpdate(render_config=config)
 
 
 def test_mlops_url_round_trips_and_defaults_to_none():
