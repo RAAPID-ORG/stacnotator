@@ -445,11 +445,6 @@ def create_annotations(
     annotations_create: list[AnnotationCreate],
     user_id: UUID,
 ) -> list[Annotation]:
-    """
-    Create standalone annotations in one transaction with one annotations-version
-    bump. Labelling many vector features at once goes through here as a single
-    request rather than a round trip per feature.
-    """
     if not annotations_create:
         return []
 

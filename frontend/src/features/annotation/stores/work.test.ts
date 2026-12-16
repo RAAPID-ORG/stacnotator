@@ -561,7 +561,7 @@ describe('what the tiles have not caught up with', () => {
       ...over,
     });
 
-  it('draws a stored shape without moving the tile version', async () => {
+  it('draws a saved shape without changing the tile cache key', async () => {
     seedFields([optionalField]);
     const { tileKey } = useWorkStore.getState();
     vi.mocked(createAnnotation).mockResolvedValue(apiSuccess(savedAnnotation));

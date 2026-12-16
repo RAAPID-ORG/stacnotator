@@ -796,7 +796,7 @@ export function useSliceNotes(): SliceNotes {
 }
 
 /**
- * Everything the annotation layers draw: the tiles' version and paint, and the
+ * Everything the annotation layers draw: the tile cache key, styles, and the
  * overlay of what those tiles do not carry yet. Both the main map and the
  * imagery windows draw the same annotations, so they assemble them here rather
  * than each building their own.
@@ -816,7 +816,7 @@ export function useSavedAnnotations(
 
   return useMemo(
     () => ({
-      version: tileKey,
+      tileKey,
       labels: extendedLabels(campaign),
       labelStyles,
       hiddenIds,

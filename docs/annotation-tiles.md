@@ -50,11 +50,10 @@ windows drawing the same annotations make one request per tile between them. Two
 lower-resolution levels are preloaded so zooming out lands on tiles that are
 already there.
 
-### Version: when tiles are refetched
+### When tiles are refetched
 
-The tile URL carries `?v=<version>`. Changing it is what fetches the tiles
-again, through both the browser cache and OL's; it also drops every loaded tile,
-which is why it is not done per write.
+The tile URL includes `?v=<cache-key>`. Changing the key drops all loaded
+annotation tiles and bypasses both the browser and OpenLayers caches.
 
 The browser generates a fresh cache key each time it opens the campaign or
 refreshes the tile layer. All maps on the page share the key. Reopening a

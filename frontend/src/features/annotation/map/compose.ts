@@ -108,7 +108,7 @@ export interface DeltaOverlay {
 /** How a map draws the campaign's saved annotations: the tiles it fetches, the
  *  paint it applies to them, and the overlay of what the tiles do not carry. */
 export interface SavedAnnotations {
-  version: string;
+  tileKey: string;
   labels: ExtendedLabel[];
   /** Rendered transparent because the user is editing them locally. */
   hiddenIds?: ReadonlySet<number>;
@@ -145,14 +145,11 @@ export interface ComposeState extends ImageryNavState {
   originTask?: OriginTask | null;
 }
 
-/** `v` is the version the tiles were fetched at: changing it is what fetches
- *  them again, through both the browser and OL caches. `include_tasks` is
- *  always spelled out so a filtered tile and an unfiltered one are different
- *  URLs - neither the HTTP cache nor a retained OL source can mix them. */
-const annotationTilesUrl = (campaignId: number, version: string, includeTasks: boolean) =>
+// Both the browser and OpenLayers cache by URL, including the task filter.
+const annotationTilesUrl = (campaignId: number, tileKey: string, includeTasks: boolean) =>
   apiUrl(
     `/api/campaigns/${campaignId}/annotations/tiles/{z}/{x}/{y}.pbf` +
-      `?v=${version}&include_tasks=${includeTasks}`
+      `?v=${tileKey}&include_tasks=${includeTasks}`
   );
 
 function selectedBasemap(cat: ImageryCatalog, selectedBasemapId: string | null) {
@@ -335,7 +332,7 @@ export function composeLayers(ctx: ComposeContext, state: ComposeState): LayerSp
     layers.push({
       kind: 'vector-tiles',
       id: ANNOTATION_LAYER_ID,
-      url: annotationTilesUrl(catalog.campaignId, annotations.version, state.showTaskAnnotations),
+      url: annotationTilesUrl(catalog.campaignId, annotations.tileKey, state.showTaskAnnotations),
       auth: 'bearer',
       idProperty: TILE_PROP_ID,
       minZoom: ANNOTATION_TILE_MIN_ZOOM - 1,

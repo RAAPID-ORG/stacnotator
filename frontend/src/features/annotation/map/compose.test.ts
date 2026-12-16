@@ -107,7 +107,7 @@ function stateWith(overrides: Partial<ComposeState> = {}): ComposeState {
     showAnnotations: true,
     showTaskAnnotations: false,
     viewSync: true,
-    annotations: { version: 'a', labels: LABELS },
+    annotations: { tileKey: 'a', labels: LABELS },
     ...overrides,
   };
 }
@@ -213,7 +213,7 @@ describe('composeLayers - explore mode', () => {
       ctxFor('explore'),
       stateWith({
         annotations: {
-          version: 'page-key',
+          tileKey: 'page-key',
           labels: LABELS,
           hiddenIds: new Set([7]),
           highlightIds: new Set([8, 9]),
@@ -234,7 +234,7 @@ describe('composeLayers - explore mode', () => {
       ctxFor('explore'),
       stateWith({
         annotations: {
-          version: 'a',
+          tileKey: 'a',
           labels: LABELS,
           labelStyles: { 1: { fillColor: '#ff0000', strokeColor: '#ff0000' } },
         },
@@ -452,7 +452,7 @@ describe('composeLayers - the annotation delta', () => {
       ctxFor('explore'),
       stateWith({
         annotations: {
-          version: 'a',
+          tileKey: 'a',
           labels: LABELS,
           hiddenIds: extra.hiddenIds,
           delta: { features, markers: extra.markers ?? [], ids: new Set(ids) },
