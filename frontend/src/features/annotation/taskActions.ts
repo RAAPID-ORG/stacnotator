@@ -125,10 +125,12 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
 
   // Guarded here rather than only in the button's disabled state: the Enter
   // key calls this directly and would otherwise reach the backend's 422.
-  // Skips have no label and are exempt, matching the backend.
-  if (labelId !== null) {
-    const { ok, missing } = validateForm(formFields(), params.formValues);
-    if (!ok) return { kind: 'blocked', missing };
+  // Skips may omit required answers but supplied numbers still need to be valid.
+  if (labelId !== null || params.isSkip) {
+    const { invalidNumber, missing } = validateForm(formFields(), params.formValues);
+    if (invalidNumber !== undefined)
+      return { kind: 'error', message: t('formFields.invalidNumber', { field: invalidNumber }) };
+    if (labelId !== null && missing.length) return { kind: 'blocked', missing };
   }
 
   const mine = task.annotations.find((a) => a.created_by_user_id === currentUserId);

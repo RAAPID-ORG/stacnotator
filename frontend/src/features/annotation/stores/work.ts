@@ -690,21 +690,20 @@ export const useWorkStore = create<WorkState>((set, get) => {
     closeDraft: async () => {
       const { draft, formValues, sliceNotes } = get();
       if (draft.phase !== 'draft') return 'nothing';
+      const validation = validateForm(formFields(), formValues);
+      if (draft.savedId === null && validation.missing.length) {
+        set({ draft: { phase: 'idle' }, formValues: {}, activeFieldIndex: null });
+        return 'discarded';
+      }
+      if (validation.invalidNumber !== undefined) return 'save-failed';
       if (draft.savedId !== null) {
         // Already stored; only what was answered since is still outstanding.
         if (!Object.keys(formValues).length && !listNotes(sliceNotes).length) {
           set({ draft: { phase: 'idle' }, activeFieldIndex: null });
           return 'saved';
         }
-        return (await commit(draft)) ? 'saved' : 'save-failed';
       }
-      // An Explore annotation cannot be stored incomplete, so an unanswered
-      // draft is thrown away rather than left half-filled.
-      if (!validateForm(formFields(), formValues).ok) {
-        set({ draft: { phase: 'idle' }, formValues: {}, activeFieldIndex: null });
-        return 'discarded';
-      }
-      return (await commit({ ...draft, savedId: null })) ? 'saved' : 'save-failed';
+      return (await commit(draft)) ? 'saved' : 'save-failed';
     },
 
     openEdit: async (annotationId) => {

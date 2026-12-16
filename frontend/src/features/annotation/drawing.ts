@@ -85,7 +85,9 @@ export async function labelGeometries(geometries: GeoJSON.Geometry[]): Promise<L
   const labelId = work.selectedLabelId;
   if (labelId === null) return { kind: 'noop' };
 
-  const { ok, missing } = validateForm(formFields(), work.formValues);
+  const { ok, missing, invalidNumber } = validateForm(formFields(), work.formValues);
+  if (invalidNumber !== undefined)
+    return { kind: 'error', message: t('formFields.invalidNumber', { field: invalidNumber }) };
   if (!ok) return { kind: 'blocked', missing };
 
   const campaignId = campaignState().campaign.id;

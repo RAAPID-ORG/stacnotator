@@ -21,7 +21,7 @@ import { LabelChips } from '../../components/LabelChips';
 import { CHIP_MIN_WIDTH } from '../../components/chipGrid';
 
 function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
-  const { t } = useTranslation('panels');
+  const { t } = useTranslation(['panels', 'annotation']);
   const campaign = useCampaign();
   const [labelId, setLabelId] = useState<number | null>(annotation.label_id);
   const [values, setValues] = useState<FormValues>(annotation.form_values ?? {});
@@ -52,7 +52,11 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
     if (labelId === null) return false;
     const answersChanged = labelId !== annotation.label_id || answersDirty;
     if (answersChanged) {
-      const { ok, missing } = validateForm(fields, values);
+      const { ok, missing, invalidNumber } = validateForm(fields, values);
+      if (invalidNumber !== undefined) {
+        showAlert(t('annotation:formFields.invalidNumber', { field: invalidNumber }), 'error');
+        return false;
+      }
       if (!ok) {
         showAlert(t('editDetails.missingRequired', { fields: missing.join(', ') }), 'error');
         return false;
