@@ -33,18 +33,24 @@ def validated_task_numbers(ids: list[str]) -> list[int]:
     stripped = [str(raw).strip() for raw in ids]
     if any(not i for i in stripped):
         raise HTTPException(status_code=400, detail="All IDs must be non-empty")
-    duplicates = [i for i, count in Counter(stripped).items() if count > 1]
-    if duplicates:
-        raise HTTPException(
-            status_code=400, detail=f"Duplicate IDs found in file: {duplicates[:5]}"
-        )
     non_numeric = [i for i in stripped if not re.fullmatch(r"-?\d+", i)]
     if non_numeric:
         raise HTTPException(
             status_code=400,
             detail=f"IDs must be integers. Invalid values: {non_numeric[:5]}",
         )
-    return [int(i) for i in stripped]
+    try:
+        numbers = [int(i) for i in stripped]
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Task ID is too long") from exc
+    if any(not -(2**31) <= number < 2**31 for number in numbers):
+        raise HTTPException(status_code=400, detail="Task IDs must be signed 32-bit integers")
+    duplicates = [i for i, count in Counter(numbers).items() if count > 1]
+    if duplicates:
+        raise HTTPException(
+            status_code=400, detail=f"Duplicate IDs found in file: {duplicates[:5]}"
+        )
+    return numbers
 
 
 def insert_tasks(
