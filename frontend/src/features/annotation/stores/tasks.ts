@@ -515,7 +515,6 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       const drawnAtStart = useWorkStore.getState().drawnShapes;
       const { allTasks, syncCursor, reconcileAt } = get();
       const since = Date.now() >= reconcileAt ? null : syncCursor;
-      if (since === null) set({ reconcileAt: Date.now() + RECONCILE_MS });
       const result = await getTaskSummary({
         path: { campaign_id: campaign.id },
         query: { since },
@@ -534,7 +533,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
         const present = new Set(data.tasks.id);
         const gone = allTasks.filter((task) => !present.has(task.id)).map((task) => task.id);
         if (gone.length) get().removeTasks(gone, catalog);
-        set({ taskSets: data.task_sets });
+        set({ taskSets: data.task_sets, reconcileAt: Date.now() + RECONCILE_MS });
       }
       const current = currentOf(get());
       const fresh = tasks.find((task) => task.id === current?.id);

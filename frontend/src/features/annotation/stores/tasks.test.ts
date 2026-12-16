@@ -109,10 +109,15 @@ it('keeps missing rows on a delta and shows their replacements on reconciliation
   useTasksStore.setState({ syncCursor: '2026-08-01T00:00:00Z' });
   vi.mocked(getTaskSummary)
     .mockResolvedValueOnce(apiSuccess(makeTaskSummary([])))
+    .mockResolvedValueOnce(apiSuccess({ ...makeTaskSummary([]), task_sets: [] }))
     .mockResolvedValueOnce(apiSuccess({ ...makeTaskSummary([TASK_B]), task_sets: [] }));
   await useTasksStore.getState().syncRemoteTasks();
   expect(useTasksStore.getState().allTasks).toEqual([TASK_A]);
   useTasksStore.setState({ reconcileAt: 0 });
+  const interrupted = useTasksStore.getState().syncRemoteTasks();
+  useTasksStore.getState().replaceTask(TASK_A, CATALOG);
+  await interrupted;
+  expect(useTasksStore.getState().visibleTasks).toEqual([TASK_A]);
   await useTasksStore.getState().syncRemoteTasks();
   expect(vi.mocked(getTaskSummary).mock.calls.at(-1)?.[0].query?.since).toBeNull();
   expect(useTasksStore.getState().allTasks.map((t) => t.id)).toEqual([TASK_B.id]);
