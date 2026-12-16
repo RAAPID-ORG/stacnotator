@@ -1,4 +1,5 @@
 import type { RenderParams } from '~/api/client';
+import { expressionBandCount } from './expressionAssets';
 
 // Mirrors the backend's build_viz_query_string (src/tilers/providers.py), so a tile
 // URL drawn with edited parameters matches the one the server would derive.
@@ -15,7 +16,7 @@ function renderQuery(params: RenderParams, forMpc: boolean): URLSearchParams {
 
   const bidx = (params.bidx ?? []).map(Number);
   const outputBands = expression
-    ? expression.split(',').filter((term) => term.trim()).length || 1
+    ? expressionBandCount(expression)
     : bidx.length || Math.max(assets.length, 1);
 
   if (params.rescale) {
@@ -27,7 +28,12 @@ function renderQuery(params: RenderParams, forMpc: boolean): URLSearchParams {
   if (params.color_formula) parts.append('color_formula', params.color_formula);
   if (params.resampling) parts.append('resampling', params.resampling);
   if (params.nodata != null) parts.append('nodata', String(params.nodata));
-  if (forMpc) return parts;
+  if (forMpc) {
+    if (bidx.length && assets.length === 1) {
+      parts.set('asset_bidx', `${assets[0]}|${bidx.join(',')}`);
+    }
+    return parts;
+  }
 
   if (bidx.length) parts.append('bidx', bidx.join(','));
   if (params.compositing) parts.append('compositing', params.compositing);

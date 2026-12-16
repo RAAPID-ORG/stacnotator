@@ -73,7 +73,7 @@
     "merge": "Merge on agreement",
     "mergeDisabledTip": "Disabled: this campaign has conflicting tasks. Resolve them in review mode before merging on agreement.",
     "mergeDisabled": "Disabled - resolve conflicting tasks first.",
-    "mergeHint": "Collapse multi-annotator tasks into one row when all agree.",
+    "mergeHint": "Merge task answers into one row. Comments are combined. Only answers that determine the result contribute to average confidence. The one with the lowest ID supplies geometry, form fields and imagery. If no answer counts, rows stay separate.",
     "geojsonHint": "FeatureCollection (.geojson)",
     "csvHint": "Tabular export (.csv)"
   },

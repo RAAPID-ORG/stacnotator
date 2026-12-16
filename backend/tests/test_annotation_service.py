@@ -105,6 +105,25 @@ def _make_assignment(task_id=1, user_id=None):
 class TestAddAnnotationForTask:
     """Tests for creating/updating annotations tied to a task."""
 
+    def test_classification_does_not_attribute_the_answer_to_the_last_view(self):
+        db = _mock_db()
+        db.get.return_value.task_output = "classify"
+        answer = add_annotation_for_task(
+            db, _make_task(), TaskAnswerCreate(label_id=1, imagery_slice_id=42), uuid4()
+        )
+        assert answer.imagery_slice_id is None
+
+    def test_comment_change_keeps_existing_classification_imagery_but_relabel_clears_it(self):
+        db = _mock_db()
+        db.get.return_value.task_output = "classify"
+        existing = _make_annotation(label_id=1)
+        existing.imagery_slice_id = 42
+        db.execute.return_value.scalar_one_or_none.return_value = existing
+        for label, expected in [(1, 42), (2, None)]:
+            payload = TaskAnswerCreate(label_id=label, comment="Reviewed", imagery_slice_id=99)
+            add_annotation_for_task(db, _make_task(), payload, existing.created_by_user_id)
+            assert existing.imagery_slice_id == expected
+
     def test_create_new_annotation_with_label(self):
         db = _mock_db()
         db.get.return_value = _make_campaign()
@@ -404,6 +423,24 @@ class TestUpdateAnnotation:
         task_access.assert_called_once()
         explore_access.assert_not_called()
         assert (existing.label_id, existing.outcome) == (3, "labelled")
+
+    def test_explore_relabel_clears_previous_classification_imagery(self):
+        db = _mock_db()
+        campaign = _make_campaign()
+        campaign.task_output = "classify"
+        existing = _make_annotation(task_id=1, label_id=1)
+        existing.imagery_slice_id = 42
+        db.execute.return_value.scalar_one_or_none.return_value = existing
+        with patch("src.annotation.service.require_task_access"):
+            for label, expected in [(1, 42), (2, None)]:
+                update_annotation(
+                    db,
+                    existing.id,
+                    AnnotationUpdate(label_id=label),
+                    existing.created_by_user_id,
+                    campaign=campaign,
+                )
+                assert existing.imagery_slice_id == expected
 
     def test_a_draw_answer_takes_no_label(self):
         db = _mock_db()
@@ -1146,11 +1183,14 @@ class TestExportMergeCorrectness:
         """
         u1, u2, reviewer = uuid4(), uuid4(), uuid4()
         task = self._task(annotation_number=7)
-        a1 = self._ann(ann_id=1, label_id=1, user_id=u1, task=task)
+        a1 = self._ann(ann_id=1, label_id=1, user_id=u1, task=task, confidence=2)
         a2 = self._ann(ann_id=2, label_id=2, user_id=u2, task=task)
-        auth = self._ann(ann_id=3, label_id=3, user_id=reviewer, task=task, is_authoritative=True)
+        auth = self._ann(
+            ann_id=3, label_id=3, user_id=reviewer, task=task, is_authoritative=True, confidence=9
+        )
         df = self._csv([a1, a2, auth], merge=True)
         assert len(df) == 1
+        assert df.iloc[0]["stacnotator_confidence"] == 9
         assert df.iloc[0]["stacnotator_label_id"] == 3  # authoritative wins
         assert df.iloc[0]["stacnotator_label_name"] == "Urban"
 
@@ -1196,6 +1236,25 @@ class TestExportMergeCorrectness:
         assert len(df) == 1
         assert "stacnotator_task_id" not in df.columns
         assert df.iloc[0]["stacnotator_annotation_id"] == 1
+
+    def test_reimported_task_does_not_export_obsolete_relationships(self):
+        task = self._task(
+            raw_source_data={
+                "plot": "A7",
+                "stacnotator_annotation_id": 99,
+                "stacnotator_output_of_task_id": 100,
+                "stacnotator_field_crop": "Wheat",
+                "stacnotator_form_values": {"1": 3},
+            }
+        )
+        answers = [self._ann(ann_id=i, label_id=1, user_id=uuid4(), task=task) for i in (1, 2)]
+        merged = self._csv(answers, merge=True)
+        assert merged.iloc[0]["plot"] == "A7"
+        assert "stacnotator_annotation_id" not in merged
+        assert "stacnotator_output_of_task_id" not in merged
+        assert "stacnotator_field_crop" not in merged
+        assert "stacnotator_form_values" not in merged
+        assert "stacnotator_output_of_task_id" not in self._csv(answers, merge=False)
 
     def test_column_order_annotation_number_first_then_raw_source_data(self):
         task = self._task(raw_source_data={"plot": "A7", "source_ndvi": 0.42})
@@ -1308,16 +1367,17 @@ class TestExportMergeCorrectness:
         row = self._csv([counting, extra], merge=True).iloc[0]
         assert bool(row["stacnotator_counts_toward_completion"]) is True
 
-    def test_counts_toward_completion_false_on_merged_row_when_no_contributor_counts(self):
+    def test_merge_keeps_separate_rows_when_no_contributor_counts(self):
         task = self._task()
         a1 = self._ann(
             ann_id=1, label_id=1, user_id=uuid4(), task=task, counts_toward_completion=False
         )
         a2 = self._ann(
-            ann_id=2, label_id=1, user_id=uuid4(), task=task, counts_toward_completion=False
+            ann_id=2, label_id=2, user_id=uuid4(), task=task, counts_toward_completion=False
         )
-        row = self._csv([a1, a2], merge=True).iloc[0]
-        assert bool(row["stacnotator_counts_toward_completion"]) is False
+        rows = self._csv([a1, a2], merge=True)
+        assert set(rows["stacnotator_annotation_id"]) == {1, 2}
+        assert not rows["stacnotator_counts_toward_completion"].any()
 
     def test_geojson_counts_toward_completion_present_for_task_linked_only(self):
         task = self._task()
@@ -1455,6 +1515,31 @@ class TestExportFormFields:
         a2 = self._ann(ann_id=2, task=task, form_values={"1": 2})
         df = self._csv([a1, a2], merge=True)
         assert df.iloc[0]["stacnotator_field_crop_type"] == "Maize"
+
+    def test_merge_keeps_the_same_observation_after_comment_and_row_order_change(self):
+        task = self._task()
+        first = self._ann(
+            ann_id=4,
+            task=task,
+            form_values={"1": 2},
+            geometry=WKTElement("POINT(1 2)"),
+            imagery_source_name="Sentinel-2",
+            imagery_start_date="2022-06-01",
+            imagery_end_date="2022-06-30",
+        )
+        second = self._ann(
+            ann_id=9, task=task, form_values={"1": 1}, geometry=WKTElement("POINT(3 4)")
+        )
+        for rows in ([first, second], [second, first]):
+            row = self._csv(rows, merge=True).iloc[0]
+            assert row["stacnotator_field_crop_type"] == "Wheat"
+            assert row["stacnotator_imagery_source_name"] == "Sentinel-2"
+            assert row["stacnotator_imagery_start_date"] == "2022-06-01"
+            assert row["stacnotator_imagery_end_date"] == "2022-06-30"
+            [feature] = self._geojson(rows, merge=True)["features"]
+            assert list(feature["geometry"]["coordinates"]) == [1, 2]
+            assert feature["properties"]["stacnotator_form_values"] == {"1": 2}
+            second.comment = "Reviewed"
 
     def test_geojson_includes_formatted_and_raw_form_values(self):
         task = self._task()

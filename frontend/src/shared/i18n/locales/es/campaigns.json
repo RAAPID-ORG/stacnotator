@@ -880,6 +880,7 @@
     "rescaleMin": "Mínimo de reescalado",
     "rescaleMax": "Máximo de reescalado",
     "classEntries": "Entradas de clase",
+    "invalidClasses": "Introduce un número entero distinto para cada clase.",
     "value": "Valor",
     "color": "Color",
     "labelPlaceholder": "Etiqueta (opcional)",

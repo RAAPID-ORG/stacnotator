@@ -313,8 +313,8 @@ class BatchCreateAnnotationsResponse(BaseModel):
 
 
 class AnnotationUpdate(_AnnotationFields, _ViewedImagery):
-    """Fields left out stay as they are. The imagery viewed only changes
-    together with the geometry."""
+    """Shape imagery changes with geometry. Changing a task classification
+    or its geometry clears any previous imagery attribution."""
 
     label_id: int | None = None
     geometry_wkt: Annotated[

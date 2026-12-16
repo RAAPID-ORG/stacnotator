@@ -111,7 +111,8 @@ function CategoricalBody({
   onChange: (patch: RenderOverride) => void;
 }) {
   const { t } = useTranslation();
-  const entries = config.entries ?? [];
+  // Older maps can repeat a value. The tiler's colormap uses the last entry.
+  const entries = [...new Map(config.entries?.map((entry) => [entry.value, entry])).values()];
   const patchEntry = (value: number, color: string) =>
     onChange({ entries: entries.map((x) => (x.value === value ? { ...x, color } : x)) });
 

@@ -400,11 +400,12 @@ def add_annotation_for_task(
         is_authoritative=annotation_create.is_authoritative,
     )
     values["outcome"] = outcome
-    values.update(
-        viewed_imagery(db, campaign, {annotation_create.imagery_slice_id})[
-            annotation_create.imagery_slice_id
-        ]
-    )
+    # A classification may use many views; the last visible slice is not its evidence.
+    if campaign.task_output == "draw":
+        slice_id = annotation_create.imagery_slice_id
+        values.update(viewed_imagery(db, campaign, {slice_id})[slice_id])
+    elif existing_annotation and existing_annotation.label_id != annotation_create.label_id:
+        values.update(_NOTHING_VIEWED)
 
     # A skip takes the same path: its row is the only record that this user
     # acted on the task.
@@ -573,10 +574,14 @@ def update_annotation(
         if annotation_update.geometry_wkt is not None:
             annotation.geometry = ewkt(annotation_update.geometry_wkt)
 
-            # What was viewed during this geometry edit, so it only changes
-            # alongside the geometry.
-            viewed = viewed_imagery(db, campaign, {annotation_update.imagery_slice_id})
-            for column, value in viewed[annotation_update.imagery_slice_id].items():
+        relabelled_task = (
+            annotation.task_id is not None
+            and annotation_update.label_id is not None
+            and annotation_update.label_id != annotation.label_id
+        )
+        if annotation_update.geometry_wkt is not None or relabelled_task:
+            slice_id = annotation_update.imagery_slice_id if annotation.task_id is None else None
+            for column, value in viewed_imagery(db, campaign, {slice_id})[slice_id].items():
                 setattr(annotation, column, value)
 
         # Update label if provided

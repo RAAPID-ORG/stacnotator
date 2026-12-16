@@ -281,10 +281,10 @@ def export_annotations(
 ):
     """Export campaign annotations as CSV.
 
-    When ``merge_on_agreement`` is true, multi-annotator tasks whose
-    annotators all agreed on the same label are collapsed into a single
-    row. Tasks with disagreement (conflict) cause the request to fail
-    with HTTP 400 - resolve the conflicts first.
+    With ``merge_on_agreement``, the lowest-ID annotation supporting the
+    resolved answer supplies geometry, form fields and imagery. Comments
+    are combined. Tasks without counting answers keep separate rows.
+    Resolve conflicting tasks first or the request fails with HTTP 400.
     """
     annotations_df = export.build_annotations_export(
         db, campaign, merge_on_agreement=merge_on_agreement
