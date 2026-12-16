@@ -71,6 +71,8 @@ it('discards a polygon sketch when moving to another draw task', () => {
   expect(before?.draw).toBeDefined();
   act(() => useTasksStore.setState({ currentIndex: 1 }));
   expect(configsEqual(before, result.current.interactions)).toBe(false);
+  act(() => useTasksStore.setState({ visibleTasks: [], currentIndex: 0 }));
+  expect(result.current.interactions?.draw).toBeUndefined();
 });
 
 describe('selection races', () => {

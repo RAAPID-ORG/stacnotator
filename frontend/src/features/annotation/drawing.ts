@@ -61,9 +61,10 @@ type LabelOutcome =
 
 /** The task a new shape belongs to: in Tasks the draw task it answers, in
  *  Explore the task it was found near. */
-function shapeTaskLink(): TaskLink {
-  if (campaignState().workMode === 'tasks') return { output_of_task_id: currentTask()?.id };
-  return { origin_task_id: originTaskId() };
+function shapeTaskLink(): TaskLink | null {
+  if (campaignState().workMode !== 'tasks') return { origin_task_id: originTaskId() };
+  const task = currentTask();
+  return task ? { output_of_task_id: task.id } : null;
 }
 
 /** One geometry per feature: MVT ids repeat across the tiles a shape crosses,
@@ -93,6 +94,7 @@ export async function labelGeometries(geometries: GeoJSON.Geometry[]): Promise<L
 
   const campaignId = campaignState().campaign.id;
   const link = shapeTaskLink();
+  if (!link) return { kind: 'noop' };
   const details = { formValues: work.formValues, imagerySliceId: viewedSliceId() };
   const bodies = geometries.map((geometry) => newAnnotationBody(geometry, labelId, details, link));
   try {
@@ -232,12 +234,10 @@ async function selectInBox(bbox: Bbox): Promise<void> {
 /** A finished sketch. One draft at a time, so an open one is resolved first;
  *  when that save fails the draft is parked for a retry and this shape is not
  *  started, rather than silently replacing what could not be saved. */
-async function handleDrawEnd(geometry: GeoJSON.Geometry): Promise<void> {
+async function handleDrawEnd(geometry: GeoJSON.Geometry, link: TaskLink): Promise<void> {
   const work = useWorkStore.getState();
   const labelId = work.selectedLabelId;
   if (labelId === null) return;
-  const link = shapeTaskLink();
-
   if (work.draft.phase === 'draft' && (await work.closeDraft()) === 'save-failed') {
     alert(t('drawing.previousUnsaved'), 'error');
     return;
@@ -359,7 +359,8 @@ export function useDrawingInteractions(): {
 } {
   const drawsShapes = useDrawsShapes();
   const task = useCurrentTask();
-  const drawTaskId = useCampaignStore((s) => s.workMode === 'tasks') ? task?.id : undefined;
+  const inTasks = useCampaignStore((s) => s.workMode === 'tasks');
+  const drawTaskId = inTasks ? task?.id : undefined;
   const tool = useWorkStore((s) => s.tool);
   const probeMode = useWorkStore((s) => s.probeMode);
   const probeSketchVersion = useWorkStore((s) => s.probeSketchVersion);
@@ -418,14 +419,15 @@ export function useDrawingInteractions(): {
     if (!drawsShapes) return undefined;
 
     if (tool === 'annotate') {
-      if (!label || !sketchStyle) return undefined;
+      if (!label || !sketchStyle || (inTasks && drawTaskId === undefined)) return undefined;
       return {
         draw: {
           shape: DRAW_SHAPES[label.geometry_type],
           resetKey: drawTaskId,
           sketchStyle,
           onDrawEnd: (geometry) => {
-            if (drawTaskId === shapeTaskLink().output_of_task_id) void handleDrawEnd(geometry);
+            const link = shapeTaskLink();
+            if (link && drawTaskId === link.output_of_task_id) void handleDrawEnd(geometry, link);
           },
         },
         snap: true,
@@ -463,6 +465,7 @@ export function useDrawingInteractions(): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     drawsShapes,
+    inTasks,
     drawTaskId,
     tool,
     probeMode,
