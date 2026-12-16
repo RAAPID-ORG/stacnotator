@@ -87,7 +87,7 @@
     "multiAnnotatedTasks": "Multi-annotated tasks",
     "agreement": "Agreement (α)",
     "agreementHint": "Needs at least two annotators on the same task.",
-    "alphaSummary": "Krippendorff’s α measures agreement on task answers, not accuracy. For drawing tasks, it compares whether annotators drew anything, not the shapes or their labels.",
+    "alphaSummary": "Krippendorff’s α measures agreement on task answers, not accuracy.",
     "hide": "Hide statistics",
     "more": "More statistics",
     "pairwiseHeading": "Pairwise agreement",

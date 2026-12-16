@@ -92,7 +92,7 @@
     "multiAnnotatedTasks": "Tareas con varias anotaciones",
     "agreement": "Acuerdo (α)",
     "agreementHint": "Se necesitan al menos dos anotadores en la misma tarea.",
-    "alphaSummary": "El α de Krippendorff mide el acuerdo en las respuestas a las tareas, no la exactitud. En las tareas de dibujo, compara si los anotadores dibujaron algo, no las formas ni sus etiquetas.",
+    "alphaSummary": "El α de Krippendorff mide el acuerdo en las respuestas a las tareas, no la exactitud.",
     "hide": "Ocultar estadísticas",
     "more": "Más estadísticas",
     "pairwiseHeading": "Acuerdo por pares",
