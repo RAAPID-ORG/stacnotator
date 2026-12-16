@@ -65,6 +65,12 @@ export function gradientFor(name: string): string {
 }
 
 export function formatTick(n: number): string {
-  if (Number.isInteger(n)) return String(n);
+  if (Number.isInteger(n) || Math.abs(n) < 0.01) return String(n);
   return parseFloat(n.toFixed(2)).toString();
+}
+
+export function formatRange(min: number, max: number): [string, string] {
+  const left = formatTick(min);
+  const right = formatTick(max);
+  return left === right && min !== max ? [String(min), String(max)] : [left, right];
 }

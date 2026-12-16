@@ -92,11 +92,7 @@
     "multiAnnotatedTasks": "Tareas con varias anotaciones",
     "agreement": "Acuerdo (α)",
     "agreementHint": "Se necesitan al menos dos anotadores en la misma tarea.",
-    "alphaSummary": {
-      "excellent": "El α de Krippendorff indica un acuerdo excelente entre los anotadores.",
-      "good": "El α de Krippendorff indica un buen acuerdo entre los anotadores.",
-      "poor": "El α de Krippendorff indica un acuerdo bajo entre los anotadores."
-    },
+    "alphaSummary": "El α de Krippendorff mide el acuerdo en las respuestas a las tareas, no la exactitud.",
     "hide": "Ocultar estadísticas",
     "more": "Más estadísticas",
     "pairwiseHeading": "Acuerdo por pares",

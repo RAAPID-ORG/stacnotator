@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { formatTick, gradientFor } from '~/shared/colormaps/colormaps';
+import { formatRange, gradientFor } from '~/shared/colormaps/colormaps';
 import type { ImageryCatalog } from '../campaign/imagery';
 import type { SliceAddress } from '../campaign/imageryNav';
 import { sliceLegend } from '../campaign/tileUrls';
@@ -18,8 +18,9 @@ export function ImageryLegend({
   const { t } = useTranslation('annotation');
   const legend = sliceLegend(catalog, address);
   if (!legend) return null;
-  const min = legend.range ? formatTick(legend.range[0]) : t('legend.minAuto');
-  const max = legend.range ? formatTick(legend.range[1]) : t('legend.maxAuto');
+  const [min, max] = legend.range
+    ? formatRange(legend.range[0], legend.range[1])
+    : [t('legend.minAuto'), t('legend.maxAuto')];
 
   if (compact) {
     return (

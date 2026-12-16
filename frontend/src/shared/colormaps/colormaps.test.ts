@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { gradientFor, formatTick, nextCategoricalColor, CATEGORICAL_PALETTE } from './colormaps';
+import {
+  gradientFor,
+  formatTick,
+  formatRange,
+  nextCategoricalColor,
+  CATEGORICAL_PALETTE,
+} from './colormaps';
 
 describe('gradientFor', () => {
   it('viridis gradient contains first and last stops', () => {
@@ -28,6 +34,11 @@ describe('gradientFor', () => {
 });
 
 describe('formatTick', () => {
+  it('distinguishes narrow legend ranges around zero and at a nonzero offset', () => {
+    expect(formatRange(0.001, 0.004)).toEqual(['0.001', '0.004']);
+    expect(formatRange(1.001, 1.004)).toEqual(['1.001', '1.004']);
+  });
+
   it('integer stays integer', () => {
     expect(formatTick(0)).toBe('0');
     expect(formatTick(1)).toBe('1');

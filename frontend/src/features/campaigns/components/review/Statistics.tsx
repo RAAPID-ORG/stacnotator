@@ -15,18 +15,6 @@ interface StatisticsProps {
 
 const thCls = 'px-4 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider';
 
-const alphaColor = (alpha: number) => {
-  if (alpha >= 0.8) return 'text-green-600';
-  if (alpha >= 0.67) return 'text-yellow-600';
-  return 'text-red-600';
-};
-
-const alphaQualifier = (alpha: number) => {
-  if (alpha >= 0.8) return 'excellent';
-  if (alpha >= 0.67) return 'good';
-  return 'poor';
-};
-
 const agreementBadgeCls = (agreement: number) => {
   if (agreement >= 80) return 'bg-green-100 text-green-800';
   if (agreement >= 60) return 'bg-yellow-100 text-yellow-800';
@@ -105,7 +93,11 @@ export const Statistics = ({ campaignId, taskSetId }: StatisticsProps) => {
       value: statistics.tasks_with_multiple_annotations.toLocaleString(),
     },
     hasAlpha
-      ? { label: t('statistics.agreement'), value: alpha.toFixed(3), tone: alphaColor(alpha) }
+      ? {
+          label: t('statistics.agreement'),
+          value: alpha.toFixed(3),
+          hint: t('statistics.alphaSummary'),
+        }
       : {
           label: t('statistics.agreement'),
           value: '-',
@@ -146,9 +138,7 @@ export const Statistics = ({ campaignId, taskSetId }: StatisticsProps) => {
       {isExpanded && (
         <div className="space-y-6 mt-4 border-t border-neutral-100 pt-4">
           {hasAlpha && (
-            <p className="section-description max-w-prose">
-              {t(`statistics.alphaSummary.${alphaQualifier(alpha)}`)}
-            </p>
+            <p className="section-description max-w-prose">{t('statistics.alphaSummary')}</p>
           )}
           {annotators.length > 1 ? (
             <div>
