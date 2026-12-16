@@ -6,7 +6,7 @@ from uuid import UUID
 
 import shapely
 from fastapi import HTTPException
-from sqlalchemy import Row, func, select, union
+from sqlalchemy import Row, func, select, union, update
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from src.annotation import spatial
@@ -390,8 +390,11 @@ def delete_tasks(
         for row in kept:
             row.task_id = None
             row.outcome = None
-            # Detaching is nobody's work; an author's last activity reads updated_at.
-            row.updated_at = Annotation.updated_at
+        db.execute(
+            update(Annotation)
+            .where(Annotation.output_of_task_id.in_(task_ids))
+            .values(output_of_task_id=None)
+        )
         drop = [row for row in task_rows if row.outcome is not None]
     record_annotation_deletions(db, campaign_id, [row.id for row in drop])
     for doomed in (*drop, *tasks):

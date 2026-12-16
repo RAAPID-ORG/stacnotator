@@ -374,8 +374,6 @@ def add_annotation_for_task(
         .with_for_update()
         .execution_options(populate_existing=True)
     ).scalar_one_or_none()
-    _check_revision(existing_annotation, annotation_create.expected_updated_at)
-
     if outcome in ("drawn", "none_found"):
         db.execute(select(Task.id).where(Task.id == task.id).with_for_update(key_share=True))
         has_shapes = db.scalar(
@@ -423,6 +421,17 @@ def add_annotation_for_task(
         values.update(viewed_imagery(db, campaign, {slice_id})[slice_id])
     elif existing_annotation and existing_annotation.label_id != annotation_create.label_id:
         values.update(_NOTHING_VIEWED)
+
+    # An identical first submission can be retried after a lost response.
+    # Never count its active time twice or turn a retry into an edit.
+    if existing_annotation and annotation_create.expected_updated_at is None:
+        if not all(getattr(existing_annotation, key) == value for key, value in values.items()):
+            raise _revision_conflict()
+        existing_annotation.counts_toward_completion = counts_toward_completion(
+            policy, has_assignments, ctx
+        )
+        return existing_annotation
+    _check_revision(existing_annotation, annotation_create.expected_updated_at)
 
     # A skip takes the same path: its row is the only record that this user
     # acted on the task.

@@ -22,7 +22,7 @@ from src.organizations.models import Organization
 from src.projects.models import Project, ProjectUser
 from src.tasks import claims
 from src.tasks.models import Task, TaskAssignment, TaskSet
-from src.tasks.service import get_changed_task_ids
+from src.tasks.service import delete_tasks, get_changed_task_ids
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ANNOTATION_HISTORY_DATABASE_TESTS") != "1",
@@ -222,6 +222,21 @@ def test_claim_and_release_are_visible_to_incremental_task_reads(history_db):
     db.flush()
     claims.release_claims_for_user(db, campaign.id, user.id)
     assert get_changed_task_ids(db, campaign.id, cursor)[0] == [task.id]
+
+
+def test_retry_does_not_count_time_twice_and_detach_invalidates_revision(history_db):
+    db, campaign, user = history_db
+    task = make_unassigned_task(db, campaign)
+    body = TaskAnswerCreate(label_id=1, active_ms=3000)
+    first = service.submit_task_annotation(db, campaign, task.id, body, user.id).annotation
+    retry = service.submit_task_annotation(db, campaign, task.id, body, user.id).annotation
+    assert retry.updated_at == first.updated_at
+    assert db.get(Annotation, first.id).active_seconds == 3
+    delete_tasks(db, campaign.id, [task], delete_annotations=False)
+    db.flush()
+    with pytest.raises(HTTPException) as stale:
+        service.delete_annotation_with_status(db, first.id, campaign, user.id, first.updated_at)
+    assert stale.value.status_code == 409
 
 
 def test_first_answer_and_resubmit_never_overwrite_a_newer_answer(history_db):

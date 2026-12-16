@@ -139,14 +139,16 @@ writes, so nobody has to refetch tiles to see anyone else's work.
 - **Conflicts are not merged.** The server checks revisions under the row lock.
   A stale revision returns 409 and leaves the entire edit or deletion unapplied.
   Reload before retrying. A task submission carries `expected_updated_at` in
-  the body. Missing or null means create only, including for SDK agents. The
-  form keeps the revision it opened with even if a poll finds a newer answer.
+  the body. Missing or null means a first submission, including for SDK agents.
+  Retrying the same answer returns the saved row without adding active time
+  again. Changing an answer requires its revision. The form keeps the revision
+  it opened with even if a poll finds a newer answer.
 - **Recovery**: a transaction can commit later than the overlap, and a deleted
-  task leaves no row for the task delta. Every five minutes the next successful
-  visible poll refreshes the active mode's tiles and clears stale overlays, or
+  task leaves no row for the task delta. About every five minutes a visible
+  poll refreshes the active mode's tiles and clears stale overlays, or
   reads the full task summary and removes missing tasks (both for draw tasks).
-  This bounds normal recovery on the page, not for API consumers that only
-  ever request deltas. Claims and releases update the task's `changed_at` so
+  API consumers that only request deltas must also periodically refresh their
+  data. Claims and releases update the task's `changed_at` so
   they normally arrive through the five-second poll.
 
 The poll is deliberately cheap rather than real-time: a poll that finds nothing
