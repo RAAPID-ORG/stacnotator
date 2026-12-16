@@ -107,6 +107,7 @@ export interface SubmitParams {
   /** Set on a resubmit after "submit anyway", so a mismatch shown once does
    *  not ask again. */
   confirmMismatch?: boolean;
+  expectedUpdatedAt?: string | null;
   /** Set by the Skip action. Both it and Remove Label submit without a label,
    *  and they mean opposite things - skipping records that you looked and
    *  moved on, removing takes your work off the task - so the intent is passed
@@ -138,11 +139,14 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
   const mine = task.annotations.find((a) => a.created_by_user_id === currentUserId);
   if (params.isAuthoritative && labelId === null)
     return { kind: 'error', message: t('taskActions.labelRequired') };
+  const expected =
+    params.expectedUpdatedAt === undefined ? mine?.updated_at : params.expectedUpdatedAt;
 
   // "Take my label off this task": nothing chosen and one already there. The
   // form carries the stored comment along, so a comment is no sign of a skip.
   if (!params.isSkip && labelId === null && mine?.label_id != null) {
-    return removeAnswer(task, currentUserId, mine.id);
+    if (!expected) return { kind: 'error', message: t('taskActions.reopen.changed') };
+    return removeAnswer(task, currentUserId, mine.id, expected);
   }
 
   if (params.knnValidationEnabled && labelId !== null && !params.confirmMismatch) {
@@ -161,6 +165,7 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
     const response = await annotateTask({
       path: { campaign_id: campaignId, task_id: task.id },
       body: {
+        expected_updated_at: expected,
         label_id: labelId,
         comment: comment || null,
         confidence: params.confidence,
@@ -202,11 +207,13 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
 async function removeAnswer(
   task: TaskRow,
   currentUserId: string,
-  id: number
+  id: number,
+  expected: string
 ): Promise<SubmitOutcome> {
   try {
     const { data } = await deleteAnnotation({
       path: { campaign_id: campaignState().campaign.id, annotation_id: id },
+      query: { expected_updated_at: expected },
       throwOnError: true,
     });
     if (!data) return { kind: 'error', message: t('taskActions.submitFailed') };
@@ -264,6 +271,8 @@ async function run(options: {
   const work = useWorkStore.getState();
   const params: SubmitParams = {
     ...options,
+    // Polling may replace the answer without replacing the form the user saw.
+    expectedUpdatedAt: work.taskAnswer?.taskId === task.id ? work.taskAnswer.updatedAt : undefined,
     task,
     currentUserId,
     comment: work.comment,
@@ -311,11 +320,19 @@ async function run(options: {
     alert(t('missingRequired', { fields: outcome.missing.join(', ') }), 'error');
   else if (outcome.kind === 'error') alert(outcome.message, 'error');
   else if (outcome.kind === 'submitted') {
+    if (currentTask()?.id === task.id) {
+      const saved = outcome.task.annotations.find((a) => a.created_by_user_id === currentUserId);
+      useWorkStore.setState({
+        taskAnswer: { taskId: task.id, updatedAt: saved?.updated_at ?? null },
+      });
+    }
     tasks.replaceTask(outcome.task, catalog);
     // Only off the task that was answered: anything else is where the user
     // has since chosen to be.
     if (currentTask()?.id === task.id) await advance();
   } else if (outcome.kind === 'removed') {
+    if (currentTask()?.id === task.id)
+      useWorkStore.setState({ taskAnswer: { taskId: task.id, updatedAt: null } });
     tasks.replaceTask(outcome.task, catalog);
   } else if (outcome.kind === 'gone') {
     tasks.removeTasks([task.id], catalog);
@@ -442,10 +459,13 @@ export function reopenDrawTask(): Promise<void> {
       alert(t('taskActions.reopen.changed'), 'error');
       return;
     }
-    const result = await removeAnswer(current, currentUserId, mine.id);
+    const result = await removeAnswer(current, currentUserId, mine.id, mine.updated_at);
     if (result.kind === 'error') alert(result.message, 'error');
-    if (result.kind === 'removed' && useCampaignStore.getState().campaign?.id === campaign.id)
+    if (result.kind === 'removed' && useCampaignStore.getState().campaign?.id === campaign.id) {
+      if (currentTask()?.id === task.id)
+        useWorkStore.setState({ taskAnswer: { taskId: task.id, updatedAt: null } });
       useTasksStore.getState().replaceTask(result.task, catalog);
+    }
   });
 }
 

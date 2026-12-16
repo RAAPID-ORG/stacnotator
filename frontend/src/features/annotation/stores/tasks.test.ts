@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getTaskDetails, type TaskOut } from '~/api/client';
+import { getTaskDetails, getTaskSummary, type TaskOut } from '~/api/client';
 import { taskRowFromTaskOut, type TaskRow } from '~/shared/utils/taskSummary';
 import { buildImageryCatalog } from '../campaign/imagery';
 import { computeTaskProgress } from '../campaign/tasks';
@@ -11,6 +11,7 @@ import {
   makeSource,
   makeTask,
   makeTaskRowAnswer,
+  makeTaskSummary,
   makeView,
   makeViz,
 } from '~/features/annotation/testing/fixtures';
@@ -23,6 +24,7 @@ import { currentTaskDetails, useTasksStore } from './tasks';
 vi.mock('~/api/client', async (importActual) => ({
   ...(await importActual<typeof import('~/api/client')>()),
   getTaskDetails: vi.fn(),
+  getTaskSummary: vi.fn(),
 }));
 
 const CAMPAIGN = makeCampaign({
@@ -99,6 +101,22 @@ afterEach(() => {
   useImageryStore.setState({ address: null, emptyScope: null });
   usePrefsStore.setState({ pinnedStart: {} });
   useCampaignStore.setState({ view: null, taskStartCollectionId: null });
+});
+
+it('keeps missing rows on a delta and drops deleted tasks on reconciliation', async () => {
+  useCampaignStore.setState({ campaign: CAMPAIGN, catalog: CATALOG });
+  initialize([TASK_A, TASK_B]);
+  useTasksStore.setState({ syncCursor: '2026-08-01T00:00:00Z' });
+  vi.mocked(getTaskSummary)
+    .mockResolvedValueOnce(apiSuccess(makeTaskSummary([])))
+    .mockResolvedValueOnce(apiSuccess({ ...makeTaskSummary([TASK_B]), task_sets: [] }));
+  await useTasksStore.getState().syncRemoteTasks();
+  expect(useTasksStore.getState().allTasks).toHaveLength(2);
+  useTasksStore.setState({ reconcileAt: 0 });
+  await useTasksStore.getState().syncRemoteTasks();
+  expect(vi.mocked(getTaskSummary).mock.calls.at(-1)?.[0].query?.since).toBeNull();
+  expect(useTasksStore.getState().allTasks.map((t) => t.id)).toEqual([TASK_B.id]);
+  expect(useTasksStore.getState().visibleTasks.map((t) => t.id)).toEqual([TASK_B.id]);
 });
 
 describe('task session KNN validation toggle', () => {

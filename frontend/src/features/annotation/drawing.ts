@@ -5,7 +5,6 @@ import {
   createAnnotation,
   deleteAnnotation,
   getAnnotationIdsInBbox,
-  updateAnnotation,
 } from '~/api/client';
 import i18n from '~/shared/i18n';
 import { useLayoutStore as useGlobalLayoutStore } from '~/shared/stores/layout.store';
@@ -145,21 +144,16 @@ export async function commitEdit(selection = useWorkStore.getState().selection):
 
   work.setEditBusy(true);
   try {
-    const result = await updateAnnotation({
-      path: { campaign_id: campaignState().campaign.id, annotation_id: edit.annotation.id },
-      body: { geometry_wkt: geometryToWkt(edit.pending), imagery_slice_id: viewedSliceId() },
-      throwOnError: false,
+    const campaignId = campaignState().campaign.id;
+    const saved = await work.saveEdit(edit.annotation, {
+      geometry_wkt: geometryToWkt(edit.pending),
+      imagery_slice_id: viewedSliceId(),
     });
-    if (result.response?.status === 404) {
-      work.recordDeletes([edit.annotation.id]);
-      alert(t('drawing.deletedWhileEditing'), 'error');
-      return false;
-    }
-    if (!result.data) throw result.error;
+    if (useCampaignStore.getState().campaign?.id !== campaignId) return false;
     work.recordWrites([
       {
         id: edit.annotation.id,
-        labelId: edit.annotation.label_id,
+        labelId: saved.label_id,
         geometry: edit.pending,
         origin: 'local',
       },
@@ -185,11 +179,16 @@ export async function deleteSelection(ids = useWorkStore.getState().selection): 
   const campaignId = campaignState().campaign.id;
   try {
     if (ids.length === 1) {
-      await deleteAnnotation({ path: { campaign_id: campaignId, annotation_id: ids[0] } });
+      await deleteAnnotation({
+        path: { campaign_id: campaignId, annotation_id: ids[0] },
+        query: {
+          expected_updated_at: work.edit?.annotation.updated_at ?? work.selectionRevisions[ids[0]],
+        },
+      });
     } else {
       await batchDeleteAnnotations({
         path: { campaign_id: campaignId },
-        body: { annotation_ids: ids },
+        body: { annotation_ids: ids, expected_updated_at: work.selectionRevisions },
       });
     }
     work.recordDeletes(ids);
@@ -217,9 +216,7 @@ async function selectInBox(bbox: Bbox): Promise<void> {
     if (useWorkStore.getState().pendingSelection !== request) return;
     // The box's own top-right is the only geometry a bulk selection has: the
     // ids come from the server, the shapes never leave it.
-    useWorkStore
-      .getState()
-      .setSelection((result.data ?? []).map(Number).filter(Number.isFinite), [bbox[2], bbox[3]]);
+    useWorkStore.getState().setSelection(result.data, [bbox[2], bbox[3]]);
   } catch (error) {
     if (useWorkStore.getState().pendingSelection !== request) return;
     useWorkStore.getState().clearEdit();

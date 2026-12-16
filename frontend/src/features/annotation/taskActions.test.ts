@@ -140,6 +140,19 @@ describe('delayed task confirmations', () => {
 });
 
 describe('submitCurrent', () => {
+  it('keeps the form revision when a poll replaces the current answer', async () => {
+    const original = '2026-08-01T00:00:00.123456Z';
+    const task = { ...TASK, annotations: [taskRowAnswer(annotation())] };
+    const params = { ...BASE_PARAMS, task, expectedUpdatedAt: original };
+    vi.mocked(api.annotateTask).mockResolvedValue(submitted());
+    await submitCurrent(params);
+    expect(vi.mocked(api.annotateTask).mock.calls[0][0].body.expected_updated_at).toBe(original);
+    vi.mocked(api.deleteAnnotation).mockResolvedValue(deleted());
+    await submitCurrent({ ...params, labelId: null });
+    expect(vi.mocked(api.deleteAnnotation).mock.calls[0][0].query.expected_updated_at).toBe(
+      original
+    );
+  });
   it('returns needsConfirm on a KNN mismatch and never calls annotateTask', async () => {
     vi.mocked(api.validateTaskLabel).mockResolvedValue(validated('mismatch'));
 

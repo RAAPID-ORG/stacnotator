@@ -240,7 +240,7 @@ class Annotation(Base):
     updated_at: Mapped[dt_datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
-        onupdate=func.now(),
+        onupdate=func.clock_timestamp(),
         nullable=False,
     )
 

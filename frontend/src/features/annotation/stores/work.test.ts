@@ -241,6 +241,7 @@ describe('draft flow: begin -> drawEnd -> commit', () => {
       labelId: 3,
       geometry,
       savedId: 999,
+      savedUpdatedAt: savedAnnotation.updated_at,
       sliceId: null,
     });
 
@@ -249,6 +250,7 @@ describe('draft flow: begin -> drawEnd -> commit', () => {
 
     expect(updateAnnotation).toHaveBeenCalledWith({
       path: { campaign_id: 99, annotation_id: 999 },
+      query: { expected_updated_at: savedAnnotation.updated_at },
       body: expect.objectContaining({ label_id: 3, form_values: { '2': 'answered late' } }),
     });
     expect(createAnnotation).toHaveBeenCalledTimes(1);
@@ -383,7 +385,7 @@ describe('form setters', () => {
   });
 
   it('setSelection carries the anchor its on-map controls hang from', () => {
-    useWorkStore.getState().setSelection([1, 2, 3], [4, 5]);
+    useWorkStore.getState().setSelection({ 1: 'a', 2: 'b', 3: 'c' }, [4, 5]);
     expect(useWorkStore.getState().selection).toEqual([1, 2, 3]);
     expect(useWorkStore.getState().selectionAnchor).toEqual([4, 5]);
 
@@ -717,6 +719,16 @@ describe('what the tiles have not caught up with', () => {
     expect(vi.mocked(getAnnotationChanges).mock.calls[1][0].query?.since).toBe(
       '2026-08-19T10:00:00Z'
     );
+  });
+
+  it('retires stale overlay writes even when the delta missed their deletion', async () => {
+    const work = useWorkStore.getState();
+    work.recordWrites([{ id: 7, labelId: 1, geometry, origin: 'local' }]);
+    useWorkStore.setState({ reconcileAt: 0 });
+    vi.mocked(getAnnotationChanges).mockResolvedValue(changes());
+    await work.syncRemoteAnnotations();
+    expect(useWorkStore.getState().tileKey).not.toBe(work.tileKey);
+    expect(deltaIds(useWorkStore.getState().delta).size).toBe(0);
   });
 
   // More than an overlay should draw: the tiles are the cheaper way to catch up.

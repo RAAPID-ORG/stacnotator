@@ -919,25 +919,9 @@ export const getAnnotationFacets = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Get Annotation Tile
- *
- * Return one Mapbox Vector Tile of a campaign's annotations.
- *
- * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
- * styles by label and fetches full geometry by id when a feature is edited.
- * ``include_tasks=false`` leaves out annotations made from a task; it is part
- * of the URL, so the two variants never share a cache entry.
- */
-export const getAnnotationTile = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationTileData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationTileResponses, GetAnnotationTileErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf',
-    ...options
-});
-
-/**
  * Get Annotation Ids In Bbox
  *
- * Return ids of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
+ * Return ids and revisions of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
  * in EPSG:4326). Backs box/multi-select against the tiled display.
  */
 export const getAnnotationIdsInBbox = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationIdsInBboxData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationIdsInBboxResponses, GetAnnotationIdsInBboxErrors, ThrowOnError>({
@@ -981,6 +965,22 @@ export const getAnnotationsExtent = <ThrowOnError extends boolean = false>(optio
 export const getAnnotationDensity = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationDensityData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationDensityResponses, GetAnnotationDensityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/campaigns/{campaign_id}/annotations/density',
+    ...options
+});
+
+/**
+ * Get Annotation Tile
+ *
+ * Return one Mapbox Vector Tile of a campaign's annotations.
+ *
+ * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
+ * styles by label and fetches full geometry by id when a feature is edited.
+ * ``include_tasks=false`` leaves out annotations made from a task; it is part
+ * of the URL, so the two variants never share a cache entry.
+ */
+export const getAnnotationTile = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationTileData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationTileResponses, GetAnnotationTileErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf',
     ...options
 });
 
@@ -1269,7 +1269,7 @@ export const exportTaskAssignments = <ThrowOnError extends boolean = false>(opti
  * Import task assignments from a CSV (campaign admins only).
  *
  * Expects the `assignments.csv` layout from the export: `annotation_number`,
- * `assignees`, and `reviewers` columns (comma-separated usernames). Every username
+ * `assignees`, and `reviewers` columns (usernames separated by commas or semicolons). Every username
  * must belong to an existing member of this campaign or the whole import is
  * rejected. Listed tasks have their assignments replaced; other tasks are
  * left untouched.

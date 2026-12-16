@@ -59,7 +59,7 @@ def release_claims_for_user(
             Task.campaign_id == campaign_id,
             Task.claimed_by_user_id == user_id,
         )
-        .values(claimed_by_user_id=None, claimed_at=None)
+        .values(claimed_by_user_id=None, claimed_at=None, changed_at=func.now())
     )
     if keep_task_id is not None:
         stmt = stmt.where(Task.id != keep_task_id)
@@ -98,6 +98,7 @@ def claim_task(db: Session, campaign_id: int, task_id: int, user_id: UUID) -> Cl
     release_claims_for_user(db, campaign_id, user_id, keep_task_id=task_id)
     task.claimed_by_user_id = user_id
     task.claimed_at = func.now()
+    task.changed_at = func.now()
     db.commit()
     db.refresh(task)
     return ClaimOutcome(claimed=True, claimed_at=task.claimed_at, holder_user_id=user_id)
@@ -170,6 +171,7 @@ def claim_next_task(
     release_claims_for_user(db, campaign_id, user_id, keep_task_id=task.id)
     task.claimed_by_user_id = user_id
     task.claimed_at = func.now()
+    task.changed_at = func.now()
     db.commit()
     db.refresh(task)
     return task

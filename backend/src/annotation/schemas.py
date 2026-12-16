@@ -143,6 +143,7 @@ class AnnotationListItemOut(BaseModel):
     comment: str | None = None
     task_id: int | None = None
     created_at: datetime
+    updated_at: datetime
     created_by_user_id: UUID
     created_by_user_email: str | None = None
     created_by_user_display_name: str | None = None
@@ -228,6 +229,8 @@ class _ViewedImagery(BaseModel):
 
 
 class TaskAnswerCreate(_AnnotationFields, _ViewedImagery):
+    # No revision means a first answer, including the SDK's agent submissions.
+    expected_updated_at: datetime | None = None
     label_id: int | None = None
     is_authoritative: bool | None = None
     # Required for draw tasks; a classify submission's label already says it.
@@ -296,6 +299,7 @@ class AnnotationChangesOut(BaseModel):
 
 class BatchDeleteAnnotationsRequest(BaseModel):
     annotation_ids: list[int]
+    expected_updated_at: dict[int, datetime]
 
 
 class BatchDeleteAnnotationsResponse(BaseModel):

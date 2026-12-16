@@ -743,7 +743,9 @@ export const test = base.extend<AnnotatorFixtures>({
         body: null,
         pathParams: extractPathParams(new URL(route.request().url()).pathname),
       });
-      await route.fulfill({ json: annotations.map((a) => a.id) });
+      await route.fulfill({
+        json: Object.fromEntries(annotations.map((a) => [a.id, a.updated_at])),
+      });
     });
 
     // GET annotation density -> the minimap overview, empty in mock mode.

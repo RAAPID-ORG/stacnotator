@@ -585,6 +585,10 @@ export type AnnotationListItemOut = {
      */
     created_at: string;
     /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
      * Created By User Id
      */
     created_by_user_id: string;
@@ -1066,6 +1070,12 @@ export type BatchDeleteAnnotationsRequest = {
      * Annotation Ids
      */
     annotation_ids: Array<number>;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -4549,6 +4559,10 @@ export type TaskAnswerCreate = {
     form_values?: {
         [key: string]: number | number | string | Array<number> | DateRangeValue;
     } | null;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at?: string | null;
     /**
      * Label Id
      */
@@ -8156,7 +8170,12 @@ export type DeleteAnnotationData = {
          */
         annotation_id: number;
     };
-    query?: never;
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
     url: '/api/campaigns/{campaign_id}/annotations/{annotation_id}';
 };
 
@@ -8232,7 +8251,12 @@ export type UpdateAnnotationData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
     url: '/api/campaigns/{campaign_id}/annotations/{annotation_id}';
 };
 
@@ -8431,51 +8455,6 @@ export type GetAnnotationFacetsResponses = {
 
 export type GetAnnotationFacetsResponse = GetAnnotationFacetsResponses[keyof GetAnnotationFacetsResponses];
 
-export type GetAnnotationTileData = {
-    body?: never;
-    path: {
-        /**
-         * Campaign Id
-         */
-        campaign_id: number;
-        /**
-         * Z
-         */
-        z: number;
-        /**
-         * X
-         */
-        x: number;
-        /**
-         * Y
-         */
-        y: number;
-    };
-    query?: {
-        /**
-         * Include Tasks
-         */
-        include_tasks?: boolean;
-    };
-    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf';
-};
-
-export type GetAnnotationTileErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetAnnotationTileError = GetAnnotationTileErrors[keyof GetAnnotationTileErrors];
-
-export type GetAnnotationTileResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
 export type GetAnnotationIdsInBboxData = {
     body?: never;
     path: {
@@ -8512,7 +8491,9 @@ export type GetAnnotationIdsInBboxResponses = {
      *
      * Successful Response
      */
-    200: Array<number>;
+    200: {
+        [key: string]: string;
+    };
 };
 
 export type GetAnnotationIdsInBboxResponse = GetAnnotationIdsInBboxResponses[keyof GetAnnotationIdsInBboxResponses];
@@ -8627,6 +8608,51 @@ export type GetAnnotationDensityResponses = {
 };
 
 export type GetAnnotationDensityResponse = GetAnnotationDensityResponses[keyof GetAnnotationDensityResponses];
+
+export type GetAnnotationTileData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: number;
+        /**
+         * Z
+         */
+        z: number;
+        /**
+         * X
+         */
+        x: number;
+        /**
+         * Y
+         */
+        y: number;
+    };
+    query?: {
+        /**
+         * Include Tasks
+         */
+        include_tasks?: boolean;
+    };
+    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf';
+};
+
+export type GetAnnotationTileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAnnotationTileError = GetAnnotationTileErrors[keyof GetAnnotationTileErrors];
+
+export type GetAnnotationTileResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type GetTaskSummaryData = {
     body?: never;

@@ -89,6 +89,7 @@ def _make_annotation(ann_id=1, task_id=1, campaign_id=1, user_id=None, label_id=
     ann.comment = None
     ann.confidence = None
     ann.is_authoritative = False
+    ann.updated_at = datetime.now(UTC)
     # A real Annotation always has this as a dict or None; leaving it as a
     # bare MagicMock attribute makes the stand-in lie to form validation.
     ann.form_values = None
@@ -120,7 +121,12 @@ class TestAddAnnotationForTask:
         existing.imagery_slice_id = 42
         db.execute.return_value.scalar_one_or_none.return_value = existing
         for label, expected in [(1, 42), (2, None)]:
-            payload = TaskAnswerCreate(label_id=label, comment="Reviewed", imagery_slice_id=99)
+            payload = TaskAnswerCreate(
+                label_id=label,
+                comment="Reviewed",
+                imagery_slice_id=99,
+                expected_updated_at=existing.updated_at,
+            )
             add_annotation_for_task(db, _make_task(), payload, existing.created_by_user_id)
             assert existing.imagery_slice_id == expected
 
@@ -206,7 +212,11 @@ class TestAddAnnotationForTask:
         db.execute.return_value.scalar_one_or_none.side_effect = [existing, None]
 
         payload = TaskAnswerCreate(
-            label_id=5, comment="revised", confidence=4, is_authoritative=True
+            label_id=5,
+            comment="revised",
+            confidence=4,
+            is_authoritative=True,
+            expected_updated_at=existing.updated_at,
         )
         add_annotation_for_task(db, task, payload, user_id)
 
@@ -226,7 +236,9 @@ class TestAddAnnotationForTask:
 
         db.execute.return_value.scalar_one_or_none.return_value = existing
 
-        payload = TaskAnswerCreate(label_id=None, comment=None, confidence=None)
+        payload = TaskAnswerCreate(
+            label_id=None, comment=None, confidence=None, expected_updated_at=existing.updated_at
+        )
         result = add_annotation_for_task(db, task, payload, user_id)
 
         db.delete.assert_not_called()

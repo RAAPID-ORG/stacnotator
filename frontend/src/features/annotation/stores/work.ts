@@ -7,6 +7,7 @@ import {
   updateAnnotation,
   type AnnotationCreate,
   type AnnotationOut,
+  type AnnotationUpdate,
 } from '~/api/client';
 import type { TaskRow } from '~/shared/utils/taskSummary';
 import { useLayoutStore as useGlobalLayoutStore } from '~/shared/stores/layout.store';
@@ -77,6 +78,7 @@ type Shape = {
   labelId: number;
   geometry: GeoJSON.Geometry;
   savedId: number | null;
+  savedUpdatedAt?: string;
   sliceId: number | null;
 };
 export type Draft =
@@ -128,6 +130,8 @@ interface WorkState {
   drawnShapes: ReadonlyMap<number, number[]>;
   selection: number[];
   pendingSelection: object | null;
+  selectionRevisions: Record<string, string>;
+  taskAnswer: { taskId: number; updatedAt: string | null } | null;
   /** Where the selection's on-map controls sit: the top-right of the geometry
    *  being edited, or of the box that selected many. */
   selectionAnchor: LonLat | null;
@@ -143,6 +147,7 @@ interface WorkState {
   delta: AnnotationDelta;
   /** Database clock the next poll asks for changes since, from the last one. */
   syncCursor: string | null;
+  reconcileAt: number;
   /** Everywhere the timeseries tool has probed, drawn as numbered markers and
    *  charted side by side. Ordered oldest first, capped at MAX_PROBES so the
    *  chart stays readable and one click cannot fan out into a dozen fetches. */
@@ -173,7 +178,7 @@ interface WorkState {
    *  it onto the next save otherwise. */
   saveSliceComment: (comment: SliceComment) => Promise<void>;
   beginSelection: () => object;
-  setSelection: (ids: number[], anchor: LonLat | null) => void;
+  setSelection: (revisions: Record<string, string>, anchor: LonLat | null) => void;
   /** Move the active probe here, or drop a new one when `add` is set or there
    *  is no active probe yet. */
   probeAt: (probe: Probe, add?: boolean) => void;
@@ -186,7 +191,11 @@ interface WorkState {
   clearProbes: () => void;
   setProbeMarkerHidden: (hidden: boolean) => void;
   setPendingGeometry: (geometry: GeoJSON.Geometry | null) => void;
-  setEditAnnotation: (annotation: AnnotationOut) => void;
+  saveEdit: (
+    annotation: AnnotationOut,
+    body: AnnotationUpdate,
+    optimistic?: Partial<AnnotationOut>
+  ) => Promise<AnnotationOut>;
   setEditBusy: (busy: boolean) => void;
   /** Refresh the annotation tiles, retiring the delta they now carry. The
    *  answer to a write whose id we never learned, and to the delta growing
@@ -265,6 +274,10 @@ const alert = (message: string, kind: 'error' | 'success') =>
  */
 const REMOTE_POLL_MS = 5_000;
 
+// A timestamp delta cannot see a transaction that commits after the overlap,
+// or a task that no longer exists. Occasionally replace the cached snapshot.
+export const RECONCILE_MS = 5 * 60_000;
+
 // Shared by all maps until the campaign is reopened or the overlay needs fresh tiles.
 const newTileKey = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
 
@@ -294,6 +307,9 @@ export function drewFor(
 }
 
 export const useWorkStore = create<WorkState>((set, get) => {
+  // A blur and a click can save different fields together. Chain only writes
+  // from this selection; reopening the same ID starts a separate edit.
+  let pendingEdit: { selection: number[]; saved: Promise<AnnotationOut> } | undefined;
   /** Record a change the tiles do not have yet, refreshing them instead once
    *  the delta has grown past what an overlay should be drawing. */
   const applyDelta = (change: (delta: AnnotationDelta) => AnnotationDelta) =>
@@ -309,7 +325,11 @@ export const useWorkStore = create<WorkState>((set, get) => {
     applyDelta((d) => withWrites(d, [{ id, labelId, geometry, origin: 'local' }]));
 
   /** Never throws: the caller decides what a failed save means. */
-  const createShape = async ({ labelId, geometry, sliceId }: Shape): Promise<number | null> => {
+  const createShape = async ({
+    labelId,
+    geometry,
+    sliceId,
+  }: Shape): Promise<AnnotationOut | null> => {
     const { comment, confidence, flagged, flagComment, formValues, sliceNotes, draftLink } = get();
     try {
       const result = await createAnnotation({
@@ -334,7 +354,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
         recordLocal(id, labelId, geometry);
         get().noteDrawn(draftLink, [id]);
       }
-      return id;
+      return result.data ?? null;
     } catch {
       return null;
     }
@@ -343,12 +363,14 @@ export const useWorkStore = create<WorkState>((set, get) => {
   /** Everything a shape stored on draw gained since. Never throws either. */
   const updateShape = async (
     annotationId: number,
-    { labelId, geometry, sliceId }: Shape
+    { labelId, geometry, sliceId, savedUpdatedAt }: Shape
   ): Promise<boolean> => {
+    if (!savedUpdatedAt) return false;
     const { comment, formValues, sliceNotes } = get();
     try {
       await updateAnnotation({
         path: { campaign_id: campaignState().campaign.id, annotation_id: annotationId },
+        query: { expected_updated_at: savedUpdatedAt },
         body: {
           label_id: labelId,
           comment: comment || null,
@@ -395,9 +417,20 @@ export const useWorkStore = create<WorkState>((set, get) => {
   const storeOnDraw = async (shape: Shape): Promise<SaveOutcome> => {
     const committing: Draft = { ...shape, phase: 'committing' };
     set({ draft: committing });
-    const savedId = await createShape(shape);
-    set((s) => (s.draft === committing ? { draft: { ...shape, savedId, phase: 'draft' } } : {}));
-    if (savedId === null) return 'save-failed';
+    const saved = await createShape(shape);
+    set((s) =>
+      s.draft === committing
+        ? {
+            draft: {
+              ...shape,
+              savedId: saved?.id ?? null,
+              savedUpdatedAt: saved?.updated_at,
+              phase: 'draft',
+            },
+          }
+        : {}
+    );
+    if (!saved) return 'save-failed';
     return 'saved';
   };
 
@@ -410,12 +443,15 @@ export const useWorkStore = create<WorkState>((set, get) => {
     drawnShapes: new Map(),
     selection: [],
     pendingSelection: null,
+    selectionRevisions: {},
+    taskAnswer: null,
     selectionAnchor: null,
     edit: null,
     tileKey: newTileKey(),
     annotationRevision: 0,
     delta: emptyDelta(),
     syncCursor: null,
+    reconcileAt: Date.now() + RECONCILE_MS,
     probes: [],
     probeMode: 'point',
     pendingProbe: null,
@@ -435,11 +471,23 @@ export const useWorkStore = create<WorkState>((set, get) => {
     closeSliceComment: () => set({ commenting: null }),
     beginSelection: () => {
       const pendingSelection = {};
-      set({ pendingSelection, edit: null, selection: [], selectionAnchor: null });
+      set({
+        pendingSelection,
+        edit: null,
+        selection: [],
+        selectionRevisions: {},
+        selectionAnchor: null,
+      });
       return pendingSelection;
     },
-    setSelection: (selection, selectionAnchor) =>
-      set({ selection, selectionAnchor, edit: null, pendingSelection: null }),
+    setSelection: (selectionRevisions, selectionAnchor) =>
+      set({
+        pendingSelection: null,
+        edit: null,
+        selection: Object.keys(selectionRevisions).map(Number),
+        selectionRevisions,
+        selectionAnchor,
+      }),
     // At the cap the oldest probe gives way, so the tool keeps working rather
     // than silently doing nothing.
     probeAt: (point, add = false) =>
@@ -514,10 +562,42 @@ export const useWorkStore = create<WorkState>((set, get) => {
             }
           : {}
       ),
-    setEditAnnotation: (annotation) =>
-      set((s) =>
-        s.edit?.annotation.id === annotation.id ? { edit: { ...s.edit, annotation } } : {}
-      ),
+    saveEdit: async (annotation, body, optimistic) => {
+      const { selection, edit } = get();
+      if (!edit || edit.annotation.id !== annotation.id) throw new Error(t('work.openFailed'));
+      const campaignId = campaignState().campaign.id;
+      const previous =
+        pendingEdit?.selection === selection ? pendingEdit.saved : Promise.resolve(annotation);
+      const request = previous.then(async (base) => {
+        const result = await updateAnnotation({
+          path: { campaign_id: campaignId, annotation_id: annotation.id },
+          query: { expected_updated_at: base.updated_at },
+          body,
+          throwOnError: false,
+        });
+        if (result.response?.status === 404) {
+          if (get().selection === selection) get().recordDeletes([annotation.id]);
+          throw new Error(t('drawing.deletedWhileEditing'));
+        }
+        if (!result.data) throw result.error;
+        return result.data;
+      });
+      // Each caller reports its own error. Roll back to the last confirmed version.
+      const saved = request.catch(() => previous);
+      pendingEdit = { selection, saved };
+      if (optimistic) set({ edit: { ...edit, annotation: { ...annotation, ...optimistic } } });
+      try {
+        return await request;
+      } finally {
+        const latest = await saved;
+        if (pendingEdit?.saved === saved) {
+          pendingEdit = undefined;
+          const current = get();
+          if (current.selection === selection && current.edit)
+            set({ edit: { ...current.edit, annotation: latest } });
+        }
+      }
+    },
     setEditBusy: (busy) => set((s) => (s.edit ? { edit: { ...s.edit, busy } } : {})),
     refreshTiles: () => set((s) => ({ tileKey: newTileKey(), delta: rotate(s.delta) })),
     recordWrites: (writes, restoreDeleted) =>
@@ -555,10 +635,15 @@ export const useWorkStore = create<WorkState>((set, get) => {
         const data = result.data;
         if (!data) return;
         set({ syncCursor: data.server_time });
-        // More changed than an overlay should carry: the tiles are the cheaper
-        // way to catch up on that much work.
-        if (data.truncated) {
-          get().refreshTiles();
+        if (data.truncated || Date.now() >= get().reconcileAt) {
+          // A stale overlay would hide the fresh tiles even after a key change.
+          set({
+            tileKey: newTileKey(),
+            delta: emptyDelta(),
+            reconcileAt: Date.now() + RECONCILE_MS,
+            annotationRevision: revision + 1,
+          });
+          get().recordDeletes(data.deleted ?? []);
           return;
         }
         const mine = useCampaignStore.getState().currentUserId;
@@ -591,11 +676,14 @@ export const useWorkStore = create<WorkState>((set, get) => {
         drawnShapes: new Map(),
         selection: [],
         pendingSelection: null,
+        selectionRevisions: {},
+        taskAnswer: null,
         selectionAnchor: null,
         edit: null,
         tileKey: newTileKey(),
         delta: emptyDelta(),
         syncCursor: null,
+        reconcileAt: Date.now() + RECONCILE_MS,
         probes: [],
         probeMode: 'point',
         pendingProbe: null,
@@ -764,7 +852,13 @@ export const useWorkStore = create<WorkState>((set, get) => {
     clearEdit: () =>
       set((s) =>
         s.pendingSelection || s.edit || s.selection.length > 0
-          ? { pendingSelection: null, edit: null, selection: [], selectionAnchor: null }
+          ? {
+              pendingSelection: null,
+              edit: null,
+              selection: [],
+              selectionRevisions: {},
+              selectionAnchor: null,
+            }
           : {}
       ),
 
@@ -777,15 +871,10 @@ export const useWorkStore = create<WorkState>((set, get) => {
 
       const { annotation } = edit;
       const next = listNotes(withNote(toNotes(annotation.slice_comments), comment));
-      get().setEditAnnotation({ ...annotation, slice_comments: next });
+      const patch = { slice_comments: next };
       try {
-        const result = await updateAnnotation({
-          path: { campaign_id: campaignState().campaign.id, annotation_id: annotation.id },
-          body: { slice_comments: next },
-        });
-        if (result.data) get().setEditAnnotation(result.data);
+        await get().saveEdit(annotation, patch, patch);
       } catch (error) {
-        get().setEditAnnotation(annotation);
         handleError(error, t('work.sliceCommentFailed'));
       }
     },
@@ -795,20 +884,13 @@ export const useWorkStore = create<WorkState>((set, get) => {
       if (!edit) return;
       const { annotation } = edit;
 
-      // Optimistic: the checkbox must not lag the click.
-      get().setEditAnnotation({
-        ...annotation,
+      const patch = {
         flagged_for_review: flagged,
         flag_comment: flagged ? comment : null,
-      });
+      };
       try {
-        const result = await updateAnnotation({
-          path: { campaign_id: campaignState().campaign.id, annotation_id: annotation.id },
-          body: { flagged_for_review: flagged, flag_comment: flagged ? comment : null },
-        });
-        if (result.data) get().setEditAnnotation(result.data);
+        await get().saveEdit(annotation, patch, patch);
       } catch (error) {
-        get().setEditAnnotation(annotation);
         handleError(error, t('work.flagFailed'));
       }
     },
@@ -877,12 +959,22 @@ export function useRemoteSync(campaignId: number | null, sync: () => Promise<voi
     if (campaignId === null) return;
     // Straight away, so the cursor starts where the campaign load left off
     // rather than one interval later.
-    void sync();
+    let running = false;
+    const poll = async () => {
+      if (running) return;
+      running = true;
+      try {
+        await sync();
+      } finally {
+        running = false;
+      }
+    };
+    void poll();
     const timer = setInterval(() => {
       // A tab nobody is looking at catches up when it comes back: the cursor
       // stays where it was, and the poll that resumes covers the whole gap.
       if (document.hidden) return;
-      void sync();
+      void poll();
     }, REMOTE_POLL_MS);
     return () => clearInterval(timer);
   }, [campaignId, sync]);
