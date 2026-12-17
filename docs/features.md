@@ -12,7 +12,7 @@ Multi-tenancy: organization → project → campaign.
 - Per-organization tiler allowlists and an `allows_internal_storage` flag (see [tilers.md](tilers.md))
 - Per-organization provider API keys: an org admin stores a named key once and any campaign in the org points its imagery source or basemap at it, so the secret is pasted (and rotated) in one place. A layer holds either its own encrypted key or an org key reference, never both; the tile proxy resolves whichever applies. Every surface that accepts a typed key - adding or replacing an organization key, a per-layer key, the Planet wizard - requires confirming it is read-only and least-privilege before it can be saved
 
-Imagery registration runs per campaign. Each source reports how many slices have tiles. **Refresh imagery** checks for newer items on hosted tilers that support ingest. It leaves Planetary Computer mosaics and manual URLs alone. Campaign settings reports failed slices and interrupted refreshes.
+Imagery registration runs per campaign. Each source reports how many slices have tiles. **Refresh imagery** re-registers all Planetary Computer searches for that source, even if their IDs have not expired. It also checks for newer items on hosted tilers that support ingest. Failed searches keep their previous IDs. Manual URLs stay unchanged. Campaign settings reports failed slices and interrupted refreshes.
 
 ## Campaign Modes
 
@@ -260,7 +260,7 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 Post-creation editing via the settings page (three tabs):
 
 - General: name, guide markdown, bounding box, sample extent, labels, custom form fields, labelling access, embedding year, danger zone
-- Imagery: source display settings, visualization params, source refresh (re-ingest a source's searches), add/remove visualizations, and independently reopening any saved temporal generator to regenerate its series (unrelated/manual collections are preserved by default after an explicit choice)
+- Imagery: source display settings, visualization params, source refresh (renew Planetary Computer searches and re-ingest hosted imagery), add/remove visualizations, and independently reopening any saved temporal generator to regenerate its series (unrelated/manual collections are preserved by default after an explicit choice)
 - Time Series: add/remove configurations
 
 Tasks (upload, generate, assign, move between sets, delete) live on the campaign's separate Tasks page; members and roles are managed in the project settings. Project visibility is a project attribute, not a campaign one. Deleting tasks takes each annotator's answer to them along; a labelled answer stays as a shape of its own unless the admin chooses to delete the annotations too, which also removes the shapes drawn for a draw task.

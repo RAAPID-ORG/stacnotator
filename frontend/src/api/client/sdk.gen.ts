@@ -1445,7 +1445,7 @@ export const saveCanvasLayout = <ThrowOnError extends boolean = false>(options: 
 /**
  * Refresh Source Imagery
  *
- * Check for newer imagery on this source's ingest-enabled hosted tilers.
+ * Re-register Planetary Computer searches and refresh ingest-enabled hosted imagery.
  *
  * Validated synchronously, then the slow per-slice tiler calls run in the
  * background.

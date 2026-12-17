@@ -340,7 +340,7 @@
   },
   "sourceEditor": {
     "registration": "Registration",
-    "registrationTooltip": "Slices become visible once registered. Refresh checks for newer imagery only on hosted tilers that support importing it. It does not change Planetary Computer mosaics or manual URLs.",
+    "registrationTooltip": "Slices become visible once registered. Refresh registers Planetary Computer searches again and checks for newer imagery on hosted tilers that support importing it. Manual URLs stay unchanged.",
     "registered": "{{registered}} of {{total}} slices registered ({{percent}}%)",
     "working": "Working…",
     "reregister": "Refresh imagery",

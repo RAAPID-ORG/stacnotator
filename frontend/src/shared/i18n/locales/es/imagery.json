@@ -348,7 +348,7 @@
   },
   "sourceEditor": {
     "registration": "Registro",
-    "registrationTooltip": "Los cortes se vuelven visibles al registrarlos. La actualización busca imágenes más recientes solo en los servidores de teselas que permiten importarlas. No modifica los mosaicos de Planetary Computer ni las URL manuales.",
+    "registrationTooltip": "Los cortes se vuelven visibles al registrarlos. La actualización vuelve a registrar las búsquedas de Planetary Computer y busca imágenes más recientes en los servidores de teselas que permiten importarlas. Las URL manuales no cambian.",
     "registered": "{{registered}} de {{total}} cortes registrados ({{percent}} %)",
     "working": "Procesando…",
     "reregister": "Actualizar imágenes",

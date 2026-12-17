@@ -23,6 +23,7 @@ from src.imagery.schemas import (
 )
 from src.planet import scene_search
 from src.planet.schemas import PlanetSceneLayersIn, PlanetSceneSearchIn, PlanetSceneSearchOut
+from src.tilers import registry
 
 bearer = HTTPBearer()  # Using only for adding bearer scheme to Swagger OpenAPI
 router = APIRouter(
@@ -75,24 +76,23 @@ def refresh_source_imagery(
     db: Session = Depends(get_db),
     campaign: Campaign = Depends(require_campaign_admin),
 ):
-    """Check for newer imagery on this source's ingest-enabled hosted tilers.
+    """Re-register Planetary Computer searches and refresh ingest-enabled hosted imagery.
 
     Validated synchronously, then the slow per-slice tiler calls run in the
     background.
     """
     registration.require_idle_imagery(db, campaign)
-    collection_ids = registration.refreshable_collection_ids(db, source_id, campaign.id)
+    source = registration.require_refreshable_source(db, source_id, campaign.id)
     background.begin_status_run(campaign, registration.REFRESH_RUN)
     campaign.registration_errors = [
         error
         for error in campaign.registration_errors or []
         if error.get("refresh_source_id") != source_id
+        and not (error.get("layer") == source.tile_layer and error.get("provider") == registry.MPC)
         and error.get("error") != registration.REFRESH_RUN.interrupted_error
     ] or None
     db.commit()
-    registration.spawn_background_source_refresh(
-        campaign.id, source_id, collection_ids, list(campaign.bbox)
-    )
+    registration.spawn_background_source_refresh(campaign.id, source_id, list(campaign.bbox))
 
 
 @router.post(

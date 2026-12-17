@@ -77,14 +77,30 @@ def _lasts(mosaic: "SliceMosaic", seconds: float) -> bool:
     return mosaic.provider != registry.MPC or mpc_expiry(mosaic.mosaic_id) > time.time() + seconds
 
 
+def required_providers(collection: "ImageryCollection", sl: "ImagerySlice") -> set[str | None]:
+    return {provider_for(collection, p) for p in visualization_params(collection, sl).values()}
+
+
+def refresh_providers(collection: "ImageryCollection", sl: "ImagerySlice") -> set[str]:
+    needed = required_providers(collection, sl)
+    tilers = get_settings().TILERS
+    hosted = {
+        m.provider
+        for m in sl.mosaics
+        if m.provider in needed and m.provider in tilers and tilers[m.provider].allows_ingest
+    }
+    if registry.MPC in needed:
+        hosted.add(registry.MPC)
+    return hosted
+
+
 def missing_providers(collection: "ImageryCollection", sl: "ImagerySlice") -> set[str | None]:
     """Providers this slice's visualizations need a mosaic on and it has none, or only
     one MPC is about to forget."""
     if not collection.is_stac:
         return set()
     have = {m.provider for m in sl.mosaics if _lasts(m, MPC_RENEW_BEFORE_SECONDS)}
-    needed = {provider_for(collection, p) for p in visualization_params(collection, sl).values()}
-    return needed - have
+    return required_providers(collection, sl) - have
 
 
 def slice_tiles(
