@@ -331,8 +331,10 @@ async function run(options: {
     // has since chosen to be.
     if (currentTask()?.id === task.id) await advance();
   } else if (outcome.kind === 'removed') {
-    if (currentTask()?.id === task.id)
+    if (currentTask()?.id === task.id && useCampaignStore.getState().workMode === 'tasks') {
+      useWorkStore.getState().resetForm();
       useWorkStore.setState({ taskAnswer: { taskId: task.id, updatedAt: null } });
+    }
     tasks.replaceTask(outcome.task, catalog);
   } else if (outcome.kind === 'gone') {
     tasks.removeTasks([task.id], catalog);

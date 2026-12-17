@@ -256,7 +256,7 @@
     "success_many": "{{count}} entidades importadas correctamente",
     "success_other": "{{count}} entidades importadas correctamente",
     "title": "Importar entidades existentes",
-    "description": "Sube un archivo GeoJSON con entidades existentes. Cada entidad debe tener una propiedad <code>stacnotator_label_id</code> cuyo valor sea uno de los id de etiqueta de esta campaña (listados abajo). La importación se rechaza si alguna entidad no tiene etiqueta o usa un id de etiqueta que no pertenece a esta campaña.",
+    "description": "Sube un archivo GeoJSON con entidades de tipo Point, Polygon o MultiPolygon en WGS84 (longitud, latitud). Asigna a <code>stacnotator_label_id</code> de cada entidad uno de los id de etiqueta de la campaña que aparecen abajo. La geometría no tiene que coincidir con el tipo de dibujo de la etiqueta. Si alguna entidad no pasa la validación, no se importa nada.",
     "labelIds": "Id de etiquetas de la campaña",
     "noLabels": "Esta campaña no tiene etiquetas definidas.",
     "fileLabel": "Archivo GeoJSON",
