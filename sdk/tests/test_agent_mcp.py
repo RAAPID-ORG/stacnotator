@@ -101,7 +101,7 @@ def browsers(monkeypatch):
     agent_mcp._current_tasks.clear()
     agent_mcp._image_limits.clear()
     agent_mcp._replies.clear()
-    agent_mcp._label_names.clear()
+    agent_mcp._definitions.clear()
     agent_mcp._recordings.cache_clear()
     yield fake
     agent_mcp._signed_in_http.cache_clear()
@@ -199,7 +199,7 @@ def test_exploration_rejects_an_old_task_and_records_the_failure(browsers):
 @responses.activate
 def test_successful_answer_is_recorded_after_submission(browsers):
     _start_task([TASK])
-    agent_mcp._label_names[AGENT] = {1: "Forest"}
+    _read_definitions()
     responses.post(f"{BASE}/api/agents/{AGENT}/tasks/5/annotate", json={"status": "saved"})
     asyncio.run(agent_mcp.submit_label(AGENT, 5, 1, 4, "Dense canopy"))
     event = browsers.recorded[-1]
@@ -214,6 +214,7 @@ def test_successful_answer_is_recorded_after_submission(browsers):
 @responses.activate
 def test_recording_failure_does_not_repeat_or_undo_a_saved_answer(browsers, monkeypatch, caplog):
     _start_task([TASK])
+    _read_definitions()
     responses.post(f"{BASE}/api/agents/{AGENT}/tasks/5/annotate", json={"status": "saved"})
 
     def full(_event):
@@ -225,6 +226,25 @@ def test_recording_failure_does_not_repeat_or_undo_a_saved_answer(browsers, monk
     assert AGENT not in agent_mcp._current_tasks
     assert sum(call.request.url.endswith("/annotate") for call in responses.calls) == 1
     assert "Could not save agent recording" in caplog.text
+
+
+def _read_definitions():
+    context = json.loads(asyncio.run(agent_mcp.campaign_context(AGENT)))
+    responses.get(f"{BASE}/api/campaigns/12/summary", json={"settings": context})
+
+
+@responses.activate
+def test_changed_definition_stops_submission_and_closes_stale_page(browsers):
+    _start_task([TASK])
+    asyncio.run(agent_mcp.campaign_context(AGENT))
+    responses.get(
+        f"{BASE}/api/campaigns/12/summary",
+        json={"settings": {"labels": [{"id": 1, "name": "Water"}]}},
+    )
+    with pytest.raises(agent_mcp.DefinitionsChanged):
+        asyncio.run(agent_mcp.submit_label(AGENT, 5, 1, 4, "Dense canopy"))
+    assert browsers.closed == [AGENT]
+    assert not any(call.request.url.endswith("/annotate") for call in responses.calls)
 
 
 def _start_task(tasks):
@@ -303,6 +323,8 @@ def test_probes_refuse_images_the_agent_was_not_shown_for_this_task(browsers):
 
 @responses.activate
 def test_api_errors_reach_the_model_as_tool_errors(browsers):
+    agent_mcp._agents[AGENT] = AGENT_OUT
+    _read_definitions()
     responses.post(
         f"{BASE}/api/agents/{AGENT}/tasks/9/annotate",
         json={"detail": "required form fields missing: Crop stage"},
