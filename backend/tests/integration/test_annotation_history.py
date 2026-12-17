@@ -16,6 +16,8 @@ from src.auth.dependencies import require_authenticated_user
 from src.auth.models import User
 from src.campaigns.dependencies import require_campaign_access
 from src.campaigns.models import Campaign
+from src.campaigns.schemas import CampaignUpdate
+from src.campaigns.service import update_campaign
 from src.database import engine, get_db
 from src.geometry import ewkt
 from src.organizations.models import Organization
@@ -373,3 +375,33 @@ def test_http_history_header_and_replay_response(history_db):
     restored = redone.json()["annotations"][0]
     assert restored["id"] == saved["id"]
     assert restored["created_by_user_id"] == saved["created_by_user_id"]
+
+
+def test_stale_editor_cannot_rename_a_concurrently_added_field(history_db):
+    db, campaign, _ = history_db
+    field = {"id": 1, "title": "Crop", "type": "text"}
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[field], expected_form_fields=[]))
+    with pytest.raises(HTTPException, match="Reload"):
+        update_campaign(
+            db,
+            campaign,
+            CampaignUpdate(form_fields=[{**field, "title": "City"}], expected_form_fields=[]),
+        )
+    assert campaign.form_fields[0]["title"] == "Crop"
+
+
+def test_recoverable_answers_protect_the_question_and_options(history_db):
+    db, campaign, user = history_db
+    options = [{"id": 1, "name": "Rice"}, {"id": 2, "name": "Maize"}]
+    crop = {"id": 1, "type": "category", "title": "Crop", "options": options}
+    campaign.form_fields = [crop]
+    db.flush()
+    annotation_id = create(db, campaign, user, form_values={"1": 2}).id
+    service.delete_annotations(db, [annotation_id], campaign, user.id)
+    deleted = action_id(db)
+    for fields in ([], [{**crop, "options": options[:1]}]):
+        with pytest.raises(HTTPException) as error:
+            update_campaign(db, campaign, CampaignUpdate(form_fields=fields))
+        assert error.value.status_code == 409
+    history.replay(db, campaign, user.id, deleted, undo=True)
+    assert db.get(Annotation, annotation_id).form_values == {"1": 2}

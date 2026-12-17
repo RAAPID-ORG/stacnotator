@@ -11,6 +11,7 @@ from src.campaigns.schemas import (
     CampaignOut,
     CampaignOutFull,
     CampaignSettingsCreate,
+    CampaignUpdate,
     default_labelling_policy,
 )
 from src.tasks.schemas import AssignReviewersRequest, ReviewNumberOfTasks, ReviewShareOfTasks
@@ -24,6 +25,14 @@ def _minimal_settings() -> dict:
         "bbox_east": 10.0,
         "bbox_north": 10.0,
     }
+
+
+def test_duplicate_label_ids_are_rejected_on_creation_and_update():
+    labels = [{"id": 1, "name": "Crop"}, {"id": "1", "name": "Water"}]
+    with pytest.raises(ValidationError, match="duplicate label id"):
+        CampaignSettingsCreate.model_validate({**_minimal_settings(), "labels": labels})
+    with pytest.raises(ValidationError, match="duplicate label id"):
+        CampaignUpdate.model_validate({"labels": labels})
 
 
 def test_campaign_create_labelling_policy_defaults_to_none():

@@ -705,8 +705,8 @@
     "deleteFields": {
       "title_one": "Delete form field?",
       "title_other": "Delete {{count}} form fields?",
-      "description_one": "Saving deletes {{names}} and permanently deletes every answer annotators have recorded for it across all annotations in this campaign. This cannot be undone.",
-      "description_other": "Saving deletes {{names}} and permanently deletes every answer annotators have recorded for them across all annotations in this campaign. This cannot be undone.",
+      "description_one": "Saving permanently deletes the unanswered field {{names}}.",
+      "description_other": "Saving permanently deletes these unanswered fields: {{names}}.",
       "confirm": "Delete and save"
     },
     "editFields": {
@@ -758,7 +758,7 @@
     },
     "formFields": {
       "title": "Custom form fields",
-      "description": "Additional questions annotators answer per annotation. You can add new fields and edit existing ones; editing requires confirmation since it affects how prior answers display. Deleting a field also deletes every answer recorded for it, so it asks first. A field's type or options can only change while it has no answers yet.",
+      "description": "You can add questions and edit how they appear on existing annotations. If answers are saved or can be restored with undo or redo, you can't delete the question, change its type or remove saved options.",
       "save": "Save fields"
     },
     "policy": {

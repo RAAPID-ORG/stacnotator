@@ -59,8 +59,6 @@ export function validateFormFields(fields: FormField[]): string[] {
 export interface FormFieldsDiff {
   added: FormField[];
   edited: FormField[];
-  /** Fields dropped from the draft. Saving deletes them and every answer
-   *  annotators recorded for them, so callers must confirm first. */
   deleted: FormField[];
 }
 

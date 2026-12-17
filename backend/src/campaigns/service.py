@@ -1,15 +1,16 @@
 import logging
-from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import ARRAY, Text, cast, delete, exists, func, select, update
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from src.agents.models import LabellingAgent
 from src.annotation.forms import campaign_form_fields
-from src.annotation.models import Annotation
+from src.annotation.history import RETENTION
+from src.annotation.models import Annotation, AnnotationAction
 from src.auth.models import User
+from src.campaigns.form_fields import FormField
 from src.campaigns.models import Campaign
 from src.campaigns.policy import _reject_anyone_kind_if_private
 from src.campaigns.schemas import (
@@ -186,13 +187,26 @@ def update_campaign(db: Session, campaign: Campaign, changes: CampaignUpdate) ->
     output each guard the annotations already made against them; a new area
     registers the imagery again, a new embedding year fetches embeddings again."""
     sent = changes.model_fields_set
+    if sent & {"labels", "form_fields"}:
+        db.refresh(campaign, ["labels", "form_fields"], with_for_update=True)
+        if (
+            changes.expected_labels is not None
+            and changes.expected_labels
+            != [LabelBase.model_validate(label) for label in campaign.labels]
+        ) or (
+            changes.expected_form_fields is not None
+            and changes.expected_form_fields != campaign_form_fields(campaign)
+        ):
+            raise HTTPException(
+                status_code=409, detail="Campaign definitions changed. Reload before saving."
+            )
     if "task_output" in sent and changes.task_output is not None:
         _check_task_output_change(db, campaign, changes.task_output)
     if "labels" in sent and changes.labels is not None:
         _check_label_changes(db, campaign, changes.labels)
         campaign.labels = [label.model_dump() for label in changes.labels]
     if "form_fields" in sent and changes.form_fields is not None:
-        _apply_form_field_changes(db, campaign, changes.form_fields)
+        _check_form_field_changes(db, campaign, changes.form_fields)
         campaign.form_fields = [field.model_dump() for field in changes.form_fields]
     if "labelling_policy" in sent and changes.labelling_policy is not None:
         _reject_anyone_kind_if_private(changes.labelling_policy, campaign.is_public)
@@ -239,6 +253,8 @@ def task_output_is_locked(db: Session, campaign: Campaign) -> bool:
 
 
 def answered_form_field_ids(db: Session, campaign: Campaign) -> list[int]:
+    if not campaign.form_fields:
+        return []
     answered = _answered_form_field_keys(db, campaign.id)
     return [field.id for field in campaign_form_fields(campaign) if str(field.id) in answered]
 
@@ -291,30 +307,31 @@ def _check_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase
 
 
 def _answered_form_field_keys(db: Session, campaign_id: int) -> set[str]:
-    """Field ids that at least one annotation in the campaign has an answer
-    for. One scan answers it for every field, so callers stay clear of a query
-    per field."""
-    return set(
-        db.scalars(
-            select(func.distinct(func.jsonb_object_keys(Annotation.form_values))).where(
-                Annotation.campaign_id == campaign_id,
-                # An annotation saved without answers holds JSON null, not SQL NULL.
-                func.jsonb_typeof(Annotation.form_values) == "object",
+    snapshots = func.jsonb_array_elements(AnnotationAction.before + AnnotationAction.after)
+    answers = (
+        select(Annotation.form_values)
+        .where(Annotation.campaign_id == campaign_id)
+        .union_all(
+            select(snapshots.op("->")("form_values")).where(
+                AnnotationAction.campaign_id == campaign_id,
+                AnnotationAction.created_at >= func.now() - RETENTION,
             )
-        ).all()
+        )
+        .subquery()
     )
+    keys = select(func.jsonb_object_keys(answers.c.form_values)).where(
+        func.jsonb_typeof(answers.c.form_values) == "object"
+    )
+    return set(db.scalars(keys.distinct()).all())
 
 
-def _apply_form_field_changes(db: Session, campaign: Campaign, form_fields: list) -> None:
-    """Field ids anchor the stored answers: edit = same id, add = new id. A field
-    missing from the list goes with every answer stored for it (the caller confirms
-    that with the user). Reshaping a field that has answers (type, number type,
-    removed options) is rejected: those answers would become unreadable rather
-    than deliberately discarded."""
+def _check_form_field_changes(
+    db: Session, campaign: Campaign, form_fields: list[FormField]
+) -> None:
     existing = {str(f.id): f for f in campaign_form_fields(campaign)}
     removed = set(existing) - {str(field.id) for field in form_fields}
 
-    reshaped: list[tuple[Any, str]] = []
+    reshaped: list[tuple[FormField, str]] = []
     for field in form_fields:
         old = existing.get(str(field.id))
         if not old:
@@ -328,6 +345,11 @@ def _apply_form_field_changes(db: Session, campaign: Campaign, form_fields: list
             reshaped.append((field, "type" if shape_changed else "options"))
 
     answered = _answered_form_field_keys(db, campaign.id) if (reshaped or removed) else set()
+    if removed & answered:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot remove a field with saved answers or answers available in undo/redo.",
+        )
     for field, what in reshaped:
         if str(field.id) in answered:
             raise HTTPException(
@@ -337,19 +359,6 @@ def _apply_form_field_changes(db: Session, campaign: Campaign, form_fields: list
                     f"('{field.title}'): annotations already answered it"
                 ),
             )
-
-    # Only once every reshape is accepted, so a 409 leaves stored answers alone.
-    # `jsonb - text[]` drops just the removed keys.
-    strip = removed & answered
-    if strip:
-        db.execute(
-            update(Annotation)
-            .where(
-                Annotation.campaign_id == campaign.id,
-                func.jsonb_typeof(Annotation.form_values) == "object",
-            )
-            .values(form_values=Annotation.form_values.op("-")(cast(sorted(strip), ARRAY(Text))))
-        )
 
 
 def delete_campaign(db: Session, campaign_id: int) -> None:

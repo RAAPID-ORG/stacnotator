@@ -1794,6 +1794,22 @@ export type CampaignUpdate = {
         type: 'date' | 'daterange';
     } & DateFormField)> | null;
     /**
+     * Expected Labels
+     */
+    expected_labels?: Array<LabelBase> | null;
+    /**
+     * Expected Form Fields
+     */
+    expected_form_fields?: Array<({
+        type: 'category' | 'multicategory';
+    } & CategoryFormField) | ({
+        type: 'number';
+    } & NumberFormField) | ({
+        type: 'text';
+    } & TextFormField) | ({
+        type: 'date' | 'daterange';
+    } & DateFormField)> | null;
+    /**
      * Embedding Year
      */
     embedding_year?: number | null;

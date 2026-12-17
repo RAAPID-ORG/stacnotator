@@ -163,7 +163,7 @@ class TestMutationResponsesCarryViewerFlags:
 
         out = campaigns_router.update_campaign(
             campaign_id=row.id,
-            req=CampaignUpdate(labels=[]),
+            req=CampaignUpdate(labels=[], expected_labels=[]),
             db=db,
             campaign=row,
             user=_user(is_admin=False),
@@ -172,6 +172,14 @@ class TestMutationResponsesCarryViewerFlags:
         assert isinstance(out, CampaignOut)
         assert (out.viewer_is_admin, out.viewer_is_member) == (True, True)
         assert out.viewer_is_authoritative_reviewer is False
+
+
+@pytest.mark.parametrize("changes", [CampaignUpdate(labels=[]), CampaignUpdate(form_fields=[])])
+def test_replacement_requires_the_original_list(changes):
+    row = _campaign_row()
+    with pytest.raises(HTTPException) as error:
+        campaigns_router.update_campaign(row.id, changes, _db(None), row, _user(is_admin=True))
+    assert error.value.status_code == 428
 
 
 def test_annotation_poll_recovers_interrupted_registration_before_renewing(monkeypatch):

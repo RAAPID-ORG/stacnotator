@@ -748,9 +748,9 @@
       "title_one": "¿Eliminar el campo del formulario?",
       "title_many": "¿Eliminar {{count}} campos del formulario?",
       "title_other": "¿Eliminar {{count}} campos del formulario?",
-      "description_one": "Al guardar se elimina {{names}} y, de forma permanente, todas las respuestas que los anotadores registraron para él en todas las anotaciones de esta campaña. Esto no se puede deshacer.",
-      "description_many": "Al guardar se eliminan {{names}} y, de forma permanente, todas las respuestas que los anotadores registraron para ellos en todas las anotaciones de esta campaña. Esto no se puede deshacer.",
-      "description_other": "Al guardar se eliminan {{names}} y, de forma permanente, todas las respuestas que los anotadores registraron para ellos en todas las anotaciones de esta campaña. Esto no se puede deshacer.",
+      "description_one": "Al guardar se elimina de forma permanente el campo sin respuestas {{names}}.",
+      "description_many": "Al guardar se eliminan de forma permanente estos campos sin respuestas: {{names}}.",
+      "description_other": "Al guardar se eliminan de forma permanente estos campos sin respuestas: {{names}}.",
       "confirm": "Eliminar y guardar"
     },
     "editFields": {
@@ -803,7 +803,7 @@
     },
     "formFields": {
       "title": "Campos de formulario personalizados",
-      "description": "Preguntas adicionales que los anotadores responden en cada anotación. Puedes añadir campos nuevos y editar los existentes; editar requiere confirmación porque cambia cómo se muestran las respuestas anteriores. Eliminar un campo también elimina todas las respuestas registradas para él, así que pide confirmación. El tipo o las opciones de un campo solo pueden cambiar mientras aún no tenga respuestas.",
+      "description": "Puedes añadir preguntas y editar cómo se muestran en las anotaciones existentes. Si hay respuestas guardadas o que se pueden recuperar al deshacer o rehacer, no puedes eliminar la pregunta, cambiar su tipo ni quitar opciones guardadas.",
       "save": "Guardar campos"
     },
     "policy": {

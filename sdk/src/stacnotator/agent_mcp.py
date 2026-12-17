@@ -141,7 +141,8 @@ class TimeseriesWindowRename(TypedDict):
 class CampaignSettings(TypedDict, total=False):
     """A new campaign needs name, labels and the bbox; an edit gives only what changes.
     labels: every label, [{"id", "name", "geometry_type": "point"|"polygon"|"line"}], ids
-    from 1; a label keeps its id when renamed and cannot be removed. bbox_west, _south,
+    from 1; keep IDs on rename. Do not remove labels, answered fields or their
+    saved options. bbox_west, _south,
     _east, _north: WGS84 degrees, all four together. guide_markdown: the guide labellers
     and agents read. task_output: classify (a label per task) or draw (shapes per task).
     sample_extent_meters: the square drawn around each task. form_fields: extra questions
@@ -161,6 +162,8 @@ class CampaignSettings(TypedDict, total=False):
     task_output: Literal["classify", "draw"]
     sample_extent_meters: float | None
     form_fields: list[dict[str, Any]]
+    expected_labels: list[dict[str, Any]]
+    expected_form_fields: list[dict[str, Any]]
     embedding_year: int | None
     labelling_policy: dict[str, Any]
 
@@ -976,7 +979,9 @@ async def create_campaign(
 @_grantable_tool
 async def edit_campaign(campaign_id: int, settings: CampaignSettings) -> str:
     """Change an existing campaign's settings. Read the current values with get_campaign
-    first and agree the change with the user. Use edit_imagery for imagery and
+    first and agree the change with the user. When replacing labels or form_fields,
+    include the original list from get_campaign as
+    expected_labels or expected_form_fields respectively. Use edit_imagery for imagery and
     edit_timeseries for time series."""
     campaign = await _api(_http().patch, f"/campaigns/{campaign_id}", settings)
     return _json({"campaign_id": campaign_id, "settings": campaign["settings"]})
