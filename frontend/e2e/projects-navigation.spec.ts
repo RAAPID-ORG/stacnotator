@@ -89,6 +89,52 @@ test.describe('Projects list', () => {
     await expect(row.getByTestId('export-menu-trigger')).toBeEnabled();
   });
 
+  test('polygon repair only retries the upload after explicit confirmation', async ({
+    appPage,
+  }) => {
+    await appPage.route(ROUTE.campaignSummary, (route) =>
+      route.fulfill({ json: { ...MOCK_CAMPAIGN, viewer_is_admin: true } })
+    );
+    await appPage.route('**/api/campaigns/*/task-sets', (route) =>
+      route.fulfill({ json: MOCK_TASK_SETS })
+    );
+    await routeTaskList(appPage, () => MOCK_TASK_LIST);
+    await appPage.route('**/api/campaigns/*/tasks/density?*', (route) =>
+      route.fulfill({ json: [] })
+    );
+    const attempts: string[] = [];
+    await appPage.route('**/ingest-annotation-task-geojson*', (route) => {
+      const repair = new URL(route.request().url()).searchParams.get('repair_invalid');
+      attempts.push(repair ?? 'false');
+      return repair === 'true'
+        ? route.fulfill({ json: { num_tasks_created: 1 } })
+        : route.fulfill({
+            status: 409,
+            json: { detail: { code: 'polygon_repair_required', count: 1, first_feature: 0 } },
+          });
+    });
+    await appPage.goto(`/projects/7/campaigns/42/tasks?taskSet=${MOCK_TASK_SETS[0].id}`);
+    await appPage.getByRole('button', { name: 'Add tasks', exact: true }).click();
+    const dialog = appPage
+      .getByRole('dialog')
+      .filter({ hasText: 'Add annotation tasks to Default' });
+    await dialog.locator('input[type=file]').setInputFiles({
+      name: 'bowtie.geojson',
+      mimeType: 'application/geo+json',
+      buffer: Buffer.from('{"type":"Polygon","coordinates":[[[0,0],[2,2],[0,2],[2,0],[0,0]]]}'),
+    });
+    const upload = dialog.getByRole('button', { name: 'Upload', exact: true });
+    await upload.click();
+    const repair = appPage.getByRole('dialog').filter({ hasText: 'Repair invalid polygons?' });
+    await repair.getByRole('button', { name: 'Cancel' }).click();
+    await expect(repair).toBeHidden();
+    expect(attempts).toEqual(['false']);
+    await upload.click();
+    await repair.getByRole('button', { name: 'Repair and continue' }).click();
+    await expect(dialog).toBeHidden();
+    expect(attempts).toEqual(['false', 'false', 'true']);
+  });
+
   test('task sets stay compact and sticky, with content-sized statistics', async ({ appPage }) => {
     await appPage.route(ROUTE.campaignSummary, (route) =>
       route.fulfill({ json: { ...MOCK_CAMPAIGN, viewer_is_admin: true } })
