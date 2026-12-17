@@ -7,9 +7,9 @@ export type FormField = NonNullable<CampaignSettingsCreate['form_fields']>[numbe
 
 export function activeFormFields(fields: FormField[]): FormField[] {
   return fields
-    .filter((field) => !field.hidden)
+    .filter((field) => !field.archived)
     .map((field) =>
-      'options' in field ? { ...field, options: field.options.filter((o) => !o.hidden) } : field
+      'options' in field ? { ...field, options: field.options.filter((o) => !o.archived) } : field
     );
 }
 

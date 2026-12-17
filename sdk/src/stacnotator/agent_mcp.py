@@ -34,7 +34,7 @@ from stacnotator import _credentials
 from stacnotator._http import Http
 from stacnotator._recording import Recording
 from stacnotator._render_browsers import ChromiumMissingError, RenderBrowsers, install_chromium
-from stacnotator.campaign import Campaign, label_names
+from stacnotator.campaign import Campaign
 from stacnotator.client import Client
 from stacnotator.client import login as sdk_login
 from stacnotator.errors import NotLoggedInError, StacnotatorError
@@ -587,9 +587,9 @@ async def register_agent(
     page = _agents_page(agent)
     try:
         context = await _on_page(agent_id, "context")
-        _label_names[agent_id] = label_names(context["labels"])
+        _label_names[agent_id] = {label["id"]: label["name"] for label in context["labels"]}
         views = await _views_of(agent_id)
-    except (ToolError, StacnotatorError) as exc:
+    except ToolError as exc:
         # The agent exists either way: registering again would make a second one.
         note = f"{exc} Once that is solved, call campaign_context with this agent_id."
         return _json({"agent": agent, "agents_page": page, "render_browser": note})
@@ -625,7 +625,7 @@ async def campaign_context(agent_id: str) -> str:
     sources with collections and slices (slice ids, dates, visualizations, max_native_zoom),
     basemaps and time series. Read it before labelling."""
     context = await _on_page(agent_id, "context")
-    _label_names[agent_id] = label_names(context["labels"])
+    _label_names[agent_id] = {label["id"]: label["name"] for label in context["labels"]}
     return _json(context)
 
 

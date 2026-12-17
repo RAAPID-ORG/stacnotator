@@ -64,11 +64,11 @@ class LabelBase(BaseModel):
     id: int  # ID that is used for annotation
     name: str
     geometry_type: Literal["point", "polygon", "line"] = "polygon"
-    hidden: bool = False
+    archived: bool = False
 
 
 def _check_labels(labels: list[LabelBase]) -> list[LabelBase]:
-    if labels and all(label.hidden for label in labels):
+    if labels and all(label.archived for label in labels):
         raise ValueError("at least one active label is required")
     if len({label.id for label in labels}) != len(labels):
         raise ValueError("duplicate label id in campaign labels")

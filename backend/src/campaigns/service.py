@@ -1,10 +1,8 @@
 import logging
-from collections import Counter
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import cast, delete, exists, func, or_, select, update
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from src.agents.models import LabellingAgent
@@ -204,15 +202,17 @@ def update_campaign(db: Session, campaign: Campaign, changes: CampaignUpdate) ->
     if "task_output" in sent and changes.task_output is not None:
         _check_task_output_change(db, campaign, changes.task_output)
     if "labels" in sent and changes.labels is not None:
-        labels = [label for label in changes.labels if not label.hidden]
+        labels = [label for label in changes.labels if not label.archived]
         _check_label_changes(db, campaign, labels)
-        campaign.labels = _keep_hidden(
+        campaign.labels = _merge_definitions(
             campaign.labels, [label.model_dump() for label in labels], keep_order=True
         )
     if "form_fields" in sent and changes.form_fields is not None:
-        fields = [field for field in changes.form_fields if not field.hidden]
+        fields = [field for field in changes.form_fields if not field.archived]
         _check_form_field_changes(db, campaign, fields)
-        campaign.form_fields = _keep_hidden(campaign.form_fields, [f.model_dump() for f in fields])
+        campaign.form_fields = _merge_definitions(
+            campaign.form_fields, [f.model_dump() for f in fields], name_key="title"
+        )
     if "labelling_policy" in sent and changes.labelling_policy is not None:
         _reject_anyone_kind_if_private(changes.labelling_policy, campaign.is_public)
         campaign.labelling_policy = changes.labelling_policy.model_dump(mode="json")
@@ -273,32 +273,26 @@ def _check_task_output_change(db: Session, campaign: Campaign, task_output: str)
         )
 
 
-def _reassigned_ids(old: dict[int, str], new: dict[int, str]) -> set[int]:
-    # A rename keeps the ID. Moving another definition's name onto it is a reassignment.
-    previous = {key: name.strip().casefold() for key, name in old.items() if key in new}
-    names = set(previous.values())
-    return {
-        key
-        for key, name in new.items()
-        if key in previous
-        and name.strip().casefold() in names
-        and name.strip().casefold() != previous[key]
-    }
-
-
-def _keep_hidden(
-    previous: list[dict], active: list[dict], *, keep_order: bool = False
+def _merge_definitions(
+    previous: list[dict], active: list[dict], *, name_key: str = "name", keep_order: bool = False
 ) -> list[dict]:
     existing = {item["id"]: item for item in previous}
-    incoming = {item["id"]: item for item in active if not item.get("hidden")}
+    incoming = {item["id"]: item for item in active if not item.get("archived")}
+    names = {
+        key: existing[key][name_key].strip().casefold() for key in existing.keys() & incoming.keys()
+    }
+    reserved = set(names.values())
     for key, item in incoming.items():
         old = existing.get(key, {})
-        if old.get("hidden"):
+        if old.get("archived"):
             raise HTTPException(status_code=409, detail=f"ID {key} is archived. Use a new ID.")
+        name = item[name_key].strip().casefold()
+        if key in names and name != names[key] and name in reserved:
+            raise HTTPException(status_code=409, detail="Cannot reassign IDs by swapping names")
         if "options" in item:
-            item["options"] = _keep_hidden(old.get("options", []), item["options"])
+            item["options"] = _merge_definitions(old.get("options", []), item["options"])
     archived = {
-        key: {**old, "hidden": True} for key, old in existing.items() if key not in incoming
+        key: {**old, "archived": True} for key, old in existing.items() if key not in incoming
     }
     # Labels keep their positions because their colors depend on them.
     if keep_order:
@@ -310,19 +304,12 @@ def _check_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase
     existing = {label["id"]: label for label in campaign.labels}
     if not labels and existing:
         raise HTTPException(status_code=400, detail="At least one active label is required")
-    counts = Counter(label["id"] for label in campaign.labels)
-    changed = {key for key, count in counts.items() if count > 1}
-    if _reassigned_ids(
-        {key: label["name"] for key, label in existing.items()},
-        {label.id: label.name for label in labels},
-    ):
-        raise HTTPException(status_code=409, detail="Cannot reassign label IDs")
-    changed.update(
+    changed = {
         label.id
         for label in labels
-        if label.id not in existing
-        or existing[label.id].get("geometry_type", "polygon") != label.geometry_type
-    )
+        if label.id in existing
+        and existing[label.id].get("geometry_type", "polygon") != label.geometry_type
+    }
     if changed and db.scalar(
         select(
             exists().where(Annotation.campaign_id == campaign.id, Annotation.label_id.in_(changed))
@@ -330,7 +317,7 @@ def _check_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase
     ):
         raise HTTPException(
             status_code=409,
-            detail="Cannot reassign a label ID or change its geometry_type while annotations use it",
+            detail="Cannot change a label's geometry_type while annotations use it",
         )
 
 
@@ -352,43 +339,18 @@ def _answered_form_field_keys(db: Session, campaign_id: int) -> set[str]:
 def _check_form_field_changes(
     db: Session, campaign: Campaign, form_fields: list[FormField]
 ) -> None:
-    existing = {str(f.id): f for f in campaign_form_fields(campaign)}
-    incoming = {str(field.id) for field in form_fields}
-    added = incoming - set(existing)
-    if _reassigned_ids(
-        {field.id: field.title for field in existing.values()},
-        {field.id: field.title for field in form_fields},
-    ):
-        raise HTTPException(status_code=409, detail="Cannot reassign form field IDs")
-
+    existing = {f.id: f for f in campaign_form_fields(campaign)}
     reshaped: list[FormField] = []
     for field in form_fields:
-        old = existing.get(str(field.id))
+        old = existing.get(field.id)
         if not old:
             continue
         if old.type != field.type:
             raise HTTPException(status_code=409, detail="Use a new field ID to change the type")
-        old_options = {option.id: option.name for option in getattr(old, "options", [])}
-        new_options = {
-            option.id: option.name for option in getattr(field, "options", []) if not option.hidden
-        }
-        added_options = new_options.keys() - old_options.keys()
-        if _reassigned_ids(old_options, new_options):
-            raise HTTPException(status_code=409, detail="Cannot reassign IDs between options")
-        if added_options:
-            value = Annotation.form_values[str(field.id)]
-            matches = or_(*(value.contains(cast(key, JSONB)) for key in added_options))
-            used = exists().where(Annotation.campaign_id == campaign.id, matches)
-            if db.scalar(select(used)):
-                raise HTTPException(
-                    status_code=409, detail="Stored answers already use this option ID"
-                )
         if getattr(old, "number_type", None) != getattr(field, "number_type", None):
             reshaped.append(field)
 
-    answered = _answered_form_field_keys(db, campaign.id) if (reshaped or added) else set()
-    if added & answered:
-        raise HTTPException(status_code=409, detail="Stored answers already use this field ID")
+    answered = _answered_form_field_keys(db, campaign.id) if reshaped else set()
     for field in reshaped:
         if str(field.id) in answered:
             raise HTTPException(

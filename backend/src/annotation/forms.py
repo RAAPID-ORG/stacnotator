@@ -116,7 +116,7 @@ def validate_form_values(
             raise FormValidationError(f"unknown form field id: {key}")
         if raw is None:
             continue
-        if field.hidden:
+        if field.archived:
             if raw != (previous or {}).get(str(key)):
                 raise FormValidationError(f"'{field.title}' is archived")
             continue
@@ -127,16 +127,16 @@ def validate_form_values(
         key = str(field.id)
         stored = (previous or {}).get(key)
         submitted = normalized.get(key)
-        if field.hidden:
+        if field.archived:
             if stored is not None:
                 normalized[key] = stored
         elif isinstance(field, CategoryFormField):
-            hidden = {option.id for option in field.options if option.hidden}
-            if not hidden:
+            archived = {option.id for option in field.options if option.archived}
+            if not archived:
                 continue
-            old = set(stored if isinstance(stored, list) else [stored]) & hidden
+            old = set(stored if isinstance(stored, list) else [stored]) & archived
             new = set(submitted if isinstance(submitted, list) else [submitted])
-            if (new & hidden) - old:
+            if (new & archived) - old:
                 raise FormValidationError(f"'{field.title}' has an archived option")
             if old and field.type == "multicategory":
                 normalized[key] = sorted(old.union(submitted or []))
@@ -146,7 +146,7 @@ def validate_form_values(
         missing = [
             field.title
             for field in fields
-            if not field.hidden and field.required and str(field.id) not in normalized
+            if not field.archived and field.required and str(field.id) not in normalized
         ]
         if missing:
             raise FormValidationError(f"required form fields missing: {', '.join(missing)}")

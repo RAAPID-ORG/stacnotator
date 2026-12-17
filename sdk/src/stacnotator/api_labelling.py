@@ -34,7 +34,6 @@ from stacnotator._model_api import (
     UserTurn,
     openai_client,
 )
-from stacnotator.campaign import label_names
 
 log = logging.getLogger("stacnotator.label")
 
@@ -185,7 +184,7 @@ class Labeller:
         self._instructions = system_prompt(context, instructions, max_turns)
         self._tools = tools
         self._max_turns = max_turns
-        self._labels = label_names(context["labels"])
+        self._labels = {label["id"]: label["name"] for label in context["labels"]}
         self._log_path = log_path
 
     async def work(self, agent_id: str, name: str) -> int:

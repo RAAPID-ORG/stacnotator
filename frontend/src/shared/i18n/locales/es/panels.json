@@ -256,6 +256,8 @@
     "noMatch": "Ninguna tarea coincide con el filtro actual.",
     "submitting": "Enviando…",
     "removeLabel": "Quitar etiqueta",
+    "reopenDrawn": "Vuelve a abrir la tarea antes de eliminar tu última figura.",
+    "reopenEmpty": "Indicaste que no había nada aquí. Vuelve a abrir la tarea antes de dibujar.",
     "update": "Actualizar",
     "submit": "Enviar",
     "pointNotInFilter": "El punto #{{num}} no está en el filtro actual",

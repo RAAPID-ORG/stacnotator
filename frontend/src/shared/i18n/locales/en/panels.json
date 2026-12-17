@@ -254,6 +254,8 @@
     "noMatch": "No tasks match the current filter.",
     "submitting": "Submitting…",
     "removeLabel": "Remove Label",
+    "reopenDrawn": "Reopen before deleting your last shape.",
+    "reopenEmpty": "You submitted Nothing here. Reopen before drawing.",
     "update": "Update",
     "submit": "Submit",
     "pointNotInFilter": "Point #{{num}} is not in the current filter",

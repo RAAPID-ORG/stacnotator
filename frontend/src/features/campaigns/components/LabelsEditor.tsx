@@ -111,11 +111,11 @@ export const LabelsEditor = ({
           )}
         </div>
       ))}
-      {saved.some((label) => label.hidden) && (
+      {saved.some((label) => label.archived) && (
         <details className="text-sm text-neutral-600">
           <summary className="cursor-pointer">{t('labelsEditor.archived')}</summary>
           {saved
-            .filter((label) => label.hidden)
+            .filter((label) => label.archived)
             .map((label) => (
               <div key={label.id} className="flex gap-2 py-1">
                 <span className="w-8">{label.id}</span>

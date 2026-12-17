@@ -6,7 +6,6 @@ import { type CampaignSummaryOut, type TaskSetOut } from '~/api/client';
 import { getTaskDetailsOptions } from '~/api/queries';
 import { SHARED_WORK } from '~/api/queryClient';
 import { hasAnsweredFields, type FormField } from '~/shared/utils/formValues';
-import { unambiguousLabels } from '~/shared/utils/labelIds';
 import type { TaskRow, TaskRowAnswer } from '~/shared/utils/taskSummary';
 import { Skeleton } from '~/shared/ui/Skeleton';
 import { FormAnswers } from './FormAnswers';
@@ -198,7 +197,7 @@ export const TaskModeReview = ({
   // its tasks are a drawn sample and a task added by hand has no inclusion
   // probability, which is what the whole estimate rests on.
   const movableSets = taskSets.filter((set) => !lockedTaskSetIds?.has(set.id));
-  const labels = unambiguousLabels(campaign?.settings.labels ?? []);
+  const labels = campaign?.settings.labels ?? [];
 
   const toggleLabel = (labelId: number) =>
     setSelectedLabelIds((current) =>

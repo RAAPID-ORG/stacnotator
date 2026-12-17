@@ -230,7 +230,7 @@ def update_campaign(
     user: User = Depends(require_authenticated_user),
 ):
     """Change any of the campaign's settings; only the fields sent change. Omitted
-    labels, fields and options in a replacement list are hidden, not erased.
+    labels, fields and options in a replacement list are archived, not erased.
     The task output is fixed once tasks are worked, 'anyone' audiences
     need a public campaign, a new area registers the imagery again and a new
     embedding year fetches embeddings again."""

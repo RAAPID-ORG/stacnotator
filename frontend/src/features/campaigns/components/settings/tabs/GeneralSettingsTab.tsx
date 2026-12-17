@@ -84,8 +84,12 @@ export const GeneralSettingsTab: React.FC<Props> = ({
   const guideChanged = guideMarkdown !== (campaign.settings.guide_markdown ?? '');
 
   const [labelBaseline, setLabelBaseline] = useState(campaign.settings.labels);
-  const savedLabels = labelBaseline.filter((l) => !l.hidden);
+  const savedLabels = labelBaseline.filter((l) => !l.archived);
   const [labelsDraft, setLabelsDraft] = useState<LabelBase[]>(savedLabels);
+  const resetLabels = ({ settings }: CampaignOut) => {
+    setLabelBaseline(settings.labels);
+    setLabelsDraft(settings.labels.filter((label) => !label.archived));
+  };
   const saveLabels = useMutation({
     ...updateCampaignMutation(),
     ...saved(t('generalTab.errors.labels'), t('generalTab.toasts.labelsUpdated')),
@@ -114,12 +118,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
     }
     saveLabels.mutate(
       { path, body: { labels: labelsDraft, expected_labels: labelBaseline } },
-      {
-        onSuccess: (updated) => {
-          setLabelBaseline(updated.settings.labels);
-          setLabelsDraft(updated.settings.labels.filter((label) => !label.hidden));
-        },
-      }
+      { onSuccess: resetLabels }
     );
   };
 
@@ -131,6 +130,10 @@ export const GeneralSettingsTab: React.FC<Props> = ({
   const [fieldBaseline, setFieldBaseline] = useState(campaign.settings.form_fields);
   const savedFormFields = useMemo(() => activeFormFields(fieldBaseline), [fieldBaseline]);
   const [formFieldsDraft, setFormFieldsDraft] = useState<FormField[]>(savedFormFields);
+  const resetFields = ({ settings }: CampaignOut) => {
+    setFieldBaseline(settings.form_fields);
+    setFormFieldsDraft(activeFormFields(settings.form_fields));
+  };
   const formFieldsChanged = JSON.stringify(formFieldsDraft) !== JSON.stringify(savedFormFields);
   const formFieldErrors = validateFormFields(formFieldsDraft);
   const formFieldsDiff = useMemo(
@@ -178,12 +181,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
     }
     saveFormFields.mutate(
       { path, body: { form_fields: formFieldsDraft, expected_form_fields: fieldBaseline } },
-      {
-        onSuccess: (updated) => {
-          setFieldBaseline(updated.settings.form_fields);
-          setFormFieldsDraft(activeFormFields(updated.settings.form_fields));
-        },
-      }
+      { onSuccess: resetFields }
     );
   };
 
@@ -435,7 +433,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
         </div>
       </section>
 
-      <section className={sectionCls}>
+      <fieldset className={sectionCls} disabled={savingLabels}>
         <div>
           <h2 className="section-heading">{t('generalTab.labels.title')}</h2>
           <p className="section-description">{t('generalTab.labels.description')}</p>
@@ -450,18 +448,14 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           <Button
             type="button"
             onClick={() => void handleSaveLabels()}
-            disabled={!labelsChanged || !labelsAreValid || savingLabels}
+            disabled={!labelsChanged || !labelsAreValid}
           >
             {savingLabels ? t('settingsPage.saving') : t('generalTab.labels.save')}
           </Button>
           {labelsChanged && (
             <button
               type="button"
-              onClick={() => {
-                setLabelBaseline(campaign.settings.labels);
-                setLabelsDraft(campaign.settings.labels.filter((label) => !label.hidden));
-              }}
-              disabled={savingLabels}
+              onClick={() => resetLabels(campaign)}
               className="text-sm text-neutral-500 hover:text-neutral-700 underline underline-offset-4"
             >
               {t('settingsPage.discard')}
@@ -469,9 +463,9 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           )}
           {labelsError && <span className="text-xs text-red-600">{labelsError}</span>}
         </div>
-      </section>
+      </fieldset>
 
-      <section className={sectionCls}>
+      <fieldset className={sectionCls} disabled={savingFormFields}>
         <div>
           <h2 className="section-heading">{t('generalTab.formFields.title')}</h2>
           <p className="section-description">{t('generalTab.formFields.description')}</p>
@@ -486,18 +480,14 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           <Button
             type="button"
             onClick={() => void handleSaveFormFields()}
-            disabled={!formFieldsChanged || formFieldErrors.length > 0 || savingFormFields}
+            disabled={!formFieldsChanged || formFieldErrors.length > 0}
           >
             {savingFormFields ? t('settingsPage.saving') : t('generalTab.formFields.save')}
           </Button>
           {formFieldsChanged && (
             <button
               type="button"
-              onClick={() => {
-                setFieldBaseline(campaign.settings.form_fields);
-                setFormFieldsDraft(activeFormFields(campaign.settings.form_fields));
-              }}
-              disabled={savingFormFields}
+              onClick={() => resetFields(campaign)}
               className="text-sm text-neutral-500 hover:text-neutral-700 underline underline-offset-4"
             >
               {t('settingsPage.discard')}
@@ -507,7 +497,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
             <span className="text-xs text-red-600">{formFieldErrors[0]}</span>
           )}
         </div>
-      </section>
+      </fieldset>
 
       <section className={sectionCls}>
         <div>

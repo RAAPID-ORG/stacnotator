@@ -18,6 +18,7 @@ Imagery registration runs per campaign but succeeds per source: each source repo
 
 - **Task Mode** - Predefined annotation locations (points/polygons). Tasks are assigned to annotators who visit each location and label it.
   - **Task output** (campaign setting, fixed once tasks are annotated): `classify` tasks are finished by picking a label for the task's own geometry; `draw` tasks by drawing shapes around it. In a draw campaign Task mode carries the drawing tools, every shape is saved against the current task (`output_of_task_id`), and the task is finished with **Done**, **Nothing here** or **Skip**.
+  - Choose **Reopen** before deleting your last task shape after **Done** or drawing after **Nothing here**. This removes your answer, notes, review flag and recorded time but keeps your shapes. Submit again when finished.
   - Each annotator's task row stores its outcome (`labelled`, `skipped`, `drawn`, `none_found`), which is what task status compares across annotators.
 - **Explore Mode** - Free-form annotation. Annotators navigate freely and create annotations anywhere within the campaign's bounding box.
 
@@ -141,7 +142,7 @@ Hotkey & Shortcut drive. Complete annotation process can be done without using a
 ### Labels
 
 - Custom label definitions with name and geometry type constraint (colors are auto-derived per label)
-- Label IDs must be unique. For legacy duplicates, exports retain the ID without guessing the class name. If annotations use the ambiguous ID, correcting it requires a manual data review and migration.
+- Label IDs must be unique within a campaign.
 - Removing a saved label archives it. Find its ID, name and geometry under **Settings > General > Annotation labels > Archived labels**. Existing annotations retain the label in review, statistics and exports. New annotations must use an active label.
 - Number keys for quick label selection (two-digit input buffered for lists longer than 9)
 - Confidence scoring per annotation
@@ -177,7 +178,7 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 - Optional per-campaign form fields configured at creation, answered per annotation alongside the label
 - Field types: category, multi category, number (int/float, optional min/max/step, slider rendering), short/long text, date, date range
 - Each field has a title, optional description (shown on hover of a "?" icon), and a required flag
-- IDs identify labels, fields and options, not their display names. A rename updates how existing answers are displayed. Use a new ID for a different meaning or field type. Removing fields or options archives their definitions and preserves past answers. The settings API returns archived definitions with `hidden: true`. Skip them when offering choices, but include their IDs when calculating the next ID (highest ID plus one, separately for each field's options).
+- IDs identify labels, fields and options, not their display names. A rename updates how existing answers are displayed. Use a new ID for a different meaning or field type. Removing fields or options archives their definitions and preserves past answers. The settings API returns archived definitions with `archived: true`. Skip them when offering choices, but include their IDs when calculating the next ID (highest ID plus one, separately for each field's options).
 - When replacing `labels` or `form_fields` via PATCH, send the complete original list from campaign settings, including archived entries, as `expected_labels` or `expected_form_fields` respectively. A missing list returns 428. If another editor changed the list, the server returns 409; reload and reconcile the edits before retrying.
 - Required fields block submission while a label is selected; skipping stays ungated
 - Hotkeys: Tab/Shift+Tab cycle fields, number keys toggle options or focus the active input, Esc leaves the field
@@ -231,7 +232,7 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 
 - **Task Mode Review** - per-task annotation overview, filtering, statistics. Multiple annotators per task possible.
 - **Explore Review** - annotation distribution map, location-based browsing
-- **Inter-Annotator Agreement** - Krippendorff's Alpha, pairwise agreement, per-user statistics
+- **Inter-Annotator Agreement** - Krippendorff's alpha and pairwise agreement compare classification labels only. Drawing campaigns show counts and timing, not agreement scores.
 - Authoritative reviewer role (project-scoped) for validation: disagreement can be resolved by an authoritative label (which alone completes the task) or by the users changing their labels to agreement.
 - **Merge on agreement** - CSV and GeoJSON combine comments from answered rows and average confidence only over the answers that determine the result. The lowest-ID annotation among those answers supplies geometry, form values and any saved imagery metadata. Tasks with no counting answer keep separate rows. Classification submissions do not attribute the decision to the last visible image; use slice notes for specific observations.
 

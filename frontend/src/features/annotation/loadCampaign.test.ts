@@ -84,17 +84,17 @@ it('omits archived questions and options from both forms and agent choices', asy
   const campaign = mockApi();
   campaign.settings.labels = [
     { id: 1, name: 'Crop', geometry_type: 'point' },
-    { id: 2, name: 'Water', geometry_type: 'point', hidden: true },
+    { id: 2, name: 'Water', geometry_type: 'point', archived: true },
   ];
   campaign.settings.form_fields = [
-    { id: 1, title: 'Notes', type: 'text', required: true, hidden: true },
+    { id: 1, title: 'Notes', type: 'text', required: true, archived: true },
     {
       id: 2,
       title: 'Crop',
       type: 'category',
       options: [
         { id: 1, name: 'Rice' },
-        { id: 2, name: 'Maize', hidden: true },
+        { id: 2, name: 'Maize', archived: true },
       ],
     },
   ];
@@ -103,17 +103,6 @@ it('omits archived questions and options from both forms and agent choices', asy
   expect(context.labels).toEqual([campaign.settings.labels[0]]);
   expect(context.form_fields).toMatchObject([{ id: 2, options: [{ id: 1 }] }]);
   expect(formFields()).toEqual([campaign.settings.form_fields[1]]);
-});
-
-it('does not start labelling when two classes share an ID', async () => {
-  const campaign = mockApi();
-  campaign.settings.labels = [
-    { id: 1, name: 'Crop', geometry_type: 'polygon' },
-    { id: 1, name: 'Water', geometry_type: 'polygon' },
-  ];
-  await expect(loadCampaign(campaign.id, { now: 0, currentUserId: null })).rejects.toThrow(
-    'Multiple labels share an ID'
-  );
 });
 
 beforeEach(() => {

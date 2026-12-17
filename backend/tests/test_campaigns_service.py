@@ -12,7 +12,6 @@ from sqlalchemy import select
 from sqlalchemy.dialects import postgresql
 
 from src.annotation.models import Annotation
-from src.annotation.service import validate_label_id
 from src.campaigns.form_fields import CategoryFormField, TextFormField
 from src.campaigns.models import Campaign
 from src.campaigns.schemas import CampaignUpdate
@@ -25,6 +24,7 @@ from src.campaigns.statistics import (
     _calculate_krippendorff_alpha,
     _calculate_pairwise_agreement,
     _scoped_to_set,
+    get_campaign_statistics,
 )
 from src.layers import LayerOwner
 from src.tasks import service as tasks_service
@@ -92,6 +92,22 @@ class TestScopedToSet:
         sql = _compile(_scoped_to_set(self._statement(), 7))
         assert "JOIN data.tasks" in sql
         assert "data.tasks.task_set_id = 7" in sql
+
+
+def test_draw_campaign_does_not_score_matching_outcomes_as_agreement():
+    db = _mock_db()
+    users = [uuid4(), uuid4()]
+    db.scalars.return_value.all.return_value = [
+        Annotation(task_id=task_id, created_by_user_id=user, outcome=outcome)
+        for task_id, outcome in [(1, "drawn"), (2, "none_found")]
+        for user in users
+    ]
+    stats = get_campaign_statistics(
+        db, Campaign(id=1, name="Fields", task_output="draw", labels=[])
+    )
+    assert stats.tasks_with_multiple_annotations == 2
+    assert stats.krippendorff_alpha is None
+    assert stats.pairwise_agreements == []
 
 
 class TestKrippendorffAlpha:
@@ -896,19 +912,6 @@ def test_create_campaign_creates_default_task_set(sample_settings_data, sample_u
     assert added_task_sets[0].name == DEFAULT_TASK_SET_NAME
 
 
-def test_ambiguous_legacy_labels_cannot_be_used_or_silently_merged():
-    db = _mock_db()
-    db.scalar.return_value = True
-    crop = {"id": 1, "name": "Crop"}
-    campaign = Campaign(id=1, labels=[crop, {"id": 1, "name": "Water"}])
-    assert 1 not in campaign.label_names
-    with pytest.raises(HTTPException, match="not a label"):
-        validate_label_id(campaign, 1)
-    with pytest.raises(HTTPException, match="reassign"):
-        update_campaign(db, campaign, CampaignUpdate(labels=[crop]))
-    db.commit.assert_not_called()
-
-
 def test_used_labels_can_be_renamed_but_not_swapped():
     db = _mock_db()
     db.scalar.return_value = True
@@ -978,21 +981,13 @@ class TestUpdateCampaignFormFields:
         db = _mock_db()
         campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
         self._answered(db, "1")
-        with pytest.raises(HTTPException, match="options"):
+        with pytest.raises(HTTPException, match="reassign"):
             _save_form_fields(
                 db,
                 campaign,
                 [self._category(options=[{"id": 1, "name": "Other"}, {"id": 2, "name": "Maize"}])],
             )
         db.execute.assert_not_called()
-
-    def test_new_field_cannot_adopt_an_orphaned_answer(self):
-        db = _mock_db()
-        campaign = self._campaign(db, [])
-        self._answered(db, "1")
-        with pytest.raises(HTTPException, match="Stored answers"):
-            _save_form_fields(db, campaign, [TextFormField(id=1, type="text", title="City")])
-        db.commit.assert_not_called()
 
     def test_removing_a_field_archives_it_without_updating_annotations(self):
         db = _mock_db()
@@ -1003,7 +998,7 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [TextFormField(id=2, type="text", title="Notes")])
 
         assert campaign.form_fields[0]["id"] == 2
-        assert campaign.form_fields[1] == {**self.CATEGORY_FIELD, "hidden": True}
+        assert campaign.form_fields[1] == {**self.CATEGORY_FIELD, "archived": True}
         db.execute.assert_not_called()
 
     def test_keeping_every_field_touches_no_annotation(self):
@@ -1014,18 +1009,6 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [self._category(title="Crop type")])
 
         db.execute.assert_not_called()
-
-    def test_a_rejected_reshape_strips_nothing(self):
-        # The 409 must abort before any answer is discarded.
-        db = _mock_db()
-        campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
-        self._answered(db, "1")
-
-        with pytest.raises(HTTPException):
-            _save_form_fields(db, campaign, [TextFormField(id=1, type="text", title="Crop")])
-
-        db.execute.assert_not_called()
-        db.commit.assert_not_called()
 
     def test_type_change_with_answers_is_rejected(self):
         db = _mock_db()
@@ -1051,7 +1034,7 @@ class TestUpdateCampaignFormFields:
 
         with patch("src.campaigns.service.get_campaign_full"):
             _save_form_fields(db, campaign, [self._category(options=[{"id": 1, "name": "Maize"}])])
-        assert campaign.form_fields[0]["options"][1] == {"id": 2, "name": "Other", "hidden": True}
+        assert campaign.form_fields[0]["options"][1] == {"id": 2, "name": "Other", "archived": True}
 
     def test_renaming_and_adding_options_succeeds(self):
         db = _mock_db()

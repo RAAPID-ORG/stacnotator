@@ -13,6 +13,7 @@ import {
   DEFAULT_CONFIDENCE,
   finishDrawTask,
   goToNextTask,
+  reopenDrawTask,
   skipCurrent,
   submitAnnotation,
   submitAuthoritative,
@@ -161,8 +162,8 @@ export function ActionBar({ task }: { task: TaskRow }) {
   // A draw task is answered by its shapes: Done replaces Submit.
   const drawTask = campaign.settings.task_output === 'draw';
 
-  const hasExistingLabel =
-    task.annotations.find((a) => a.created_by_user_id === currentUserId)?.label_id != null;
+  const mine = task.annotations.find((a) => a.created_by_user_id === currentUserId);
+  const hasExistingLabel = mine?.label_id != null;
   const { mayLabel, countsTowardCompletion, isAssignedToTask } = taskLabellingPolicy(task);
   const taskHasAssignments = task.assignments.length > 0;
   const answerPending = awaitingOwnAnswer(task, useCurrentTaskDetails(), currentUserId);
@@ -203,6 +204,21 @@ export function ActionBar({ task }: { task: TaskRow }) {
         >
           {t('task.notAllowed')}
         </p>
+      )}
+      {drawTask && (mine?.outcome === 'drawn' || mine?.outcome === 'none_found') && (
+        <div className="flex items-center gap-2 text-xs text-neutral-600">
+          <span className="flex-1">
+            {t(mine.outcome === 'drawn' ? 'task.reopenDrawn' : 'task.reopenEmpty')}
+          </span>
+          <button
+            type="button"
+            className={navButtonClass}
+            disabled={isSkipDisabled}
+            onClick={() => void reopenDrawTask()}
+          >
+            {t('annotation:taskActions.reopen.confirm')}
+          </button>
+        </div>
       )}
       {answeredElsewhere && (
         <p

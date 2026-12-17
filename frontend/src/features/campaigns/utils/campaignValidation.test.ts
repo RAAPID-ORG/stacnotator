@@ -26,7 +26,7 @@ describe('label names', () => {
     ({
       name: 'c',
       settings: {
-        labels: names.map((name, id) => ({ id, name, geometry_type: 'polygon' })),
+        labels: names.map((name) => ({ name, geometry_type: 'polygon' })),
         bbox_west: 0,
         bbox_south: 0,
         bbox_east: 1,

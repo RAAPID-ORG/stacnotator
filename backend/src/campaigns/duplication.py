@@ -332,7 +332,6 @@ def duplicate_campaign(
     may carry (see ``CopyPlan``); the caller is responsible for checking the
     user administers it.
     """
-    campaign.require_unique_labels()
     plan = plan_copy(
         campaign,
         target_project,

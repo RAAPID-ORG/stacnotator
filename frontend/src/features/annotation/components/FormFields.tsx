@@ -131,38 +131,37 @@ function CategoryField({
       : raw === optionId;
 
   const handleClick = (optionId: number) => onChange(applyCategoryOption(values, field, optionId));
+  const options = field.options.filter((o) => !o.archived);
 
   return (
     <div className="grid gap-1" style={chipGridStyle()}>
       {field.options
-        .filter((o) => o.hidden && isSelected(o.id))
+        .filter((o) => o.archived && isSelected(o.id))
         .map((option) => (
           <span key={option.id} className="text-xs text-neutral-500">
             ✓ {option.name}
           </span>
         ))}
-      {field.options
-        .filter((o) => !o.hidden)
-        .map((option, index) => {
-          const selected = isSelected(option.id);
-          return (
-            <button
-              key={option.id}
-              type="button"
-              disabled={disabled}
-              className={optionButtonClass(selected, disabled)}
-              onClick={() => handleClick(option.id)}
-            >
-              <span className="min-w-0 break-words leading-tight">
-                {selected ? '✓ ' : ''}
-                {option.name}
-              </span>
-              <span className="text-neutral-400 text-[10px] ml-1 shrink-0 tabular-nums">
-                {index + 1}
-              </span>
-            </button>
-          );
-        })}
+      {options.map((option, index) => {
+        const selected = isSelected(option.id);
+        return (
+          <button
+            key={option.id}
+            type="button"
+            disabled={disabled}
+            className={optionButtonClass(selected, disabled)}
+            onClick={() => handleClick(option.id)}
+          >
+            <span className="min-w-0 break-words leading-tight">
+              {selected ? '✓ ' : ''}
+              {option.name}
+            </span>
+            <span className="text-neutral-400 text-[10px] ml-1 shrink-0 tabular-nums">
+              {index + 1}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -377,35 +376,31 @@ export function focusFormFieldInput(fieldId: number): void {
 }
 
 export function FormFields({
-  fields,
+  fields: definitions,
   values,
   onChange,
   activeFieldIndex,
   disabled = false,
 }: FormFieldsProps) {
-  if (fields.length === 0) return null;
+  const fields = definitions.filter((field) => !field.archived);
+  const archived = definitions.filter((field) => field.archived);
 
   return (
     <>
-      {fields
-        .filter((field) => !field.hidden)
-        .map((field, index) => (
-          <div
-            key={field.id}
-            data-form-field-id={field.id}
-            tabIndex={-1}
-            className={`flex flex-col gap-1.5 p-3 border-r border-b border-neutral-100 flex-1 basis-40 min-w-0 focus:outline-none ${
-              activeFieldIndex === index ? activeGroupClass : ''
-            }`}
-          >
-            <FieldHeader field={field} active={activeFieldIndex === index} />
-            <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
-          </div>
-        ))}
-      {answeredFields(
-        fields.filter((field) => field.hidden),
-        values
-      ).map(({ field, text }) => (
+      {fields.map((field, index) => (
+        <div
+          key={field.id}
+          data-form-field-id={field.id}
+          tabIndex={-1}
+          className={`flex flex-col gap-1.5 p-3 border-r border-b border-neutral-100 flex-1 basis-40 min-w-0 focus:outline-none ${
+            activeFieldIndex === index ? activeGroupClass : ''
+          }`}
+        >
+          <FieldHeader field={field} active={activeFieldIndex === index} />
+          <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
+        </div>
+      ))}
+      {answeredFields(archived, values).map(({ field, text }) => (
         <div key={field.id} className="p-3 text-xs text-neutral-500 break-words">
           <div className={sectionHeaderClass()}>{field.title}</div>
           {text}

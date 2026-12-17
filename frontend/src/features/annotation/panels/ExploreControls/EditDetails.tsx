@@ -34,7 +34,7 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
   const labelStyles = usePrefsStore((s) => s.labelStyles);
   const labels = extendedLabels(campaign).map((label) => labelSwatch(label, labelStyles[label.id]));
   const selectable = labelsForGeometry(labels, wktToGeometry(annotation.geometry_wkt)).filter(
-    (l) => !l.hidden
+    (l) => !l.archived
   );
   const fields = campaign.settings.form_fields;
   const answersDirty = !formValuesEqual(values, annotation.form_values ?? {});
@@ -110,7 +110,7 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
       )}
 
       {labels
-        .filter((l) => l.hidden && l.id === labelId)
+        .filter((l) => l.archived && l.id === labelId)
         .map((l) => (
           <span key={l.id} className="text-xs text-neutral-500">
             {l.name}

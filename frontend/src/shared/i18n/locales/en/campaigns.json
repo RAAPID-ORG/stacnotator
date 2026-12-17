@@ -82,7 +82,6 @@
     "emptyLabels_one": "{{count}} label has an empty name.",
     "emptyLabels_other": "{{count}} labels have an empty name.",
     "duplicateLabels": "Label names must be unique.",
-    "duplicateLabelIds": "Multiple labels share an ID. Ask a project admin to review the labels before labelling.",
     "sourcesRequired": "Add at least one imagery source.",
     "sourceNameRequired": "Source {{index}}: Name is required.",
     "vizRequired": "Source \"{{source}}\": At least one visualization is required.",

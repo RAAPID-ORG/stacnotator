@@ -4,7 +4,7 @@ import { LabelsEditor } from './LabelsEditor';
 
 it('shows archived labels separately and reserves their numbers', () => {
   const active = { id: 1, name: 'Forest' };
-  const saved = [active, { id: 2, name: 'Water', hidden: true }];
+  const saved = [active, { id: 2, name: 'Water', archived: true }];
   const change = vi.fn();
   render(<LabelsEditor value={[active]} saved={saved} onChange={change} />);
   fireEvent.click(screen.getByText('Archived labels'));

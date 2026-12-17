@@ -100,11 +100,11 @@ export const FormFieldsEditor = ({
           }}
         />
       ))}
-      {saved.some((f) => f.hidden) && (
+      {saved.some((f) => f.archived) && (
         <details className="text-sm text-neutral-600">
           <summary className="cursor-pointer">{t('formFields.archived')}</summary>
           {saved
-            .filter((f) => f.hidden)
+            .filter((f) => f.archived)
             .map((f) => (
               <div key={f.id}>
                 {f.id}. {f.title}
@@ -289,11 +289,11 @@ const CategoryOptionsConfig = ({
           </button>
         </div>
       ))}
-      {saved.some((o) => o.hidden) && (
+      {saved.some((o) => o.archived) && (
         <details className="text-sm text-neutral-600">
           <summary className="cursor-pointer">{t('formFields.archivedOptions')}</summary>
           {saved
-            .filter((o) => o.hidden)
+            .filter((o) => o.archived)
             .map((o) => (
               <div key={o.id}>
                 {o.id}. {o.name}

@@ -62,7 +62,7 @@ export const ReviewPage = () => {
                 <div className="surface-section">
                   <ImportFeaturesSection
                     campaignId={campaignId}
-                    labels={campaign.settings.labels.filter((label) => !label.hidden)}
+                    labels={campaign.settings.labels.filter((label) => !label.archived)}
                     onSuccess={(msg) => showAlert(msg, 'success')}
                     onError={(msg) => showAlert(msg, 'error')}
                   />

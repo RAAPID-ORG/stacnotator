@@ -255,7 +255,9 @@ export function useLabels(): ExtendedLabel[] {
 }
 
 export function formFields(): FormField[] {
-  return useCampaignStore.getState().campaign?.settings.form_fields.filter((f) => !f.hidden) ?? [];
+  return (
+    useCampaignStore.getState().campaign?.settings.form_fields.filter((f) => !f.archived) ?? []
+  );
 }
 
 export function toPolicyContext(

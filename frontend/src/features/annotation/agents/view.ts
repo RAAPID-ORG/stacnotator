@@ -171,7 +171,7 @@ export function campaignContext(campaign: CampaignOutFull) {
     bbox: [settings.bbox_west, settings.bbox_south, settings.bbox_east, settings.bbox_north],
     sample_extent_meters: settings.sample_extent_meters ?? null,
     guide_markdown: settings.guide_markdown ?? null,
-    labels: settings.labels.filter((label) => !label.hidden),
+    labels: settings.labels.filter((label) => !label.archived),
     form_fields: activeFormFields(settings.form_fields),
     imagery,
     basemaps: campaign.basemaps.map((b) => ({

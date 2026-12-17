@@ -717,6 +717,12 @@
   },
   "sliceFallback": "Slice {{number}}",
   "taskActions": {
+    "reopen": {
+      "title": "Reopen this task?",
+      "changed": "The task or answer changed. Nothing was removed.",
+      "description": "This removes your submitted answer, including its notes, review flag and recorded time. Your shapes stay on the map. Submit again when you finish editing.",
+      "confirm": "Reopen"
+    },
     "taskDeleted": "This task was deleted by an admin. Moving on.",
     "submitFailed": "The task could not be submitted",
     "noTask": "No current task to submit",

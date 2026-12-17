@@ -333,7 +333,7 @@ const TOOL_KEYS: Array<{ key: string; tool: Tool }> = [
 
 function exploreBindings(): Binding[] {
   const { campaign } = campaignState();
-  const labels = campaign.settings.labels.filter((l) => !l.hidden);
+  const labels = campaign.settings.labels.filter((l) => !l.archived);
   const hasTimeseries = campaign.time_series.length > 0;
   const hasVectorLayers = (campaign.vector_layers?.length ?? 0) > 0;
   const draftIsOpen = () => useWorkStore.getState().draft.phase === 'draft';
@@ -401,7 +401,7 @@ function exploreBindings(): Binding[] {
     },
     {
       key: 'escape',
-      help: campaign.settings.form_fields.some((f) => !f.hidden && f.required)
+      help: campaign.settings.form_fields.some((f) => !f.archived && f.required)
         ? t('keymap.closeDraft')
         : t('keymap.closeQuestions'),
       when: draftIsOpen,
@@ -478,7 +478,7 @@ function drawTaskBindings(): Binding[] {
 
 function taskBindings(): Binding[] {
   const { campaign } = campaignState();
-  const labels = campaign.settings.labels.filter((l) => !l.hidden);
+  const labels = campaign.settings.labels.filter((l) => !l.archived);
 
   // Below 10 labels a single keystroke always resolves the selection, so only
   // digits naming a real label are bound. At 10+ every digit can appear in

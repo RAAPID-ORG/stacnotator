@@ -110,7 +110,7 @@ export function applyCategoryOption(values: FormValues, field: FormField, option
 
 export function missingRequiredFields(fields: FormField[], values: FormValues): FormField[] {
   return fields.filter(
-    (f) => !f.hidden && f.required && isEmptyValue(values[String(f.id)] ?? null)
+    (f) => !f.archived && f.required && isEmptyValue(values[String(f.id)] ?? null)
   );
 }
 
@@ -154,7 +154,7 @@ export function validateForm(fields: FormField[], values: FormValues): FormValid
   for (const field of fields) {
     const value = values[String(field.id)];
     if (
-      !field.hidden &&
+      !field.archived &&
       field.type === 'number' &&
       typeof value === 'number' &&
       numberError(field, value)
@@ -231,7 +231,7 @@ export function handleFormFieldKey(e: KeyboardEvent, ctx: FormKeyContext): FormK
   if (active && /^[0-9]$/.test(e.key)) {
     e.preventDefault();
     if (!digitTargetsOption(active)) return { handled: true, focusFieldId: active.id };
-    const option = active.options.filter((o) => !o.hidden)[parseInt(e.key, 10) - 1];
+    const option = active.options.filter((o) => !o.archived)[parseInt(e.key, 10) - 1];
     if (option) ctx.setValues(applyCategoryOption(ctx.values, active, option.id));
     return { handled: true, focusFieldId: null };
   }

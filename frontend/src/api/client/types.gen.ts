@@ -1970,9 +1970,9 @@ export type CategoricalEntry = {
  */
 export type CategoryFormField = {
     /**
-     * Hidden
+     * Archived
      */
-    hidden?: boolean;
+    archived?: boolean;
     /**
      * Id
      */
@@ -2364,9 +2364,9 @@ export type CustomMapUpdate = {
  */
 export type DateFormField = {
     /**
-     * Hidden
+     * Archived
      */
-    hidden?: boolean;
+    archived?: boolean;
     /**
      * Id
      */
@@ -2451,9 +2451,9 @@ export type DuplicateTasksToSetResult = {
  */
 export type FormFieldOption = {
     /**
-     * Hidden
+     * Archived
      */
-    hidden?: boolean;
+    archived?: boolean;
     /**
      * Id
      */
@@ -2960,9 +2960,9 @@ export type LabelBase = {
      */
     geometry_type?: 'point' | 'polygon' | 'line';
     /**
-     * Hidden
+     * Archived
      */
-    hidden?: boolean;
+    archived?: boolean;
 };
 
 /**
@@ -2998,9 +2998,9 @@ export type LabelOut = {
      */
     geometry_type: 'point' | 'polygon' | 'line';
     /**
-     * Hidden
+     * Archived
      */
-    hidden?: boolean;
+    archived?: boolean;
 };
 
 /**
@@ -3120,9 +3120,9 @@ export type NextTasksOut = {
  */
 export type NumberFormField = {
     /**
-     * Hidden
+     * Archived
      */
-    hidden?: boolean;
+    archived?: boolean;
     /**
      * Id
      */
@@ -5033,9 +5033,9 @@ export type TemporalExtent = {
  */
 export type TextFormField = {
     /**
-     * Hidden
+     * Archived
      */
-    hidden?: boolean;
+    archived?: boolean;
     /**
      * Id
      */

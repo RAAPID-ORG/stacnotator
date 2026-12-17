@@ -1,9 +1,10 @@
 import logging
+from collections.abc import Sequence
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import String, exists, func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import String, exists, func, select, tuple_
+from sqlalchemy.orm import Session, aliased, joinedload
 
 from src.annotation import history
 from src.annotation.forms import (
@@ -94,7 +95,7 @@ def validate_label_id(campaign: Campaign, label_id: int, *, previous: int | None
             detail=f"label_id {label_id} is not a label of this campaign",
         )
     if label_id != previous and any(
-        label["id"] == label_id and label.get("hidden") for label in campaign.labels
+        label["id"] == label_id and label.get("archived") for label in campaign.labels
     ):
         raise HTTPException(status_code=400, detail=f"Label {label_id} is archived")
 
@@ -281,6 +282,48 @@ def _standalone_annotation(
     )
 
 
+def _sync_task_answers(db: Session, campaign: Campaign, rows: Sequence[Annotation]) -> None:
+    # The timestamp UPDATE also serializes shape changes with submissions, even
+    # when there is no answer row yet. Read the resulting state after that lock.
+    touch_tasks(
+        db,
+        (
+            task_id
+            for row in rows
+            if (task_id := row.task_id or row.output_of_task_id or row.origin_task_id) is not None
+        ),
+    )
+    if campaign.task_output != "draw":
+        return
+    pairs = {
+        (task_id, row.created_by_user_id)
+        for row in rows
+        if (task_id := row.output_of_task_id or row.task_id) is not None
+    }
+    if not pairs:
+        return
+    db.flush()
+    shape = aliased(Annotation)
+    has_shapes = exists().where(
+        shape.output_of_task_id == Annotation.task_id,
+        shape.created_by_user_id == Annotation.created_by_user_id,
+    )
+    inconsistent = db.scalar(
+        select(Annotation.id)
+        .where(
+            tuple_(Annotation.task_id, Annotation.created_by_user_id).in_(pairs),
+            Annotation.outcome.in_(("drawn", "none_found")),
+            (Annotation.outcome == "drawn") != has_shapes,
+        )
+        .limit(1)
+    )
+    if inconsistent is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="This change conflicts with a submitted drawing answer. Reopen the task first.",
+        )
+
+
 def add_annotation_for_task(
     db: Session,
     task: Task,
@@ -325,7 +368,17 @@ def add_annotation_for_task(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    existing = select(Annotation).where(
+        Annotation.task_id == task.id,
+        Annotation.created_by_user_id == user_id,
+    )
+    # Take the answer lock before the task lock, as deletion and replay do.
+    if campaign.task_output == "draw":
+        existing = existing.with_for_update()
+    existing_annotation = db.execute(existing).scalar_one_or_none()
+
     if outcome in ("drawn", "none_found"):
+        db.execute(select(Task.id).where(Task.id == task.id).with_for_update(key_share=True))
         has_shapes = db.scalar(
             select(
                 exists().where(
@@ -344,14 +397,6 @@ def add_annotation_for_task(
                 status_code=400,
                 detail="You drew shapes for this task: press Done, or delete them first",
             )
-
-    # Check if annotation already exists for this task
-    existing_annotation = db.execute(
-        select(Annotation).where(
-            Annotation.task_id == task.id,
-            Annotation.created_by_user_id == user_id,
-        )
-    ).scalar_one_or_none()
 
     if annotation_create.label_id is not None:
         validate_label_id(
@@ -495,10 +540,14 @@ def create_annotations(
             for a, form_values in zip(annotations_create, normalized_form_values, strict=True)
         ]
         db.add_all(annotations)
+        _sync_task_answers(db, campaign, annotations)
         history.record(db, campaign.id, user_id, before, annotations)
         db.commit()
         return annotations
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         logger.exception("Failed to create annotations")
@@ -871,16 +920,18 @@ def delete_annotations(
 
     _require_own_annotations(db, list(annotations), campaign, user_id, "delete")
     before = history.capture(db, list(annotations))
-
     try:
         for annotation in annotations:
             db.delete(annotation)
+        _sync_task_answers(db, campaign, annotations)
         history.record(db, campaign.id, user_id, before, [])
         record_annotation_deletions(db, campaign.id, sorted(found_ids))
-        touch_tasks(db, (a.task_id for a in annotations if a.task_id is not None))
         db.commit()
         return len(annotations)
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         logger.exception("Failed to delete annotations")

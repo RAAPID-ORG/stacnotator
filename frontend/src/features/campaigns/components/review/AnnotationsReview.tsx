@@ -15,7 +15,6 @@ import { useAccountStore } from '~/shared/stores/account.store';
 import { useLayoutStore } from '~/shared/stores/layout.store';
 import { capitalizeFirst } from '~/shared/utils/utility';
 import { answeredFields } from '~/shared/utils/formValues';
-import { unambiguousLabels } from '~/shared/utils/labelIds';
 import { FormAnswers } from './FormAnswers';
 import { ClassDistributionMap } from './ClassDistributionMap';
 import { ExportMenu } from './ExportMenu';
@@ -114,7 +113,7 @@ export const AnnotationsReview = ({
     [facets]
   );
 
-  const labels = unambiguousLabels(campaign.settings.labels);
+  const labels = campaign.settings.labels;
 
   const stats = {
     total: facets?.total ?? 0,
