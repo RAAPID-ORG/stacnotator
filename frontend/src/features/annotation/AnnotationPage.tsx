@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createImageryView, getCampaignWithImageryWindows } from '~/api/client';
@@ -57,6 +57,7 @@ import { TASK_STATUSES } from '~/shared/utils/taskStatus';
 import {
   applyCameraTarget,
   fitAnnotation,
+  focusCameraTarget,
   focusFirstViewSetup,
   loadCameraTarget,
 } from './map/camera';
@@ -177,6 +178,18 @@ export function AnnotationPage() {
   // Time on task
   // ------------------------------------------------------------------
   const timedTaskId = useTasksStore((s) => s.visibleTasks[s.currentIndex]?.id ?? null);
+  const lon = useTasksStore((s) => s.focus?.center[0]);
+  const lat = useTasksStore((s) => s.focus?.center[1]);
+  useLayoutEffect(() => {
+    if (load !== 'ready' || timedTaskId == null || lon == null || lat == null) return;
+    // Read the zoom only on arrival. Changing sources must not undo a pan.
+    const { address } = useImageryStore.getState();
+    const workingZoom = address
+      ? (useCampaignStore.getState().catalog?.sources.get(address.sourceId)?.default_zoom ?? null)
+      : null;
+    applyCameraTarget(focusCameraTarget({ mode: workMode, center: [lon, lat], workingZoom }));
+  }, [load, workMode, timedTaskId, lon, lat]);
+
   useEffect(() => {
     focusTimedTask(timedTaskId);
     return () => focusTimedTask(null);
