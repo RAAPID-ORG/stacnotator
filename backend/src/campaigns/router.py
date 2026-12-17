@@ -20,7 +20,7 @@ from src.campaigns.schemas import (
     CampaignUpdate,
 )
 from src.database import get_db, release
-from src.imagery.registration import REGISTRATION_RUN, renew_expiring_mpc_mosaics
+from src.imagery.registration import REFRESH_RUN, REGISTRATION_RUN, renew_expiring_mpc_mosaics
 from src.layers import LayerOwner
 from src.projects.dependencies import require_project_admin
 from src.projects.models import Project
@@ -70,12 +70,11 @@ def list_all_campaigns(
 def _recover_stale_registration(db: Session, campaign: Campaign) -> None:
     """The UI polls while a campaign is "registering"; recover here if the run's worker
     died, so the user is unblocked without waiting for a restart."""
-    if "registering" in (
-        campaign.registration_status,
-        campaign.embedding_status,
-    ) and background.fail_stale_status_runs(
-        db, (REGISTRATION_RUN, EMBEDDING_RUN), row_id=campaign.id
-    ):
+    imagery_run = REFRESH_RUN if campaign.registration_status == "refreshing" else REGISTRATION_RUN
+    if (
+        campaign.registration_status == imagery_run.active_status
+        or campaign.embedding_status == "registering"
+    ) and background.fail_stale_status_runs(db, (imagery_run, EMBEDDING_RUN), row_id=campaign.id):
         db.commit()
         db.expire_all()
 

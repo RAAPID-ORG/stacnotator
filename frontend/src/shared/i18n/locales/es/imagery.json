@@ -260,10 +260,10 @@
       "confirm": "Entendido, guardar"
     },
     "saveFailed": "No se pudieron guardar los cambios de imágenes",
-    "saveBeforeReregister": "Guarda tus cambios antes de volver a registrar esta fuente.",
-    "cannotReregister": "No se puede volver a registrar",
-    "reregisterFailed": "No se pudo volver a registrar la fuente",
-    "reregisterStarted": "Volviendo a registrar las imágenes. El recuento de cortes registrados se actualiza al terminar."
+    "saveBeforeReregister": "Guarda tus cambios antes de actualizar esta fuente.",
+    "cannotReregister": "No se pueden actualizar las imágenes",
+    "reregisterFailed": "No se pudo iniciar la actualización de imágenes",
+    "reregisterStarted": "Se ha iniciado la actualización de imágenes."
   },
   "tiler": {
     "methods": {
@@ -348,10 +348,10 @@
   },
   "sourceEditor": {
     "registration": "Registro",
-    "registrationTooltip": "Los cortes se vuelven visibles cuando sus imágenes se registran en el tiler. Vuelve a registrar para ejecutar de nuevo las búsquedas de esta fuente: úsalo cuando haya avanzado la temporada y deban incorporarse imágenes más recientes.",
+    "registrationTooltip": "Los cortes se vuelven visibles al registrarlos. La actualización busca imágenes más recientes solo en los servidores de teselas que permiten importarlas. No modifica los mosaicos de Planetary Computer ni las URL manuales.",
     "registered": "{{registered}} de {{total}} cortes registrados ({{percent}} %)",
     "working": "Procesando…",
-    "reregister": "Volver a registrar imágenes",
+    "reregister": "Actualizar imágenes",
     "confirmDeleteTitle": "¿Eliminar la fuente de imágenes \"{{name}}\"?",
     "confirmDeleteDescription": "No se elimina nada hasta que guardes los cambios.",
     "confirmDeleteCollectionTitle": "¿Eliminar la colección \"{{name}}\"?",

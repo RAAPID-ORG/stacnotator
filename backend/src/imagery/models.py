@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 from src.database import Base
 from src.layers import OwnedLayer, one_owner_check
 from src.storage_access import StorageAccessOut, described
+from src.tilers import registry
 
 if TYPE_CHECKING:
     from src.campaigns.models import Campaign
@@ -145,8 +146,16 @@ class ImagerySource(Base, OwnedLayer, ProviderKeyed):
 
     @property
     def refreshable(self) -> bool:
-        """Whether re-running its searches could pick up newer imagery."""
-        return any(c.is_stac for c in self.collections)
+        return bool(self.refreshable_collections)
+
+    @property
+    def refreshable_collections(self) -> list["ImageryCollection"]:
+        providers = {t.name for t in registry.all_tilers() if t.allows_ingest}
+        return [
+            c
+            for c in self.collections
+            if c.is_stac and any(m.provider in providers for sl in c.slices for m in sl.mosaics)
+        ]
 
 
 class Visualization(Base):

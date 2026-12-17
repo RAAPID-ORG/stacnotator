@@ -34,7 +34,7 @@ from src.database import SessionLocal
 from src.earth_engine import initialize_earth_engine
 from src.imagery import registration
 from src.imagery.proxy_router import router as imagery_proxy_router
-from src.imagery.registration import REGISTRATION_RUN, VISUALIZER_REGISTRATION_RUN
+from src.imagery.registration import REFRESH_RUN, REGISTRATION_RUN, VISUALIZER_REGISTRATION_RUN
 from src.imagery.router import router as imagery_router
 from src.organizations.router import router as organizations_router
 from src.planet.router import router as planet_router
@@ -112,7 +112,7 @@ def _recover_background_runs() -> None:
             # A registration registers only what is still missing, so one cut off by
             # a restart (a deploy during a long catch-up) is simply owed again.
             requeue_stale_runs(db, (REGISTRATION_RUN, VISUALIZER_REGISTRATION_RUN))
-            fail_stale_status_runs(db, (EMBEDDING_RUN, CUSTOM_MAP_RUN))
+            fail_stale_status_runs(db, (REFRESH_RUN, EMBEDDING_RUN, CUSTOM_MAP_RUN))
             db.commit()
             registration.resume_pending(db)
             custom_layers_service.resume_pending(db)

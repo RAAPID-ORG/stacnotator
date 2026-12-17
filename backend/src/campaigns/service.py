@@ -28,7 +28,7 @@ from src.imagery.models import (
     ImagerySource,
     ImageryView,
 )
-from src.imagery.registration import commit_and_register, drop_mosaics
+from src.imagery.registration import commit_and_register, drop_mosaics, require_idle_imagery
 from src.imagery.service import save_imagery_editor_state
 from src.projects.access import VISIBILITY_PUBLIC
 from src.projects.models import Project
@@ -217,11 +217,7 @@ def update_campaign(db: Session, campaign: Campaign, changes: CampaignUpdate) ->
         db.execute(update(Task).where(Task.campaign_id == campaign.id).values(embedding=None))
 
     if changes.bbox is not None and changes.bbox != campaign.bbox:
-        if campaign.registration_status == "registering":
-            raise HTTPException(
-                status_code=409,
-                detail="Wait for imagery registration to finish before changing the area",
-            )
+        require_idle_imagery(db, campaign)
         campaign.bbox_west, campaign.bbox_south, campaign.bbox_east, campaign.bbox_north = (
             changes.bbox
         )

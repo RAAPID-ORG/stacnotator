@@ -20,7 +20,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 import httpx
@@ -283,6 +283,14 @@ REGISTRATION_RUN = background.StatusField(
     ),
 )
 
+# A refresh has no missing mosaics to register on restart. Report interruption
+# rather than letting registration recovery declare a no-op successful.
+REFRESH_RUN = replace(
+    REGISTRATION_RUN,
+    active_status="refreshing",
+    interrupted_error="Source refresh was interrupted. Refresh the affected source again.",
+)
+
 VISUALIZER_REGISTRATION_RUN = background.StatusField(
     model=Visualizer,
     status_column="registration_status",
@@ -358,6 +366,25 @@ def _register_owner(db: Session, row_id: int, field: background.StatusField) -> 
     return register_missing(db, row.layer_owner, list(row.bbox))
 
 
+def require_idle_imagery(db: Session, campaign: Campaign) -> None:
+    db.refresh(
+        campaign,
+        [
+            "registration_status",
+            "registration_errors",
+            "bbox_west",
+            "bbox_south",
+            "bbox_east",
+            "bbox_north",
+        ],
+        with_for_update=True,
+    )
+    if campaign.registration_status in ("registering", "refreshing", "pending"):
+        raise HTTPException(
+            status_code=409, detail="Wait for the current imagery operation to finish"
+        )
+
+
 def commit_and_register(db: Session, owner: Campaign | Visualizer, bbox) -> None:
     """Commit the caller's writes and, when a mosaic is missing, start the run that
     registers it.
@@ -382,6 +409,8 @@ def renew_expiring_mpc_mosaics(db: Session, owner: Campaign | Visualizer) -> dat
     oldest or it is about to expire, and otherwise return when it will be, for an open
     map to read its tiles again then. This runs on every open, so it reads only the ids
     and asks MPC about one search: the oldest, which MPC drops first."""
+    if owner.registration_status == "refreshing":
+        return datetime.now(UTC) + timedelta(seconds=30)
     if owner.registration_status == "registering":
         return None
     mosaic_ids = db.scalars(
@@ -421,16 +450,17 @@ def refreshable_collection_ids(db: Session, source_id: int, campaign_id: int) ->
     source = db.get(ImagerySource, source_id)
     if source is None or source.campaign_id != campaign_id:
         raise HTTPException(status_code=404, detail="Source not found")
-    ids = [c.id for c in source.collections if c.is_stac and c.slices]
+    ids = [c.id for c in source.refreshable_collections]
     if not ids:
         raise HTTPException(
-            status_code=400, detail="This source has no STAC collections to re-register"
+            status_code=400, detail="This source has no hosted imagery that supports refresh"
         )
     return ids
 
 
 def spawn_background_source_refresh(
     campaign_id: int,
+    source_id: int,
     collection_ids: list[int],
     bbox: list[float],
 ) -> None:
@@ -438,15 +468,22 @@ def spawn_background_source_refresh(
     registration status flips once for the source rather than racing between
     one run per collection."""
 
-    def work(db: Session) -> None:
+    def work(db: Session) -> list[dict]:
+        errors: list[dict] = []
+        attempted = 0
         for collection_id in collection_ids:
             collection = db.get(ImageryCollection, collection_id)
-            if collection is not None:
-                _reingest_collection(collection, bbox)
+            if collection is None:
+                errors.append({"error": f"Collection {collection_id} no longer exists"})
+                continue
+            attempted += _reingest_collection(collection, bbox, errors)
+        if not attempted and not errors:
+            errors.append({"error": "No hosted slices support re-ingestion for this source"})
+        return [dict(error, refresh_source_id=source_id) for error in errors]
 
     background.spawn_status_run(
         campaign_id,
-        REGISTRATION_RUN,
+        REFRESH_RUN,
         name=f"source refresh ({len(collection_ids)} collections)",
         work=work,
         sanitize_error=lambda exc: f"Source refresh: {_sanitize_stac_error(exc)}",
@@ -540,7 +577,9 @@ def _inject_datetime_into_query(body: dict, start: str, end: str) -> None:
         body["datetime"] = f"{start}/{end}"
 
 
-def _reingest_collection(collection: ImageryCollection, bbox: list[float]) -> None:
+def _reingest_collection(
+    collection: ImageryCollection, bbox: list[float], errors: list[dict]
+) -> int:
     """Re-ingest each hosted slice's area so its registered search picks up newer items.
 
     The tile URL stays the same. MPC manages its own catalog, and direct URLs and
@@ -548,14 +587,16 @@ def _reingest_collection(collection: ImageryCollection, bbox: list[float]) -> No
     """
     assert collection.catalog_url and collection.stac_collection_id  # noqa: S101
     access = storage_access.stored(collection)
+    attempted = 0
     for sl in collection.slices:
         hosted = next((m for m in sl.mosaics if m.provider != registry.MPC), None)
         if hosted is None:
             continue
-        tiler = providers.resolve_tiler(hosted.provider)
-        if not tiler.allows_ingest:
-            continue
         try:
+            tiler = providers.resolve_tiler(hosted.provider)
+            if not tiler.allows_ingest:
+                continue
+            attempted += 1
             providers.ingest_on_tiler(
                 tiler,
                 collection.catalog_url,
@@ -565,5 +606,13 @@ def _reingest_collection(collection: ImageryCollection, bbox: list[float]) -> No
                 tiles.cloud_cover_ceiling(tiles.search_query(collection, sl)),
                 storage_access=access.tiler_body() if access else None,
             )
-        except Exception:
+        except Exception as exc:
             logger.warning("Refresh failed for slice %s", sl.name, exc_info=True)
+            errors.append(
+                {
+                    "collection": collection.name,
+                    "slice": sl.name,
+                    "error": _sanitize_stac_error(exc),
+                }
+            )
+    return attempted

@@ -253,10 +253,10 @@
       "confirm": "Got it, save"
     },
     "saveFailed": "Failed to save imagery changes",
-    "saveBeforeReregister": "Save your changes before re-registering this source.",
-    "cannotReregister": "Cannot re-register",
-    "reregisterFailed": "Failed to re-register source",
-    "reregisterStarted": "Re-registering the imagery. The registered slice count updates as it finishes."
+    "saveBeforeReregister": "Save your changes before refreshing this source.",
+    "cannotReregister": "Cannot refresh imagery",
+    "reregisterFailed": "Failed to start imagery refresh",
+    "reregisterStarted": "Imagery refresh started."
   },
   "tiler": {
     "methods": {
@@ -340,10 +340,10 @@
   },
   "sourceEditor": {
     "registration": "Registration",
-    "registrationTooltip": "Slices become visible once their imagery is registered with the tiler. Re-register to run this source's searches again - use it when a season has moved on and newer imagery should be picked up.",
+    "registrationTooltip": "Slices become visible once registered. Refresh checks for newer imagery only on hosted tilers that support importing it. It does not change Planetary Computer mosaics or manual URLs.",
     "registered": "{{registered}} of {{total}} slices registered ({{percent}}%)",
     "working": "Working…",
-    "reregister": "Re-register imagery",
+    "reregister": "Refresh imagery",
     "confirmDeleteTitle": "Delete imagery source \"{{name}}\"?",
     "confirmDeleteDescription": "Nothing is deleted until you save changes.",
     "confirmDeleteCollectionTitle": "Delete collection \"{{name}}\"?",

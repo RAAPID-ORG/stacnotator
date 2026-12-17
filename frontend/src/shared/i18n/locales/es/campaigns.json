@@ -157,7 +157,8 @@
     "banners": {
       "registering": "<strong>Registro de mosaicos en curso...</strong> Se están registrando las imágenes de teselas desde el catálogo STAC.",
       "embedding": "<strong>Generación de embeddings en curso...</strong> Se están calculando los embeddings satelitales para el área de la campaña. Puedes configurar otros ajustes mientras esperas.",
-      "registrationFailed": "<strong>Fallaron algunos registros de mosaicos.</strong> La campaña se puede usar, pero pueden faltar algunas teselas. Revisa la pestaña Imágenes para volver a registrar colecciones concretas.",
+      "refreshing": "<strong>Actualizando imágenes...</strong> Se buscan imágenes más recientes en la fuente.",
+      "registrationFailed": "<strong>No se pudieron registrar o actualizar algunas imágenes.</strong> Las imágenes existentes siguen disponibles, pero pueden faltar teselas o estar desactualizadas. Revisa los errores y vuelve a intentarlo en la pestaña Imágenes.",
       "showErrors_one": "Mostrar {{count}} error",
       "showErrors_many": "Mostrar {{count}} errores",
       "showErrors_other": "Mostrar {{count}} errores",

@@ -12,7 +12,7 @@ Multi-tenancy: organization → project → campaign.
 - Per-organization tiler allowlists and an `allows_internal_storage` flag (see [tilers.md](tilers.md))
 - Per-organization provider API keys: an org admin stores a named key once and any campaign in the org points its imagery source or basemap at it, so the secret is pasted (and rotated) in one place. A layer holds either its own encrypted key or an org key reference, never both; the tile proxy resolves whichever applies. Every surface that accepts a typed key - adding or replacing an organization key, a per-layer key, the Planet wizard - requires confirming it is read-only and least-privilege before it can be saved
 
-Imagery registration runs per campaign but succeeds per source: each source reports how many of its slices actually have tiles, and a source built from STAC searches can be re-registered from the source editor to pick up newer imagery as a season progresses.
+Imagery registration runs per campaign. Each source reports how many slices have tiles. **Refresh imagery** checks for newer items on hosted tilers that support ingest. It leaves Planetary Computer mosaics and manual URLs alone. Campaign settings reports failed slices and interrupted refreshes.
 
 ## Campaign Modes
 

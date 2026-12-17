@@ -2277,8 +2277,7 @@ export const saveCanvasLayoutMutation = (options?: Partial<Options<SaveCanvasLay
 /**
  * Refresh Source Imagery
  *
- * Re-run every STAC search this source was built from and re-ingest what
- * comes back, so a season that has moved on picks up its newer imagery.
+ * Check for newer imagery on this source's ingest-enabled hosted tilers.
  *
  * Validated synchronously, then the slow per-slice tiler calls run in the
  * background.

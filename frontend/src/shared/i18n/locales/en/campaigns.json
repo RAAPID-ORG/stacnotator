@@ -149,7 +149,8 @@
     "banners": {
       "registering": "<strong>Mosaic registration in progress...</strong> Tile imagery is being registered from the STAC catalog.",
       "embedding": "<strong>Embedding generation in progress...</strong> Satellite embeddings are being computed for the campaign area. You can configure other settings while waiting.",
-      "registrationFailed": "<strong>Some mosaic registrations failed.</strong> The campaign is usable but some tiles may be missing. Check the Imagery tab to re-register individual collections.",
+      "refreshing": "<strong>Refreshing imagery...</strong> Checking the source for newer imagery.",
+      "registrationFailed": "<strong>Some imagery could not be registered or refreshed.</strong> Existing imagery is still available, but tiles may be missing or out of date. Check the errors below and retry in the Imagery tab.",
       "showErrors_one": "Show {{count}} error",
       "showErrors_other": "Show {{count}} errors",
       "moreErrors_one": "...and {{count}} more",
