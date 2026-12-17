@@ -944,6 +944,7 @@ class TestUpdateCampaignFormFields:
     def _campaign(self, db, fields):
         campaign = MagicMock()
         campaign.form_fields = fields
+        campaign.retired_form_ids = []
         db.get.return_value = campaign
         return campaign
 
@@ -1062,15 +1063,13 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [TextFormField(id=1, type="text", title="Crop")])
         assert exc_info.value.status_code == 409
 
-    def test_type_change_without_answers_succeeds(self):
+    def test_type_change_requires_new_id_even_without_live_answers(self):
         db = _mock_db()
         campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
         self._answered(db)
 
-        with patch("src.campaigns.service.get_campaign_full"):
+        with pytest.raises(HTTPException, match="new field ID"):
             _save_form_fields(db, campaign, [TextFormField(id=1, type="text", title="Crop")])
-
-        assert campaign.form_fields[0]["type"] == "text"
 
     def test_removing_an_option_with_answers_is_rejected(self):
         db = _mock_db()

@@ -49,9 +49,14 @@ function withBase(field: FormField, patch: Partial<FieldBase>): FormField {
 interface FormFieldsEditorProps {
   value: FormField[];
   onChange: (fields: FormField[]) => void;
+  answeredFieldIds?: number[];
 }
 
-export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => {
+export const FormFieldsEditor = ({
+  value,
+  onChange,
+  answeredFieldIds = [],
+}: FormFieldsEditorProps) => {
   const { t } = useTranslation('campaigns');
   const titleRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
@@ -65,8 +70,9 @@ export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => 
     });
   }, [value, onChange]);
 
-  const replaceField = (next: FormField) => {
-    onChange(value.map((f) => (f.id === next.id ? next : f)));
+  const replaceField = (field: FormField, next: FormField) => {
+    const replacement = field.type === next.type ? next : { ...next, id: newId() };
+    onChange(value.map((f) => (f.id === field.id ? replacement : f)));
   };
 
   const removeField = (id: number) => {
@@ -79,7 +85,8 @@ export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => 
         <FieldRow
           key={field.id}
           field={field}
-          onChange={replaceField}
+          typeLocked={answeredFieldIds.includes(field.id)}
+          onChange={(next) => replaceField(field, next)}
           onRemove={() => removeField(field.id)}
           titleInputRef={(el) => {
             if (el) titleRefs.current.set(field.id, el);
@@ -109,11 +116,13 @@ export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => 
 
 const FieldRow = ({
   field,
+  typeLocked,
   onChange,
   onRemove,
   titleInputRef,
 }: {
   field: FormField;
+  typeLocked: boolean;
   onChange: (next: FormField) => void;
   onRemove: () => void;
   titleInputRef: (el: HTMLInputElement | null) => void;
@@ -151,6 +160,7 @@ const FieldRow = ({
             <div className="w-40">
               <Select
                 value={field.type}
+                disabled={typeLocked}
                 onChange={(e) => {
                   const next = e.target.value;
                   if (isFieldType(next)) changeType(next);

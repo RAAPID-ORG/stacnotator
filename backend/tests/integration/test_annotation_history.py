@@ -131,15 +131,33 @@ def test_reused_field_id_cannot_restore_crop_as_city(history_db):
     deleted = action_id(db)
 
     update_campaign(db, campaign, CampaignUpdate(form_fields=[]))
-    update_campaign(
-        db, campaign, CampaignUpdate(form_fields=[{"id": 1, "type": "text", "title": "City"}])
-    )
+    city = {"id": 1, "type": "text", "title": "City"}
+    with pytest.raises(HTTPException, match="removed form field"):
+        update_campaign(db, campaign, CampaignUpdate(form_fields=[city]))
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[{**city, "id": 2}]))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(HTTPException, match="unknown form field"):
         history.replay(db, campaign, user.id, deleted, undo=True)
-    assert exc.value.status_code == 404
-    assert db.get(AnnotationAction, created) is None
+    assert db.get(AnnotationAction, created) is not None
     history.replay(db, campaign, user.id, unrelated, undo=True)
+
+
+def test_removed_option_ids_are_reserved_only_within_their_field(history_db):
+    db, campaign, _ = history_db
+    rice = {"id": 1, "name": "Rice"}
+    maize = {"id": 2, "name": "Maize"}
+    crop = {"id": 1, "type": "category", "title": "Crop", "options": [rice, maize]}
+    campaign.form_fields = [crop]
+    db.flush()
+    reduced = {**crop, "options": [rice]}
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[reduced]))
+    wheat = {"id": 2, "name": "Wheat"}
+    other = {**crop, "id": 2, "title": "Previous crop", "options": [wheat]}
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[reduced, other]))
+    with pytest.raises(HTTPException, match="removed option"):
+        update_campaign(
+            db, campaign, CampaignUpdate(form_fields=[{**crop, "options": [rice, wheat]}, other])
+        )
 
 
 def test_updates_can_walk_back_and_forward_without_timestamp_conflicts(history_db):

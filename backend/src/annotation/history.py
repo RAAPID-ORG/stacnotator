@@ -1,5 +1,4 @@
 import json
-from collections.abc import Collection
 from datetime import timedelta
 from uuid import UUID
 
@@ -18,33 +17,6 @@ from src.database import get_db
 HISTORY_HEADER = "X-Annotation-History"
 ACTION_HEADER = "X-Annotation-Action"
 RETENTION = timedelta(days=1)
-
-
-def discard_incompatible_actions(
-    db: Session,
-    campaign_id: int,
-    *,
-    field_keys: Collection[str] = (),
-    label_ids: Collection[int] = (),
-) -> None:
-    if not field_keys and not label_ids:
-        return
-    # Either side may be restored, including a deleted annotation with no live row.
-    db.execute(
-        text("""
-            DELETE FROM data.annotation_actions
-            WHERE campaign_id = :campaign_id AND EXISTS (
-                SELECT FROM jsonb_array_elements(before || after) AS snapshot
-                WHERE snapshot->'form_values' ?| CAST(:fields AS text[])
-                   OR snapshot->>'label_id' = ANY(CAST(:labels AS text[]))
-            )
-        """),
-        {
-            "campaign_id": campaign_id,
-            "fields": sorted(field_keys),
-            "labels": [str(key) for key in label_ids],
-        },
-    )
 
 
 def track_history(
@@ -107,7 +79,7 @@ def replay(
     from src.tasks.models import Task
     from src.tasks.service import require_task_access
 
-    # Definition edits must see restored answers or invalidate the action first.
+    # Validate against the current definitions and keep them stable until commit.
     db.refresh(campaign, ["labels", "form_fields"], with_for_update={"read": True})
     action = db.scalar(
         select(AnnotationAction)

@@ -464,7 +464,11 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           <h2 className="section-heading">{t('generalTab.formFields.title')}</h2>
           <p className="section-description">{t('generalTab.formFields.description')}</p>
         </div>
-        <FormFieldsEditor value={formFieldsDraft} onChange={setFormFieldsDraft} />
+        <FormFieldsEditor
+          value={formFieldsDraft}
+          onChange={setFormFieldsDraft}
+          answeredFieldIds={answeredFieldIds}
+        />
         <div className="flex items-center gap-3 mt-3">
           <Button
             type="button"
