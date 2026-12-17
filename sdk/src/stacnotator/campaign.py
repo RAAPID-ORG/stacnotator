@@ -59,25 +59,30 @@ class Campaign:
     def update_samples(
         self, training_set: pd.DataFrame, exclude: pd.DataFrame | None = None
     ) -> pd.DataFrame:
-        """Return ``training_set`` extended with samples annotated since it was fetched.
-
-        Rows are matched by ``annotation_id``; columns you added to the training
-        set (features, embeddings, ...) are preserved. Rows whose ids appear in
-        ``exclude`` (e.g. a held-out test set) are never appended.
-        """
-        known_ids = pd.concat(
-            [
-                _annotation_ids(training_set, "training_set"),
-                _annotation_ids(exclude, "exclude"),
-            ]
-        )
+        """Refresh training rows, excluding held-out tasks and annotations."""
+        _annotation_ids(training_set, "training_set")
+        excluded = _annotation_ids(exclude, "exclude")
         fetched = self.get_samples()
-        new_rows = fetched[~fetched["annotation_id"].isin(known_ids)]
-        if training_set.empty:
-            return new_rows.reset_index(drop=True)
-        if new_rows.empty:
-            return training_set.copy()
-        return pd.concat([training_set, new_rows], ignore_index=True)
+        held_out = fetched["annotation_id"].isin(excluded)
+        if exclude is not None and not exclude.empty:
+            if "task_id" not in exclude:
+                raise ValueError("exclude needs the task_id column from get_samples()")
+            # Older SDK exports omitted task IDs on drawn answers.
+            tasks = pd.concat([exclude["task_id"], fetched.loc[held_out, "task_id"]])
+            held_out |= fetched["task_id"].isin(tasks.dropna())
+        current = fetched.loc[~held_out].reset_index(drop=True)
+        extra = training_set.columns.difference(current.columns, sort=False)
+        if extra.empty:
+            return current
+        if training_set.empty or not {"geometry", "label_id"}.issubset(training_set.columns):
+            return current.join(training_set[extra].iloc[:0])
+
+        previous = training_set.set_index("annotation_id")
+        previous = previous.reindex(current["annotation_id"]).reset_index()
+        unchanged = (previous["geometry"] == current["geometry"]) & (
+            previous["label_id"] == current["label_id"]
+        )
+        return current.join(previous.loc[unchanged, extra])
 
     def task_sets(self) -> pd.DataFrame:
         """Task sets of this campaign with per-set task counts."""
@@ -334,9 +339,9 @@ def _annotation_ids(frame: pd.DataFrame | None, name: str) -> pd.Series:
             f"{name} has no 'annotation_id' column - update_samples only works "
             "with frames produced by get_samples() (merged exports are not supported)."
         )
-    if frame["annotation_id"].isna().all():
+    if frame["annotation_id"].isna().any():
         raise ValueError(
-            f"{name} has no annotation ids - it looks like a merged export "
+            f"{name} has missing annotation ids - it looks like a merged export "
             "(get_samples(merge_on_agreement=True)), which update_samples cannot "
             "de-duplicate against."
         )

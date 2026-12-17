@@ -721,20 +721,11 @@ describe('what the tiles have not caught up with', () => {
     );
   });
 
-  it('retires stale overlay writes even when the delta missed their deletion', async () => {
-    const work = useWorkStore.getState();
-    work.recordWrites([{ id: 7, labelId: 1, geometry, origin: 'local' }]);
-    useWorkStore.setState({ reconcileAt: 0 });
-    vi.mocked(getAnnotationChanges).mockResolvedValue(changes());
-    await work.syncRemoteAnnotations();
-    expect(useWorkStore.getState().tileKey).not.toBe(work.tileKey);
-    expect(deltaIds(useWorkStore.getState().delta).size).toBe(0);
-  });
-
   // More than an overlay should draw: the tiles are the cheaper way to catch up.
   it('refetches the tiles rather than merging a truncated poll', async () => {
     seedCampaign(makeCampaign({ id: 99 }), { currentUserId: 'me' });
     const { tileKey } = useWorkStore.getState();
+    useWorkStore.getState().recordWrites([{ id: 7, labelId: 1, geometry, origin: 'local' }]);
     vi.mocked(getAnnotationChanges).mockResolvedValue(changes({ truncated: true }));
 
     await useWorkStore.getState().syncRemoteAnnotations();

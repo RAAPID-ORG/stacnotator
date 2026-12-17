@@ -7,6 +7,7 @@ the result. Failures surface as the domain errors below for the router to map.
 """
 
 from dataclasses import dataclass
+from statistics import median
 from typing import Any
 
 import ee
@@ -18,6 +19,7 @@ from src.timeseries.sources import TimeseriesSource, offers
 
 _VALUE_BAND = "value"
 _CLEAR_BAND = "clear"
+_DAY_MS = 86_400_000
 # A 50 km2 zone is 5e5 pixels at 10 m. Leave headroom for boundary pixels;
 # bestEffort stays off rather than silently coarsening large requests.
 _ZONE_MAX_PIXELS = 1_000_000
@@ -108,17 +110,20 @@ def _region_data_to_dataframe(region_data: list) -> pd.DataFrame:
     or a negative NBR over a burn scar is real, and each index declares the range
     the chart should show.
     """
-    columns = region_data[0]
-    df = pd.DataFrame(region_data[1:], columns=columns)
-    if df.empty:
-        return pd.DataFrame({"time": [], "values": [], "cloud": []})
-
-    df["time"] = pd.to_datetime(df["time"], unit="ms")
-    df = df.rename(columns={_VALUE_BAND: "values"})
-    df = df.dropna(subset=["values"]).sort_values("time")
-    df["cloud"] = df["cloud"].fillna(0).astype(int)
-
-    return df[["time", "values", "cloud"]].reset_index(drop=True)
+    # A point already returns one scalar per scene. Group it locally rather than
+    # asking Earth Engine to build a collection of rasters for one pixel.
+    header = region_data[0]
+    time, value, cloud = (header.index(key) for key in ("time", _VALUE_BAND, "cloud"))
+    days: dict[int, tuple[list[float], list[float]]] = {}
+    for row in region_data[1:]:
+        if row[value] is None:
+            continue
+        day = row[time] // _DAY_MS * _DAY_MS
+        clear, cloudy = days.setdefault(day, ([], []))
+        (clear if row[cloud] == 0 else cloudy).append(row[value])
+    return _series_frame(
+        [[day, median(clear or cloudy), int(not clear)] for day, (clear, cloudy) in days.items()]
+    )
 
 
 def fetch_index_series(
@@ -157,21 +162,20 @@ def _get_info(computed: Any) -> Any:
         raise UpstreamFailed(message) from exc
 
 
-def zone_observation(image: Any, index: SpectralIndex, region: Any, scale_m: int) -> Any:
-    # One feature per image: the area-weighted mean of the per-pixel index over the
-    # zone's clear pixels, with cloud 0. Only when no clear pixel is left is it the
-    # mean over every unmasked pixel, with cloud 1, so the chart's cloud filter hides
-    # an image only when the whole zone is cloudy. value is null when the zone has no
-    # unmasked pixel at all, and the caller drops those.
+def _index_bands(image: Any, index: SpectralIndex) -> Any:
     value = index_image(image, index)
     clear = value.updateMask(image.select("cloud").eq(0)).rename(_CLEAR_BAND)
+    return value.addBands(clear)
+
+
+def zone_observation(image: Any, index: SpectralIndex, region: Any, scale_m: int) -> Any:
+    scenes = ee.ImageCollection.fromImages(image.get("scenes"))
+    daily = scenes.map(lambda scene: _index_bands(scene, index)).median()
     means = ee.Dictionary(
-        value.addBands(clear).reduceRegion(
+        daily.reduceRegion(
             reducer=ee.Reducer.mean(),
             geometry=region,
-            # Reduce in each image's own CRS at the source's resolution: a merged
-            # Landsat record and Sentinel-2 tiles span UTM zones, and band math can
-            # leave the index image's default projection ambiguous.
+            # Composites have no native grid. Use a source grid, not EE's degree default.
             crs=image.select(index.roles[0]).projection(),
             scale=scale_m,
             bestEffort=False,
@@ -183,7 +187,7 @@ def zone_observation(image: Any, index: SpectralIndex, region: Any, scale_m: int
     return ee.Feature(
         None,
         {
-            "time": image.get("system:time_start"),
+            "time": image.get("day"),
             "value": ee.Algorithms.If(no_clear, means.get(_VALUE_BAND), means.get(_CLEAR_BAND)),
             "cloud": ee.Algorithms.If(no_clear, 1, 0),
         },
@@ -202,15 +206,22 @@ def zone_series(
 
     # GeoJSON edges are straight in longitude/latitude, which is how the map drew them.
     region = ee.Geometry(geometry, geodesic=False)
-    observations = ee.FeatureCollection(
-        source.build(start_date, end_date, region).map(
-            lambda image: zone_observation(image, index, region, source.scale_m)
+    scenes = source.build(start_date, end_date, region).map(
+        lambda image: image.set(
+            "day", image.date().millis().divide(_DAY_MS).floor().multiply(_DAY_MS)
         )
+    )
+    # Join only observed days. One spatial reduction per day counts overlapping pixels once.
+    days = ee.Join.saveAll("scenes").apply(
+        scenes.distinct("day"), scenes, ee.Filter.equals(leftField="day", rightField="day")
+    )
+    observations = days.map(
+        lambda image: zone_observation(ee.Image(image), index, region, source.scale_m)
     ).filter(ee.Filter.notNull(["value"]))
     return observations.reduceColumns(ee.Reducer.toList(3), ["time", "value", "cloud"]).get("list")
 
 
-def _zone_rows_to_dataframe(rows: list) -> pd.DataFrame:
+def _series_frame(rows: list) -> pd.DataFrame:
     df = pd.DataFrame(rows, columns=["time", "values", "cloud"])
     if df.empty:
         return pd.DataFrame({"time": [], "values": [], "cloud": []})
@@ -226,6 +237,4 @@ def fetch_zonal_index_series(
     start_date: str,
     end_date: str,
 ) -> pd.DataFrame:
-    return _zone_rows_to_dataframe(
-        _get_info(zone_series(source, index, geometry, start_date, end_date))
-    )
+    return _series_frame(_get_info(zone_series(source, index, geometry, start_date, end_date)))

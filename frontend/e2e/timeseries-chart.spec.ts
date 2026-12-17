@@ -277,6 +277,27 @@ test.describe('Reset zoom button', () => {
 // Data fetching with navigation
 // ---------------------------------------------------------------------------
 
+test('a failed refresh removes the previous clickable chart for that task', async ({
+  annotationPage: page,
+  api,
+}) => {
+  const now = Date.now();
+  await page.clock.setFixedTime(now);
+  await loadWithTimeseries(page, api);
+  const canvas = chart(page).locator('canvas');
+  await expect(canvas).toBeVisible();
+  await page.keyboard.press('s');
+  await waitForNavIdle(page);
+  await expect(canvas).toBeVisible();
+  await page.route('**/api/campaigns/*/timeseries/*/data*', (route) =>
+    route.fulfill({ status: 503, json: { detail: 'Refresh failed' } })
+  );
+  await page.clock.setFixedTime(now + 6 * 60_000);
+  await page.keyboard.press('w');
+  await expect(chart(page).getByRole('alert')).toBeVisible();
+  await expect(canvas).toHaveCount(0);
+});
+
 test.describe('Data fetching with task navigation', () => {
   test.beforeEach(async ({ annotationPage, api }) => {
     await loadWithTimeseries(annotationPage, api);

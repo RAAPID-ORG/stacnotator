@@ -160,7 +160,10 @@ export function focusCameraTarget(input: {
 }
 
 export function applyCameraTarget(target: CameraTarget | null): void {
-  if (target) mainCamera.moveTo(target);
+  if (!target) return;
+  mainCamera.moveTo(target);
+  // View sync controls panning within a task, not which task a window shows.
+  for (const camera of windowCameras.values()) camera.moveTo(target);
 }
 
 /** Move the first-view authoring canvas to a useful scale without discarding

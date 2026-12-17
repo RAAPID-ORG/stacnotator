@@ -21,7 +21,7 @@ import { taskLandingCollectionId } from '../campaign/imageryNav';
 import type { GeoFeature, LonLat } from '~/shared/map/types';
 import { campaignState, useCampaignStore } from './campaign';
 import { useImageryStore } from './imagery';
-import { RECONCILE_MS, useWorkStore } from './work';
+import { useWorkStore } from './work';
 
 /** Where the page is pointed. Only tasks mode moves it; Explore leaves the
  *  user's own view alone. */
@@ -75,7 +75,6 @@ export interface TasksState {
   focus: MapFocus | null;
   /** Database clock the next task poll asks for changes since. */
   syncCursor: string | null;
-  reconcileAt: number;
   /** Ids of the tasks opened under the current filter, oldest first, and
    *  where in that trail the current task sits. Back and forward walk it like
    *  a browser's history, so a task the filter has since dropped (one just
@@ -139,7 +138,6 @@ const initialState = {
   authoritative: false,
   focus: null as MapFocus | null,
   syncCursor: null as string | null,
-  reconcileAt: 0,
   history: [] as number[],
   historyPos: 0,
   answeredElsewhereId: null as number | null,
@@ -396,7 +394,6 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       currentDetails: null,
       upcomingDetails: {},
       syncCursor,
-      reconcileAt: Date.now() + RECONCILE_MS,
       history: [],
       historyPos: 0,
     });
@@ -513,11 +510,10 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     try {
       const { campaign, catalog } = campaignState();
       const drawnAtStart = useWorkStore.getState().drawnShapes;
-      const { allTasks, syncCursor, reconcileAt } = get();
-      const since = Date.now() >= reconcileAt ? null : syncCursor;
+      const { allTasks, syncCursor } = get();
       const result = await getTaskSummary({
         path: { campaign_id: campaign.id },
-        query: { since },
+        query: { since: syncCursor },
       });
       const data = result.data;
       // The campaign can change under the request; its tasks are not this one's.
@@ -529,12 +525,6 @@ export const useTasksStore = create<TasksState>((set, get) => ({
       )
         return;
       const tasks = decodeTaskSummary(data);
-      if (data.task_sets) {
-        const present = new Set(data.tasks.id);
-        const gone = allTasks.filter((task) => !present.has(task.id)).map((task) => task.id);
-        if (gone.length) get().removeTasks(gone, catalog);
-        set({ taskSets: data.task_sets, reconcileAt: Date.now() + RECONCILE_MS });
-      }
       const current = currentOf(get());
       const fresh = tasks.find((task) => task.id === current?.id);
       const { currentUserId } = useCampaignStore.getState();

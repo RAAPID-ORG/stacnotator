@@ -20,10 +20,17 @@ describe('gradientFor', () => {
     expect(gradientFor('PLASMA')).toBe(gradientFor('plasma'));
   });
 
-  it('unknown name falls back to grayscale', () => {
-    const g = gradientFor('unknown_colormap_xyz');
-    expect(g).toContain('#000000');
-    expect(g).toContain('#ffffff');
+  it.each([
+    ['spectral', '#9e0142', '#5e4fa2'],
+    ['blues', '#f7fbff', '#08306b'],
+    ['ylgnbu', '#ffffd9', '#081d58'],
+    ['coolwarm', '#3a4cc0', '#b30326'],
+  ])('shows %s in the same direction as the raster', (name, low, high) => {
+    expect(gradientFor(name)).toMatch(new RegExp(`${low}.*${high}`));
+  });
+
+  it('does not invent a grayscale ramp for an unknown palette', () => {
+    expect(gradientFor('unknown_colormap_xyz')).toBeUndefined();
   });
 
   it('empty string falls back to grayscale', () => {

@@ -33,12 +33,14 @@ import { sceneSourceOf } from '../campaign/scenes';
 import { sliceRaster } from '../campaign/tileUrls';
 import { probeColor } from '../map/compose';
 import {
-  collectSeriesLabels,
-  getOptimalMonthLabels,
+  prepareSeries,
   parseSeriesDate,
+  timeBounds,
+  formatDateLabel,
+  monthTicks,
+  calculateLabelInterval,
 } from '../panels/Timeseries/chartData';
 import { timeSeriesCache } from '../panels/Timeseries/cache';
-import { savitzkyGolay } from '../panels/Timeseries/smoothing';
 import { DEFAULT_TIMESERIES_CHART } from '../stores/prefs';
 import { metersPerPixel, packView, type CellRect } from './pack';
 import { lonLatToPixel } from './probe';
@@ -535,41 +537,18 @@ async function drawChart(
   const data = await Promise.all(
     points.map(async (point) => (await timeSeriesCache.get(campaign.id, ids, point)) ?? {})
   );
-  const times = collectSeriesLabels(ids, ...data);
-  const timestamps = times.map(parseSeriesDate);
-  if (timestamps.some((time) => !Number.isFinite(time))) {
-    throw new Error('Invalid time-series observation date');
-  }
-  const minTime = timestamps.length ? Math.min(...timestamps) : undefined;
-  const maxTime = timestamps.length ? Math.max(...timestamps) : undefined;
-  const tickTimes = minTime === undefined ? [] : [minTime];
-  if (minTime !== undefined && maxTime !== undefined) {
-    const month = new Date(minTime);
-    month.setUTCDate(1);
-    month.setUTCHours(0, 0, 0, 0);
-    month.setUTCMonth(month.getUTCMonth() + 1);
-    for (; month.getTime() <= maxTime; month.setUTCMonth(month.getUTCMonth() + 1)) {
-      tickTimes.push(month.getTime());
-    }
-  }
-  const tickDates = tickTimes.map((time) =>
-    new Date(time).toISOString().slice(0, 10).replaceAll('-', '')
-  );
-  const tickLabels = new Map(
-    getOptimalMonthLabels(tickDates).map(({ index, label }) => [tickTimes[index], label])
-  );
   const { smoothing } = DEFAULT_TIMESERIES_CHART;
+  const removeCloudy = cell.remove_cloudy ?? DEFAULT_TIMESERIES_CHART.removeCloudy;
   // One line per series at the task, then the same per probe, each in its marker's colour.
   const lines = points.flatMap((_, p) =>
     ids.map((id, i) => {
       const series = campaign.time_series.find((t) => t.id === id);
       const name = series?.name ?? `Series ${id}`;
       const point = p === 0 ? (nearby ? 'nearby' : 'task') : `P${p}`;
-      const byTime = new Map((data[p][id] ?? []).map((row) => [row.time, row]));
-      const raw = times.map((time) => {
-        const row = byTime.get(time);
-        return !row || (cell.remove_cloudy && row.cloud === 1) ? null : row.values;
-      });
+      const rows = data[p][id] ?? [];
+      if (rows.some((row) => !Number.isFinite(parseSeriesDate(row.time)))) {
+        throw new Error('Invalid time-series observation date');
+      }
       return {
         id,
         series,
@@ -577,12 +556,13 @@ async function drawChart(
         label: lineLabel(name, point, ids.length, probes.length),
         color: p === 0 ? SERIES_COLORS[i % SERIES_COLORS.length] : probeColor(p - 1),
         dash: p === 0 ? [] : SERIES_DASHES[i % SERIES_DASHES.length],
-        raw,
-        cloudy: times.map((time) => byTime.get(time)?.cloud === 1),
-        shown: cell.smoothed ? savitzkyGolay(raw, smoothing.window, smoothing.order) : raw,
+        samples: prepareSeries(rows, removeCloudy, cell.smoothed ? smoothing : undefined),
       };
     })
   );
+  const bounds = timeBounds(lines.map((line) => line.samples));
+  const tickTimes = bounds ? monthTicks(bounds.min, bounds.max) : [];
+  const interval = calculateLabelInterval(tickTimes.length);
 
   const canvas = document.createElement('canvas');
   canvas.width = rect.width;
@@ -594,17 +574,18 @@ async function drawChart(
     type: 'line',
     data: {
       datasets: lines.map((line) => {
-        const pointColors = line.cloudy.map((cloudy) => (cloudy ? CLOUDY_DOT_COLOR : line.color));
+        const pointColors = line.samples.map(({ cloudy }) =>
+          cloudy ? CLOUDY_DOT_COLOR : line.color
+        );
         return {
           label: line.label,
-          data: line.shown.map((y, i) => ({ x: timestamps[i], y })),
+          data: line.samples,
           borderDash: line.dash,
           borderColor: line.color,
           backgroundColor: line.color,
           pointBackgroundColor: pointColors,
           pointBorderColor: pointColors,
-          pointRadius: line.raw.map((value) => (value == null ? 0 : 2)),
-          spanGaps: true,
+          pointRadius: 2,
         };
       }),
     },
@@ -617,14 +598,13 @@ async function drawChart(
       scales: {
         x: {
           type: 'linear',
-          min: minTime === maxTime && minTime !== undefined ? minTime - 43_200_000 : minTime,
-          max: minTime === maxTime && maxTime !== undefined ? maxTime + 43_200_000 : maxTime,
+          ...bounds,
           afterBuildTicks(scale) {
             scale.ticks = tickTimes.map((value) => ({ value }));
           },
           ticks: {
             autoSkip: false,
-            callback: (value) => tickLabels.get(Number(value)) ?? '',
+            callback: (value, i) => (i % interval === 0 ? formatDateLabel(Number(value)) : ''),
           },
         },
       },
@@ -655,8 +635,10 @@ async function drawChart(
           : 'polygonSample' in points[0]
             ? 'time series (point sampled inside task polygon)'
             : 'time series',
-        cell.remove_cloudy ? 'cloudy removed' : 'grey dots cloudy',
+        removeCloudy ? 'cloudy removed' : 'grey dots cloudy',
       ]
+        .concat('daily UTC median per pixel, clear readings preferred')
+        .concat('type' in points[0] && probes.length ? ['probes are point samples'] : [])
         .concat(cell.smoothed ? ['smoothed'] : [])
         .join(', '),
       series: lines.map((line) => ({
@@ -665,12 +647,9 @@ async function drawChart(
         index: line.series?.ts_type,
         ...(probes.length ? { point: line.point } : {}),
         columns,
-        rows: times.flatMap((time, t) => {
-          const value = line.raw[t];
-          if (value == null) return [];
-          const row = [time.slice(0, 10), round(value), line.cloudy[t] ? 1 : 0];
-          const smooth = line.shown[t];
-          return [cell.smoothed && smooth != null ? [...row, round(smooth)] : row];
+        rows: line.samples.map(({ x, raw, cloudy, y }) => {
+          const row = [new Date(x).toISOString().slice(0, 10), round(raw), cloudy ? 1 : 0];
+          return cell.smoothed ? [...row, round(y)] : row;
         }),
       })),
     },

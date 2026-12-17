@@ -60,7 +60,7 @@ export function SelectionControls() {
           type="button"
           data-testid="edit-confirm-btn"
           disabled={busy}
-          onClick={() => void commitEdit(selection)}
+          onClick={() => void commitEdit()}
           title={t('selection.confirm')}
           className={`${buttonClass} bg-green-500 hover:bg-green-600`}
         >
@@ -72,7 +72,7 @@ export function SelectionControls() {
           type="button"
           data-testid="edit-delete-btn"
           disabled={busy}
-          onClick={() => void deleteSelection(selection)}
+          onClick={() => void deleteSelection()}
           title={
             selection.length > 1
               ? t('selection.deleteMany', { count: selection.length })

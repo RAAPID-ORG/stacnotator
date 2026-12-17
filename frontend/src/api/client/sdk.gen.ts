@@ -919,6 +919,22 @@ export const getAnnotationFacets = <ThrowOnError extends boolean = false>(option
 });
 
 /**
+ * Get Annotation Tile
+ *
+ * Return one Mapbox Vector Tile of a campaign's annotations.
+ *
+ * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
+ * styles by label and fetches full geometry by id when a feature is edited.
+ * ``include_tasks=false`` leaves out annotations made from a task; it is part
+ * of the URL, so the two variants never share a cache entry.
+ */
+export const getAnnotationTile = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationTileData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationTileResponses, GetAnnotationTileErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf',
+    ...options
+});
+
+/**
  * Get Annotation Ids In Bbox
  *
  * Return ids and revisions of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
@@ -965,22 +981,6 @@ export const getAnnotationsExtent = <ThrowOnError extends boolean = false>(optio
 export const getAnnotationDensity = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationDensityData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationDensityResponses, GetAnnotationDensityErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/campaigns/{campaign_id}/annotations/density',
-    ...options
-});
-
-/**
- * Get Annotation Tile
- *
- * Return one Mapbox Vector Tile of a campaign's annotations.
- *
- * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
- * styles by label and fetches full geometry by id when a feature is edited.
- * ``include_tasks=false`` leaves out annotations made from a task; it is part
- * of the URL, so the two variants never share a cache entry.
- */
-export const getAnnotationTile = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationTileData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationTileResponses, GetAnnotationTileErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf',
     ...options
 });
 
@@ -1269,7 +1269,7 @@ export const exportTaskAssignments = <ThrowOnError extends boolean = false>(opti
  * Import task assignments from a CSV (campaign admins only).
  *
  * Expects the `assignments.csv` layout from the export: `annotation_number`,
- * `assignees`, and `reviewers` columns (usernames separated by commas or semicolons). Every username
+ * `assignees`, and `reviewers` columns (comma-separated usernames). Every username
  * must belong to an existing member of this campaign or the whole import is
  * rejected. Listed tasks have their assignments replaced; other tasks are
  * left untouched.
@@ -1344,7 +1344,7 @@ export const renameTimeseriesWindow = <ThrowOnError extends boolean = false>(opt
 /**
  * Get Timeseries Data
  *
- * A series' values at a point, fetched from its provider.
+ * Daily UTC median index at a point, using clear readings when available.
  */
 export const getTimeseriesData = <ThrowOnError extends boolean = false>(options: Options<GetTimeseriesDataData, ThrowOnError>) => (options.client ?? client).get<GetTimeseriesDataResponses, GetTimeseriesDataErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1355,9 +1355,8 @@ export const getTimeseriesData = <ThrowOnError extends boolean = false>(options:
 /**
  * Get Zonal Timeseries Data
  *
- * A series' per-image mean over a polygon. Each point is the mean of the index
- * over the polygon's clear pixels (cloud 0), or over all its pixels when every one
- * is cloudy (cloud 1); images with no unmasked pixel in the polygon are left out.
+ * Mean of the daily UTC per-pixel index medians over a polygon. Only clear
+ * pixels contribute unless none are clear (cloud 1). Days without data are omitted.
  */
 export const getZonalTimeseriesData = <ThrowOnError extends boolean = false>(options: Options<GetZonalTimeseriesDataData, ThrowOnError>) => (options.client ?? client).post<GetZonalTimeseriesDataResponses, GetZonalTimeseriesDataErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
