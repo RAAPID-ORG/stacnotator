@@ -6,7 +6,6 @@ from uuid import UUID
 from fastapi import Depends, Header, HTTPException, Response
 from fastapi.encoders import jsonable_encoder
 from geoalchemy2.shape import to_shape
-from shapely import from_wkb
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -41,16 +40,10 @@ def snapshot(annotation: Annotation) -> dict:
     return encoded
 
 
-def capture(db: Session, campaign: Campaign, annotations: list[Annotation]) -> list[dict] | None:
+def capture(db: Session, annotations: list[Annotation]) -> list[dict] | None:
     if not isinstance(db.info.get("annotation_history_response"), Response):
         return None
-    before = [snapshot(annotation) for annotation in annotations]
-    if before:
-        # Imported classifications can legitimately differ from the label's drawing type.
-        types = {label["id"]: label.get("geometry_type", "polygon") for label in campaign.labels}
-        for row in before:
-            row["_drawing_type"] = types.get(row["label_id"])
-    return before
+    return [snapshot(annotation) for annotation in annotations]
 
 
 def record(
@@ -76,9 +69,7 @@ def record(
 def comparable(snapshots: list[dict]) -> dict[int, dict]:
     # Replaying stamps a fresh updated_at so the sync poll sees the restored rows.
     return {
-        row["id"]: {
-            key: value for key, value in row.items() if key not in ("updated_at", "_drawing_type")
-        }
+        row["id"]: {key: value for key, value in row.items() if key != "updated_at"}
         for row in snapshots
     }
 
@@ -117,8 +108,7 @@ def replay(
             .with_for_update()
         ).all()
     )
-    expected_by_id = comparable(expected)
-    if comparable([snapshot(row) for row in current]) != expected_by_id:
+    if comparable([snapshot(row) for row in current]) != comparable(expected):
         raise HTTPException(
             status_code=409,
             detail="These annotations have changed since this action. Undo/redo was not applied.",
@@ -129,7 +119,6 @@ def replay(
             **{
                 key: UUID(value) if key == "created_by_user_id" else value
                 for key, value in row.items()
-                if key != "_drawing_type"
             }
         )
         for row in desired
@@ -149,9 +138,7 @@ def replay(
     }
     if tasks.keys() != task_ids:
         raise HTTPException(status_code=409, detail="A task used by this action no longer exists")
-    for row, saved in zip(restored, desired, strict=True):
-        if row.label_id is not None:
-            service.validate_label_id(campaign, row.label_id)
+    for row in restored:
         if row.task_id is not None:
             require_task_access(db, campaign, tasks[row.task_id], user_id)
             try:
@@ -162,19 +149,8 @@ def replay(
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
             service._require_drawing_access(db, campaign, user_id, {row.output_of_task_id})
-            previous = expected_by_id.get(row.id)
-            if row.label_id is not None and (
-                previous is None
-                or previous["label_id"] != row.label_id
-                or previous["geometry"] != saved["geometry"]
-            ):
-                service.validate_shape_label(
-                    campaign,
-                    row.label_id,
-                    from_wkb(saved["geometry"]).geom_type,
-                    status_code=409,
-                    previous_drawing_type=saved.get("_drawing_type"),
-                )
+        if row.label_id is not None:
+            service.validate_label_id(campaign, row.label_id)
         service.validate_annotation_form_values(
             campaign, row.form_values, enforce_required=row.label_id is not None
         )

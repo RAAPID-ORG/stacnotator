@@ -191,9 +191,9 @@ uvx --from "stacnotator-sdk[api] @ git+https://github.com/RAAPID-ORG/stacnotator
   back to the model to correct.
 - **First look.** `--first-look views.json` sets the 1-4 views every task opens with (the
   view syntax of `get_views`); without it, the built-in overview.
-- **Missing imagery.** Failed views and missing tiles flag a label for review, including
-  follow-up requests. The model can ask for another view. If it tries to label without
-  receiving any images, the runner records a skip instead.
+- **Missing imagery.** Failed views and missing tiles flag a label for review until
+  the same view succeeds on retry. Other views don't clear that warning. If the model
+  tries to label without receiving any images, the runner records a skip instead.
 - **Content filters.** When the API refuses a turn's images (Azure does for some scenes),
   the turn is sent again without them and the label is flagged for review; when it refuses
   even that, the task is skipped with the reason.

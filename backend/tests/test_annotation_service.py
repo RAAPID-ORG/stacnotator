@@ -64,7 +64,6 @@ def _make_campaign(label_ids=(1, 2, 3, 4, 5, 6, 7)):
     """
     campaign = MagicMock()
     campaign.label_names = {lid: f"Label {lid}" for lid in label_ids}
-    campaign.labels = [{"id": lid, "geometry_type": "point"} for lid in label_ids]
     campaign.labelling_policy = default_labelling_policy().model_dump(mode="json")
     campaign.is_public = False
     return campaign
@@ -83,7 +82,6 @@ def _make_annotation(ann_id=1, task_id=1, campaign_id=1, user_id=None, label_id=
     ann = MagicMock(spec=Annotation)
     ann.id = ann_id
     ann.task_id = task_id
-    ann.geometry = WKTElement("POINT(1 2)", srid=4326)
     ann.output_of_task_id = None
     ann.campaign_id = campaign_id
     ann.created_by_user_id = user_id or uuid4()
@@ -499,41 +497,6 @@ class TestUpdateAnnotation:
         assert existing.label_id == 2
         db.commit.assert_called_once()
 
-    @pytest.mark.parametrize(
-        "update",
-        [AnnotationUpdate(label_id=2), AnnotationUpdate(geometry_wkt="LINESTRING(0 0,1 1)")],
-    )
-    def test_shape_edits_check_the_resulting_label_and_geometry(self, update):
-        db = _mock_db()
-        existing = _make_annotation(task_id=None)
-        db.execute.return_value.scalar_one_or_none.return_value = existing
-        campaign = _make_campaign()
-        campaign.labels[1]["geometry_type"] = "polygon"
-        with pytest.raises(HTTPException) as exc:
-            update_annotation(db, 1, update, existing.created_by_user_id, campaign=campaign)
-        assert exc.value.status_code == 400
-        assert "requires" in exc.value.detail
-        db.commit.assert_not_called()
-
-    @pytest.mark.parametrize(
-        ("kind", "wkt"),
-        [("point", "MULTIPOINT((0 0),(1 1))"), ("line", "MULTILINESTRING((0 0,1 1))")],
-    )
-    def test_shape_edits_accept_matching_multipart_geometry(self, kind, wkt):
-        db = _mock_db()
-        existing = _make_annotation(task_id=None)
-        db.execute.return_value.scalar_one_or_none.return_value = existing
-        campaign = _make_campaign()
-        campaign.labels[0]["geometry_type"] = kind
-        update_annotation(
-            db,
-            1,
-            AnnotationUpdate(geometry_wkt=wkt),
-            existing.created_by_user_id,
-            campaign=campaign,
-        )
-        db.commit.assert_called_once()
-
     def test_update_geometry_replaces_the_rows_own(self):
         db = _mock_db()
         user_id = uuid4()
@@ -546,9 +509,7 @@ class TestUpdateAnnotation:
             geometry_wkt="POLYGON((0 0,1 0,1 1,0 1,0 0))",
             is_authoritative=None,
         )
-        campaign = _make_campaign()
-        campaign.labels[0]["geometry_type"] = "polygon"
-        update_annotation(db, 5, payload, user_id, campaign=campaign)
+        update_annotation(db, 5, payload, user_id, campaign=_make_campaign())
 
         assert existing.geometry.data == "POLYGON((0 0,1 0,1 1,0 1,0 0))"
 
@@ -570,9 +531,7 @@ class TestUpdateAnnotation:
             is_authoritative=None,
             imagery_slice_id=99,
         )
-        campaign = _make_campaign()
-        campaign.labels[0]["geometry_type"] = "polygon"
-        update_annotation(db, 5, payload, uuid4(), campaign=campaign)
+        update_annotation(db, 5, payload, uuid4(), campaign=_make_campaign())
 
         assert existing.imagery_slice_id == 99
         assert existing.imagery_source_name == "New Source"
@@ -1836,7 +1795,6 @@ class TestCreateAnnotationsFromGeojson:
         return SimpleNamespace(
             id=1,
             label_names={int(k): v["name"] for k, v in labels.items()},
-            labels=[{"id": int(k), "geometry_type": "point"} for k in labels],
             form_fields=form_fields or [],
         )
 
@@ -1870,15 +1828,6 @@ class TestCreateAnnotationsFromGeojson:
         assert all(r["task_id"] is None for r in annotation_records)
         assert all(r["created_by_user_id"] == user_id for r in annotation_records)
         assert all(r["campaign_id"] == 1 for r in annotation_records)
-
-    def test_import_keeps_geometry_independent_of_drawing_type(self):
-        db = MagicMock()
-        campaign = self._campaign()
-        campaign.labels[0]["geometry_type"] = "polygon"
-        polygon = {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}
-        contents = self._fc([self._feature(1), self._feature(2, geom=polygon)])
-        assert create_annotations_from_geojson(db, campaign, contents, uuid4()) == 2
-        assert [r["label_id"] for r in db.execute.call_args.args[1]] == [1, 2]
 
     def test_rejects_missing_label(self):
         db = MagicMock()

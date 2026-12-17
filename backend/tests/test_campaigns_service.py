@@ -959,21 +959,18 @@ class TestUpdateCampaignFormFields:
         db.commit.assert_called_once()
         db.scalars.assert_not_called()  # no shape change, no removal -> no annotation lookup
 
-    def test_removing_a_field_drops_it_and_strips_its_stored_answers(self):
+    def test_removing_an_answered_field_rejects_the_entire_change(self):
         db = _mock_db()
         campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
         self._answered(db, "1")
 
-        with patch("src.campaigns.service.get_campaign_full"):
+        with pytest.raises(HTTPException) as error:
             _save_form_fields(db, campaign, [TextFormField(id=2, type="text", title="Notes")])
 
-        assert [f["id"] for f in campaign.form_fields] == [2]
-        db.execute.assert_called_once()
-        sql = _compile(db.execute.call_args[0][0])
-        # Discards only the removed field's key (leaving answers to surviving
-        # fields intact), and only within this campaign.
-        assert "form_values - CAST(ARRAY['1'] AS TEXT[])" in sql
-        assert "campaign_id = 1" in sql
+        assert error.value.status_code == 409
+        assert campaign.form_fields == [self.CATEGORY_FIELD]
+        db.execute.assert_not_called()
+        db.commit.assert_not_called()
 
     def test_removing_a_field_nobody_answered_strips_nothing(self):
         db = _mock_db()
@@ -993,20 +990,6 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [self._category(title="Crop type")])
 
         db.execute.assert_not_called()
-
-    def test_removing_several_fields_strips_them_in_one_statement(self):
-        db = _mock_db()
-        second = {**self.CATEGORY_FIELD, "id": 7, "title": "Notes"}
-        campaign = self._campaign(db, [dict(self.CATEGORY_FIELD), second])
-        self._answered(db, "1", "7")
-
-        with patch("src.campaigns.service.get_campaign_full"):
-            _save_form_fields(db, campaign, [])
-
-        db.execute.assert_called_once()
-        assert "form_values - CAST(ARRAY['1', '7'] AS TEXT[])" in _compile(
-            db.execute.call_args[0][0]
-        )
 
     def test_a_rejected_reshape_strips_nothing(self):
         # The 409 must abort before any answer is discarded.

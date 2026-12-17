@@ -12,7 +12,6 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
-from geoalchemy2.elements import WKTElement
 
 from src.annotation.schemas import AnnotationCreate, AnnotationUpdate, TaskAnswerCreate
 from src.annotation.service import (
@@ -44,7 +43,6 @@ def _campaign(form_fields=None, *, campaign_id=1, is_public=False):
     campaign.id = campaign_id
     campaign.is_public = is_public
     campaign.label_names = {1: "Forest", 2: "Water"}
-    campaign.labels = [{"id": i, "geometry_type": "point"} for i in (1, 2)]
     campaign.labelling_policy = make_policy(
         explore=PolicyAudience(kinds=["members"]),
         unassigned_tasks=PolicyAudience(kinds=["members"]),
@@ -359,7 +357,6 @@ class TestUpdateAnnotationFormValuesWiring:
         existing.output_of_task_id = None
         existing.task_id = None
         existing.label_id = None
-        existing.geometry = WKTElement("POINT(1 2)", srid=4326)
         author = uuid4()
         existing.created_by_user_id = author
         existing.form_values = None
@@ -379,7 +376,6 @@ class TestUpdateAnnotationFormValuesWiring:
         existing.output_of_task_id = None
         existing.task_id = None
         existing.label_id = None
-        existing.geometry = WKTElement("POINT(1 2)", srid=4326)
         author = uuid4()
         existing.created_by_user_id = author
         existing.form_values = {"1": 1}

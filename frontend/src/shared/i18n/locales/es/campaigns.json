@@ -157,7 +157,8 @@
     "banners": {
       "registering": "<strong>Registro de mosaicos en curso...</strong> Se están registrando las imágenes de teselas desde el catálogo STAC.",
       "embedding": "<strong>Generación de embeddings en curso...</strong> Se están calculando los embeddings satelitales para el área de la campaña. Puedes configurar otros ajustes mientras esperas.",
-      "registrationFailed": "<strong>Fallaron algunos registros de mosaicos.</strong> La campaña se puede usar, pero pueden faltar algunas teselas. Revisa la pestaña Imágenes para volver a registrar colecciones concretas.",
+      "refreshing": "<strong>Actualizando imágenes...</strong> Se buscan imágenes más recientes en la fuente.",
+      "registrationFailed": "<strong>No se pudieron registrar o actualizar algunas imágenes.</strong> Las imágenes existentes siguen disponibles, pero pueden faltar teselas o estar desactualizadas. Revisa los errores y vuelve a intentarlo en la pestaña Imágenes.",
       "showErrors_one": "Mostrar {{count}} error",
       "showErrors_many": "Mostrar {{count}} errores",
       "showErrors_other": "Mostrar {{count}} errores",
@@ -748,9 +749,9 @@
       "title_one": "¿Eliminar el campo del formulario?",
       "title_many": "¿Eliminar {{count}} campos del formulario?",
       "title_other": "¿Eliminar {{count}} campos del formulario?",
-      "description_one": "Al guardar se elimina {{names}} y, de forma permanente, todas las respuestas que los anotadores registraron para él en todas las anotaciones de esta campaña. Esto no se puede deshacer.",
-      "description_many": "Al guardar se eliminan {{names}} y, de forma permanente, todas las respuestas que los anotadores registraron para ellos en todas las anotaciones de esta campaña. Esto no se puede deshacer.",
-      "description_other": "Al guardar se eliminan {{names}} y, de forma permanente, todas las respuestas que los anotadores registraron para ellos en todas las anotaciones de esta campaña. Esto no se puede deshacer.",
+      "description_one": "Al guardar se elimina de forma permanente el campo sin respuestas {{names}}.",
+      "description_many": "Al guardar se eliminan de forma permanente estos campos sin respuestas: {{names}}.",
+      "description_other": "Al guardar se eliminan de forma permanente estos campos sin respuestas: {{names}}.",
       "confirm": "Eliminar y guardar"
     },
     "editFields": {
@@ -803,7 +804,7 @@
     },
     "formFields": {
       "title": "Campos de formulario personalizados",
-      "description": "Preguntas adicionales que los anotadores responden en cada anotación. Puedes añadir campos nuevos y editar los existentes; editar requiere confirmación porque cambia cómo se muestran las respuestas anteriores. Eliminar un campo también elimina todas las respuestas registradas para él, así que pide confirmación. El tipo o las opciones de un campo solo pueden cambiar mientras aún no tenga respuestas.",
+      "description": "Puedes añadir preguntas y editar cómo se muestran en las anotaciones existentes. Si hay respuestas guardadas o que se pueden recuperar al deshacer o rehacer, no puedes eliminar la pregunta, cambiar su tipo ni quitar opciones guardadas.",
       "save": "Guardar campos"
     },
     "policy": {

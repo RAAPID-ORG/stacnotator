@@ -20,7 +20,7 @@ from src.campaigns.schemas import (
     CampaignUpdate,
 )
 from src.database import get_db, release
-from src.imagery.registration import REGISTRATION_RUN, renew_expiring_mpc_mosaics
+from src.imagery.registration import REFRESH_RUN, REGISTRATION_RUN, renew_expiring_mpc_mosaics
 from src.layers import LayerOwner
 from src.projects.dependencies import require_project_admin
 from src.projects.models import Project
@@ -70,12 +70,11 @@ def list_all_campaigns(
 def _recover_stale_registration(db: Session, campaign: Campaign) -> None:
     """The UI polls while a campaign is "registering"; recover here if the run's worker
     died, so the user is unblocked without waiting for a restart."""
-    if "registering" in (
-        campaign.registration_status,
-        campaign.embedding_status,
-    ) and background.fail_stale_status_runs(
-        db, (REGISTRATION_RUN, EMBEDDING_RUN), row_id=campaign.id
-    ):
+    imagery_run = REFRESH_RUN if campaign.registration_status == "refreshing" else REGISTRATION_RUN
+    if (
+        campaign.registration_status == imagery_run.active_status
+        or campaign.embedding_status == "registering"
+    ) and background.fail_stale_status_runs(db, (imagery_run, EMBEDDING_RUN), row_id=campaign.id):
         db.commit()
         db.expire_all()
 
@@ -229,11 +228,19 @@ def update_campaign(
     campaign: Campaign = Depends(require_campaign_admin),
     user: User = Depends(require_authenticated_user),
 ):
-    """Change any of the campaign's settings; only the fields sent change. Labels
-    keep their ids and cannot be removed, a removed form field takes its answers
-    with it, the task output is fixed once tasks are worked, 'anyone' audiences
+    """Change only the settings sent. Include expected_labels or expected_form_fields
+    when replacing either list. Labels cannot be removed. Answered fields and their
+    saved options cannot be removed while answers exist or can be restored.
+    The task output is fixed once tasks are worked, 'anyone' audiences
     need a public campaign, a new area registers the imagery again and a new
     embedding year fetches embeddings again."""
+    if (req.labels is not None and req.expected_labels is None) or (
+        req.form_fields is not None and req.expected_form_fields is None
+    ):
+        raise HTTPException(
+            status_code=428,
+            detail="Include the original list as expected_labels or expected_form_fields for each list you replace.",
+        )
     return _campaign_out(service.update_campaign(db, campaign, req), db, user)
 
 

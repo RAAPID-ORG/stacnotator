@@ -135,18 +135,22 @@ def _split(output: list[str | Image]) -> tuple[dict[str, Any], list[bytes]]:
     return payload, [cast(bytes, image.data) for image in output[1:] if isinstance(image, Image)]
 
 
-def _view_flags(payload: dict[str, Any]) -> list[str]:
-    views = payload.get("views", [])
-    flags = ["one or more views failed"] if any("error" in view for view in views) else []
-    missing = [
-        cell.get("label", f"#{cell.get('i')}")
-        for view in views
-        for cell in view.get("meta", {}).get("cells", [])
-        if cell.get("tiles_missing") or cell.get("warning")
-    ]
-    if missing:
-        flags.append("imagery missing for: " + ", ".join(missing))
-    return flags
+def _update_view_flags(flags: dict[str, str], payload: dict[str, Any]) -> None:
+    for view in payload.get("views", []):
+        meta = view.get("meta", {})
+        probes = [(p["lon"], p["lat"]) for p in meta.get("probes", [])]
+        key = json.dumps([view.get("view", view), probes], sort_keys=True)
+        missing = [
+            cell.get("label", f"#{cell.get('i')}")
+            for cell in meta.get("cells", [])
+            if cell.get("tiles_missing") or cell.get("warning")
+        ]
+        if "error" in view:
+            flags[key] = "one or more views failed"
+        elif missing:
+            flags[key] = "imagery missing for: " + ", ".join(missing)
+        elif "image" in view:
+            flags.pop(key, None)
 
 
 def tool_specs(server_tools: list[Any]) -> list[ToolSpec]:
@@ -214,9 +218,10 @@ class Labeller:
             f"Task {task['task_id']} (sample {task.get('annotation_number')}), "
             f"lat {task['lat']}, lon {task['lon']}. First look:\n{json.dumps(payload)}"
         )
-        flags = _view_flags(payload)
+        flags: dict[str, str] = {}
+        _update_view_flags(flags, payload)
         if flags:
-            text += "\n\n" + "; ".join(flags) + ". Request another view if needed."
+            text += "\n\n" + "; ".join(flags.values()) + ". Request another view if needed."
         try:
             return await self._session(agent_id, task["task_id"], UserTurn(text, images), flags)
         except ContentBlockedError as exc:
@@ -225,7 +230,7 @@ class Labeller:
             return Answer({"label_id": None, "comment": comment})
 
     async def _session(
-        self, agent_id: str, task_id: int, opening: UserTurn, flags: list[str]
+        self, agent_id: str, task_id: int, opening: UserTurn, flags: dict[str, str]
     ) -> Answer:
         session = self._model.session(self._instructions, self._tools)
         items: list[UserTurn | ToolResult] = [opening]
@@ -236,19 +241,22 @@ class Labeller:
             reply, withheld = await _send(session, items, FINISH_TOOLS if last else None)
             if not withheld and any(item.images for item in items):
                 saw_images = True
-            if withheld and WITHHELD_FLAG not in flags:
-                flags.append(WITHHELD_FLAG)
+            if withheld:
+                flags["withheld"] = WITHHELD_FLAG
             tokens = [tokens[0] + reply.input_tokens, tokens[1] + reply.output_tokens]
             if not reply.tool_calls:
                 items = [UserTurn("Answer only through the tools: ask for views, or finish.")]
                 continue
             results: list[UserTurn | ToolResult] = []
+            # A submission cannot rely on images requested in the same reply.
+            prior_flags = flags.copy()
             for call in reply.tool_calls:
                 if call.name == "submit_label" and not saw_images:
                     comment = "Skipped: no images were delivered to the model."
                     await agent_mcp.skip_task(agent_id, task_id, comment)
                     return Answer({"label_id": None, "comment": comment}, turn, *tokens)
-                result, answer = await self._run_tool(agent_id, task_id, call, flags)
+                warnings = prior_flags | flags if call.name == "submit_label" else flags
+                result, answer = await self._run_tool(agent_id, task_id, call, warnings)
                 if answer is not None:
                     return replace(
                         answer, turns=turn, input_tokens=tokens[0], output_tokens=tokens[1]
@@ -258,7 +266,7 @@ class Labeller:
         raise LabellingError(f"no label for task {task_id} in {self._max_turns} turns")
 
     async def _run_tool(
-        self, agent_id: str, task_id: int, call: ToolCall, flags: list[str]
+        self, agent_id: str, task_id: int, call: ToolCall, flags: dict[str, str]
     ) -> tuple[ToolResult, Answer | None]:
         if call.name not in TOOLS:
             return ToolResult(call.call_id, f"Error: there is no tool {call.name}."), None
@@ -270,19 +278,24 @@ class Labeller:
                 arguments.get("flag_comment") if arguments.get("flagged_for_review") else None
             ]
             arguments["flagged_for_review"] = True
-            arguments["flag_comment"] = "; ".join(filter(None, [*comments, *dict.fromkeys(flags)]))
+            arguments["flag_comment"] = "; ".join(
+                filter(None, [*comments, *dict.fromkeys(flags.values())])
+            )
+        request = json.dumps([call.name, arguments], sort_keys=True)
         try:
             output = await TOOLS[call.name](agent_id, task_id, **arguments)
         except (ToolError, TypeError) as exc:
             if call.name not in FINISH_TOOLS:
-                flags.append(f"{call.name} failed")
+                flags[request] = f"{call.name} failed"
             return ToolResult(call.call_id, f"Error: {exc}"), None
         if call.name in FINISH_TOOLS:
             if call.name == "skip_task":
                 arguments["label_id"] = None
             return ToolResult(call.call_id, output), Answer(arguments)
         payload, images = _split(output)
-        flags.extend(_view_flags(payload))
+        if images:
+            flags.pop(request, None)
+        _update_view_flags(flags, payload)
         return ToolResult(call.call_id, json.dumps(payload), images), None
 
     def _name(self, label_id: int | None) -> str:

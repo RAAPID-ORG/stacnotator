@@ -613,9 +613,10 @@ export const getCampaign = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Update Campaign
  *
- * Change any of the campaign's settings; only the fields sent change. Labels
- * keep their ids and cannot be removed, a removed form field takes its answers
- * with it, the task output is fixed once tasks are worked, 'anyone' audiences
+ * Change only the settings sent. Include expected_labels or expected_form_fields
+ * when replacing either list. Labels cannot be removed. Answered fields and their
+ * saved options cannot be removed while answers exist or can be restored.
+ * The task output is fixed once tasks are worked, 'anyone' audiences
  * need a public campaign, a new area registers the imagery again and a new
  * embedding year fetches embeddings again.
  */
@@ -1444,8 +1445,7 @@ export const saveCanvasLayout = <ThrowOnError extends boolean = false>(options: 
 /**
  * Refresh Source Imagery
  *
- * Re-run every STAC search this source was built from and re-ingest what
- * comes back, so a season that has moved on picks up its newer imagery.
+ * Re-register Planetary Computer searches and refresh ingest-enabled hosted imagery.
  *
  * Validated synchronously, then the slow per-slice tiler calls run in the
  * background.
