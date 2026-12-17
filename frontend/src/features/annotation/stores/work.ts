@@ -435,7 +435,12 @@ export const useWorkStore = create<WorkState>((set, get) => {
     closeSliceComment: () => set({ commenting: null }),
     beginSelection: () => {
       const pendingSelection = {};
-      set({ pendingSelection, edit: null, selection: [], selectionAnchor: null });
+      set((s) => ({
+        pendingSelection,
+        edit: null,
+        selection: s.selection.length ? [] : s.selection,
+        selectionAnchor: null,
+      }));
       return pendingSelection;
     },
     setSelection: (selection, selectionAnchor) =>
@@ -765,7 +770,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
       set((s) =>
         s.pendingSelection || s.edit || s.selection.length > 0
           ? { pendingSelection: null, edit: null, selection: [], selectionAnchor: null }
-          : {}
+          : s
       ),
 
     saveSliceComment: async (comment) => {

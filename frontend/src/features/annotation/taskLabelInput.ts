@@ -4,19 +4,21 @@ import { campaignState } from './stores/campaign';
 import { currentTask, useTasksStore } from './stores/tasks';
 import { useWorkStore } from './stores/work';
 
-let digits = '';
-let cancel: (() => void) | undefined;
+let pending: { taskId: number; digit: string; timer: ReturnType<typeof setTimeout> } | undefined;
 
 export function clearDigitBuffer(): void {
-  cancel?.();
-  cancel = undefined;
-  digits = '';
+  clearTimeout(pending?.timer);
+  pending = undefined;
 }
 
 export function commitDigits(): void {
-  if (!digits) return;
-  const position = Number(digits);
+  if (!pending) return;
+  const { taskId, digit } = pending;
   clearDigitBuffer();
+  if (currentTask()?.id === taskId) selectPosition(Number(digit));
+}
+
+function selectPosition(position: number): void {
   const { campaign, workMode } = campaignState();
   const label = campaign.settings.labels[position - 1];
   if (!label || workMode !== 'tasks' || useTasksStore.getState().isSubmitting) return;
@@ -28,21 +30,12 @@ export function commitDigits(): void {
 export function handleDigitInput(digit: string): void {
   const task = currentTask();
   if (!task || useTasksStore.getState().isSubmitting) return;
-  digits += digit;
-  if (
-    digits.length === 2 ||
-    Number(digits) * 10 > campaignState().campaign.settings.labels.length
-  ) {
-    commitDigits();
+  const first = pending?.taskId === task.id ? pending.digit : '';
+  clearDigitBuffer();
+  if (first || Number(digit) * 10 > campaignState().campaign.settings.labels.length) {
+    selectPosition(Number(first + digit));
     return;
   }
 
-  const timer = setTimeout(commitDigits, DIGIT_INPUT_TIMEOUT_MS);
-  const unsubscribe = useTasksStore.subscribe((state) => {
-    if (state.isSubmitting || currentTask()?.id !== task.id) clearDigitBuffer();
-  });
-  cancel = () => {
-    clearTimeout(timer);
-    unsubscribe();
-  };
+  pending = { taskId: task.id, digit, timer: setTimeout(commitDigits, DIGIT_INPUT_TIMEOUT_MS) };
 }

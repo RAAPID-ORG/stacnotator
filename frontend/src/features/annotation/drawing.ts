@@ -35,7 +35,7 @@ import {
 } from './stores/campaign';
 import { useImageryStore } from './stores/imagery';
 import { usePrefsStore } from './stores/prefs';
-import { currentTask, useCurrentTask } from './stores/tasks';
+import { currentTask, useTasksStore } from './stores/tasks';
 import { useWorkStore, type TaskLink } from './stores/work';
 
 const t = i18n.getFixedT(null, 'annotation');
@@ -138,10 +138,10 @@ function reportLabelOutcome(outcome: LabelOutcome): void {
 
 /** Save the dragged geometry, and nothing else: an update leaves out what it
  *  does not change, so a detail edit saved a moment ago cannot be overwritten. */
-export async function commitEdit(selection = useWorkStore.getState().selection): Promise<boolean> {
+export async function commitEdit(): Promise<boolean> {
   const work = useWorkStore.getState();
-  const edit = work.edit;
-  if (selection !== work.selection || !edit?.pending || edit.busy) return false;
+  const { edit, selection } = work;
+  if (!edit?.pending || edit.busy) return false;
 
   work.setEditBusy(true);
   try {
@@ -177,9 +177,10 @@ export async function commitEdit(selection = useWorkStore.getState().selection):
 /** Delete the selection - one annotation, or the whole box selection in a
  *  single request. Cleared before the request goes out so a second Delete
  *  cannot fire the same delete twice. */
-export async function deleteSelection(ids = useWorkStore.getState().selection): Promise<number> {
+export async function deleteSelection(): Promise<number> {
   const work = useWorkStore.getState();
-  if (ids !== work.selection || ids.length === 0 || work.edit?.busy) return 0;
+  const ids = work.selection;
+  if (ids.length === 0 || work.edit?.busy) return 0;
   work.clearEdit();
 
   const campaignId = campaignState().campaign.id;
@@ -358,10 +359,11 @@ export function useDrawingInteractions(): {
   onMapClick: ((e: MapClickEvent) => void) | undefined;
 } {
   const drawsShapes = useDrawsShapes();
-  const task = useCurrentTask();
   const inTasks = useCampaignStore((s) => s.workMode === 'tasks');
-  const drawTaskId = inTasks ? task?.id : undefined;
   const tool = useWorkStore((s) => s.tool);
+  const drawTaskId = useTasksStore((s) =>
+    inTasks && drawsShapes && tool === 'annotate' ? s.visibleTasks[s.currentIndex]?.id : undefined
+  );
   const probeMode = useWorkStore((s) => s.probeMode);
   const probeSketchVersion = useWorkStore((s) => s.probeSketchVersion);
   const selectedLabelId = useWorkStore((s) => s.selectedLabelId);
