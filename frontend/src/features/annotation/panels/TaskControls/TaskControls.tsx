@@ -88,7 +88,7 @@ export function TaskControls() {
   // offered once the campaign has computed them.
   const embeddingsActive =
     campaign.settings.embedding_year != null && campaign.embedding_status === 'ready';
-  const fields = campaign.settings.form_fields;
+  const fields = campaign.settings.form_fields.filter((f) => !f.hidden);
   const labelGroupActive = isLabelGroupActive(activeFieldIndex, fields.length);
 
   // A draw task's form holds the answers for the shape being drawn, which may
@@ -165,8 +165,15 @@ export function TaskControls() {
                   </label>
                 )}
               </div>
+              {labels
+                .filter((l) => l.hidden && l.id === selectedLabelId)
+                .map((l) => (
+                  <span key={l.id} className="text-xs text-neutral-500">
+                    {l.name}
+                  </span>
+                ))}
               <LabelGrid
-                labels={labels}
+                labels={labels.filter((l) => !l.hidden)}
                 selectedId={selectedLabelId}
                 onSelect={setSelectedLabelId}
                 disabled={isSubmitting}

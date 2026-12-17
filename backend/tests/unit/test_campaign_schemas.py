@@ -152,6 +152,7 @@ def test_settings_accept_form_fields():
     orm = settings.to_orm()
     assert orm["form_fields"] == [
         {
+            "hidden": False,
             "id": 1,
             "title": "Notes",
             "description": None,

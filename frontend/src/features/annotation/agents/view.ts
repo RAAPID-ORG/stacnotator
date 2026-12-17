@@ -1,4 +1,5 @@
 import type { CampaignOutFull } from '~/api/client';
+import { activeFormFields } from '~/features/campaigns/utils/formFields';
 import { isSceneSource } from '../campaign/scenes';
 import { packView } from './pack';
 
@@ -170,8 +171,8 @@ export function campaignContext(campaign: CampaignOutFull) {
     bbox: [settings.bbox_west, settings.bbox_south, settings.bbox_east, settings.bbox_north],
     sample_extent_meters: settings.sample_extent_meters ?? null,
     guide_markdown: settings.guide_markdown ?? null,
-    labels: settings.labels,
-    form_fields: settings.form_fields,
+    labels: settings.labels.filter((label) => !label.hidden),
+    form_fields: activeFormFields(settings.form_fields),
     imagery,
     basemaps: campaign.basemaps.map((b) => ({
       basemap_id: b.id,

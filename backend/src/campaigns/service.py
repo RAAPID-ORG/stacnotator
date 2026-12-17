@@ -3,7 +3,7 @@ from collections import Counter
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import ARRAY, Text, cast, delete, exists, func, or_, select, update
+from sqlalchemy import cast, delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -189,15 +189,30 @@ def update_campaign(db: Session, campaign: Campaign, changes: CampaignUpdate) ->
     registers the imagery again, a new embedding year fetches embeddings again."""
     sent = changes.model_fields_set
     if sent & {"labels", "form_fields"}:
-        db.refresh(campaign, ["labels", "form_fields", "retired_form_ids"], with_for_update=True)
+        db.refresh(campaign, ["labels", "form_fields"], with_for_update=True)
+        if (
+            changes.expected_labels is not None
+            and changes.expected_labels
+            != [LabelBase.model_validate(label) for label in campaign.labels]
+        ) or (
+            changes.expected_form_fields is not None
+            and changes.expected_form_fields != campaign_form_fields(campaign)
+        ):
+            raise HTTPException(
+                status_code=409, detail="Campaign definitions changed. Reload before saving."
+            )
     if "task_output" in sent and changes.task_output is not None:
         _check_task_output_change(db, campaign, changes.task_output)
     if "labels" in sent and changes.labels is not None:
-        _check_label_changes(db, campaign, changes.labels)
-        campaign.labels = [label.model_dump() for label in changes.labels]
+        labels = [label for label in changes.labels if not label.hidden]
+        _check_label_changes(db, campaign, labels)
+        campaign.labels = _keep_hidden(
+            campaign.labels, [label.model_dump() for label in labels], keep_order=True
+        )
     if "form_fields" in sent and changes.form_fields is not None:
-        _apply_form_field_changes(db, campaign, changes.form_fields)
-        campaign.form_fields = [field.model_dump() for field in changes.form_fields]
+        fields = [field for field in changes.form_fields if not field.hidden]
+        _check_form_field_changes(db, campaign, fields)
+        campaign.form_fields = _keep_hidden(campaign.form_fields, [f.model_dump() for f in fields])
     if "labelling_policy" in sent and changes.labelling_policy is not None:
         _reject_anyone_kind_if_private(changes.labelling_policy, campaign.is_public)
         campaign.labelling_policy = changes.labelling_policy.model_dump(mode="json")
@@ -271,20 +286,30 @@ def _reassigned_ids(old: dict[int, str], new: dict[int, str]) -> set[int]:
     }
 
 
+def _keep_hidden(
+    previous: list[dict], active: list[dict], *, keep_order: bool = False
+) -> list[dict]:
+    existing = {item["id"]: item for item in previous}
+    incoming = {item["id"]: item for item in active if not item.get("hidden")}
+    for key, item in incoming.items():
+        old = existing.get(key, {})
+        if old.get("hidden"):
+            raise HTTPException(status_code=409, detail=f"ID {key} is archived. Use a new ID.")
+        if "options" in item:
+            item["options"] = _keep_hidden(old.get("options", []), item["options"])
+    archived = {
+        key: {**old, "hidden": True} for key, old in existing.items() if key not in incoming
+    }
+    # Labels keep their positions because their colors depend on them.
+    if keep_order:
+        return list((existing | incoming | archived).values())
+    return [*incoming.values(), *archived.values()]
+
+
 def _check_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase]) -> None:
-    """Labels keep their ids for life, since annotations store them: renames and
-    additions are fine, removing a label or changing the geometry of one in use
-    is not."""
     existing = {label["id"]: label for label in campaign.labels}
-    removed = set(existing) - {label.id for label in labels}
-    if removed:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Removing labels is not supported (would orphan annotations). "
-                f"Missing label id(s): {sorted(removed)}"
-            ),
-        )
+    if not labels and existing:
+        raise HTTPException(status_code=400, detail="At least one active label is required")
     counts = Counter(label["id"] for label in campaign.labels)
     changed = {key for key, count in counts.items() if count > 1}
     if _reassigned_ids(
@@ -324,26 +349,19 @@ def _answered_form_field_keys(db: Session, campaign_id: int) -> set[str]:
     )
 
 
-def _apply_form_field_changes(
+def _check_form_field_changes(
     db: Session, campaign: Campaign, form_fields: list[FormField]
 ) -> None:
-    """Field ids anchor the stored answers: edit = same id, add = new id. A field
-    missing from the list goes with every answer stored for it (the caller confirms
-    that with the user). A different field type needs a new id."""
     existing = {str(f.id): f for f in campaign_form_fields(campaign)}
     incoming = {str(field.id) for field in form_fields}
-    removed = set(existing) - incoming
     added = incoming - set(existing)
-    retired = set(campaign.retired_form_ids)
-    if added & retired:
-        raise HTTPException(status_code=409, detail="Use a new ID for a removed form field")
     if _reassigned_ids(
         {field.id: field.title for field in existing.values()},
         {field.id: field.title for field in form_fields},
     ):
         raise HTTPException(status_code=409, detail="Cannot reassign form field IDs")
 
-    reshaped: list[tuple[FormField, str]] = []
+    reshaped: list[FormField] = []
     for field in form_fields:
         old = existing.get(str(field.id))
         if not old:
@@ -351,12 +369,10 @@ def _apply_form_field_changes(
         if old.type != field.type:
             raise HTTPException(status_code=409, detail="Use a new field ID to change the type")
         old_options = {option.id: option.name for option in getattr(old, "options", [])}
-        new_options = {option.id: option.name for option in getattr(field, "options", [])}
+        new_options = {
+            option.id: option.name for option in getattr(field, "options", []) if not option.hidden
+        }
         added_options = new_options.keys() - old_options.keys()
-        removed_options = old_options.keys() - new_options.keys()
-        if any(f"{field.id}:{key}" in retired for key in added_options):
-            raise HTTPException(status_code=409, detail="Use a new ID for a removed option")
-        retired.update(f"{field.id}:{key}" for key in removed_options)
         if _reassigned_ids(old_options, new_options):
             raise HTTPException(status_code=409, detail="Cannot reassign IDs between options")
         if added_options:
@@ -368,38 +384,20 @@ def _apply_form_field_changes(
                     status_code=409, detail="Stored answers already use this option ID"
                 )
         if getattr(old, "number_type", None) != getattr(field, "number_type", None):
-            reshaped.append((field, "type"))
-        elif removed_options:
-            reshaped.append((field, "options"))
+            reshaped.append(field)
 
-    answered = (
-        _answered_form_field_keys(db, campaign.id) if (reshaped or removed or added) else set()
-    )
+    answered = _answered_form_field_keys(db, campaign.id) if (reshaped or added) else set()
     if added & answered:
         raise HTTPException(status_code=409, detail="Stored answers already use this field ID")
-    for field, what in reshaped:
+    for field in reshaped:
         if str(field.id) in answered:
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"Cannot change the {what} of form field {field.id} "
+                    f"Cannot change the number type of form field {field.id} "
                     f"('{field.title}'): annotations already answered it"
                 ),
             )
-
-    campaign.retired_form_ids = sorted(retired | removed)
-    # Only once every reshape is accepted, so a 409 leaves stored answers alone.
-    # `jsonb - text[]` drops just the removed keys.
-    strip = removed & answered
-    if strip:
-        db.execute(
-            update(Annotation)
-            .where(
-                Annotation.campaign_id == campaign.id,
-                func.jsonb_typeof(Annotation.form_values) == "object",
-            )
-            .values(form_values=Annotation.form_values.op("-")(cast(sorted(strip), ARRAY(Text))))
-        )
 
 
 def delete_campaign(db: Session, campaign_id: int) -> None:

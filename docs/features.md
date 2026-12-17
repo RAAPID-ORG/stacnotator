@@ -142,6 +142,7 @@ Hotkey & Shortcut drive. Complete annotation process can be done without using a
 
 - Custom label definitions with name and geometry type constraint (colors are auto-derived per label)
 - Label IDs must be unique. For legacy duplicates, exports retain the ID without guessing the class name. If annotations use the ambiguous ID, correcting it requires a manual data review and migration.
+- Removing a saved label archives it. Find its ID, name and geometry under **Settings > General > Annotation labels > Archived labels**. Existing annotations retain the label in review, statistics and exports. New annotations must use an active label.
 - Number keys for quick label selection (two-digit input buffered for lists longer than 9)
 - Confidence scoring per annotation
 - Comments/remarks field. In Explore, select a drawn shape with Pan or Edit, enter its comment, and choose **Save changes**.
@@ -176,7 +177,8 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 - Optional per-campaign form fields configured at creation, answered per annotation alongside the label
 - Field types: category, multi category, number (int/float, optional min/max/step, slider rendering), short/long text, date, date range
 - Each field has a title, optional description (shown on hover of a "?" icon), and a required flag
-- IDs identify labels, fields and options, not their display names. A rename updates how existing answers are displayed. Use a new ID for a different meaning or field type. Removing a field discards its answers and retires its ID in that campaign. Removed option IDs are retired within their field. Undo and redo validate restored answers against the current form.
+- IDs identify labels, fields and options, not their display names. A rename updates how existing answers are displayed. Use a new ID for a different meaning or field type. Removing fields or options archives their definitions and preserves past answers. The settings API returns archived definitions with `hidden: true`. Skip them when offering choices, but include their IDs when calculating the next ID (highest ID plus one, separately for each field's options).
+- When replacing `labels` or `form_fields` via PATCH, send the complete original list from campaign settings, including archived entries, as `expected_labels` or `expected_form_fields` respectively. A missing list returns 428. If another editor changed the list, the server returns 409; reload and reconcile the edits before retrying.
 - Required fields block submission while a label is selected; skipping stays ungated
 - Hotkeys: Tab/Shift+Tab cycle fields, number keys toggle options or focus the active input, Esc leaves the field
 - Explore reveals the fields only after a geometry is drawn: the label list is replaced by the questions catalog for that shape, committed by drawing the next shape, Enter, or the Save button; Esc or the x close the draft, committing it when all required fields are answered and discarding it otherwise. Campaigns without fields keep the instant-save draw. Edit mode can change an annotation's answers and its label (same geometry type)

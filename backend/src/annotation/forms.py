@@ -100,7 +100,11 @@ def _validate_one(field: FormField, raw: object) -> object | None:
 
 
 def validate_form_values(
-    fields: list[FormField], form_values: dict | None, *, enforce_required: bool
+    fields: list[FormField],
+    form_values: dict | None,
+    *,
+    enforce_required: bool,
+    previous: dict | None = None,
 ) -> dict | None:
     if form_values is not None and not isinstance(form_values, dict):
         raise FormValidationError("form values must be an object")
@@ -112,12 +116,37 @@ def validate_form_values(
             raise FormValidationError(f"unknown form field id: {key}")
         if raw is None:
             continue
+        if field.hidden:
+            if raw != (previous or {}).get(str(key)):
+                raise FormValidationError(f"'{field.title}' is archived")
+            continue
         value = _validate_one(field, raw)
         if value is not None:
             normalized[str(key)] = value
+    for field in fields:
+        key = str(field.id)
+        stored = (previous or {}).get(key)
+        submitted = normalized.get(key)
+        if field.hidden:
+            if stored is not None:
+                normalized[key] = stored
+        elif isinstance(field, CategoryFormField):
+            hidden = {option.id for option in field.options if option.hidden}
+            if not hidden:
+                continue
+            old = set(stored if isinstance(stored, list) else [stored]) & hidden
+            new = set(submitted if isinstance(submitted, list) else [submitted])
+            if (new & hidden) - old:
+                raise FormValidationError(f"'{field.title}' has an archived option")
+            if old and field.type == "multicategory":
+                normalized[key] = sorted(old.union(submitted or []))
+            elif old and submitted is None:
+                normalized[key] = stored
     if enforce_required:
         missing = [
-            field.title for field in fields if field.required and str(field.id) not in normalized
+            field.title
+            for field in fields
+            if not field.hidden and field.required and str(field.id) not in normalized
         ]
         if missing:
             raise FormValidationError(f"required form fields missing: {', '.join(missing)}")

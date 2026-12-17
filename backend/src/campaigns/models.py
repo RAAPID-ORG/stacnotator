@@ -4,7 +4,6 @@ from typing import TYPE_CHECKING
 
 from fastapi import HTTPException
 from sqlalchemy import (
-    ARRAY,
     TIMESTAMP,
     Boolean,
     CheckConstraint,
@@ -12,7 +11,6 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
-    Text,
     func,
     text,
 )
@@ -102,10 +100,6 @@ class Campaign(Base):
     # annotations store, so a label keeps its id for life.
     labels: Mapped[list] = mapped_column(JSONB, server_default="[]", nullable=False)
     form_fields: Mapped[list] = mapped_column(JSONB, server_default="[]", nullable=False)
-    # Field IDs and field:option pairs removed from this campaign.
-    retired_form_ids: Mapped[list[str]] = mapped_column(
-        ARRAY(Text), server_default="{}", deferred=True
-    )
     # Markdown guide shown to annotators.
     guide_markdown: Mapped[str | None] = mapped_column(String, nullable=True)
     # Side length (in meters) of the square drawn around each point task.

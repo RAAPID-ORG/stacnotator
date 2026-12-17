@@ -79,8 +79,7 @@ def replay(
     from src.tasks.models import Task
     from src.tasks.service import require_task_access
 
-    # Validate against the current definitions and keep them stable until commit.
-    db.refresh(campaign, ["labels", "form_fields"], with_for_update={"read": True})
+    service.lock_definitions(db, campaign)
     action = db.scalar(
         select(AnnotationAction)
         .where(
@@ -143,9 +142,12 @@ def replay(
         else:
             service._require_drawing_access(db, campaign, user_id, {row.output_of_task_id})
         if row.label_id is not None:
-            service.validate_label_id(campaign, row.label_id)
+            service.validate_label_id(campaign, row.label_id, previous=row.label_id)
         service.validate_annotation_form_values(
-            campaign, row.form_values, enforce_required=row.label_id is not None
+            campaign,
+            row.form_values,
+            enforce_required=row.label_id is not None,
+            previous=row.form_values,
         )
     if (
         any(row.is_authoritative for row in restored)

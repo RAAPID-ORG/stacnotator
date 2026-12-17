@@ -43,7 +43,11 @@ def _resolve_label_name(campaign: Campaign, label_id: int | None) -> str | None:
 
 def form_export_columns(fields: list[FormField]) -> list[str]:
     """Export column name for each campaign form field, in field-definition order."""
-    return [f"stacnotator_field_{form_field_slug(field.title)}" for field in fields]
+    names = [f"stacnotator_field_{form_field_slug(field.title)}" for field in fields]
+    return [
+        f"{name}__{field.id}" if names.count(name) > 1 else name
+        for field, name in zip(fields, names, strict=True)
+    ]
 
 
 def _option_names(field: FormField) -> dict[int, str]:

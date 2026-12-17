@@ -944,7 +944,6 @@ class TestUpdateCampaignFormFields:
     def _campaign(self, db, fields):
         campaign = MagicMock()
         campaign.form_fields = fields
-        campaign.retired_form_ids = []
         db.get.return_value = campaign
         return campaign
 
@@ -995,7 +994,7 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [TextFormField(id=1, type="text", title="City")])
         db.commit.assert_not_called()
 
-    def test_removing_a_field_drops_it_and_strips_its_stored_answers(self):
+    def test_removing_a_field_archives_it_without_updating_annotations(self):
         db = _mock_db()
         campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
         self._answered(db, "1")
@@ -1003,22 +1002,9 @@ class TestUpdateCampaignFormFields:
         with patch("src.campaigns.service.get_campaign_full"):
             _save_form_fields(db, campaign, [TextFormField(id=2, type="text", title="Notes")])
 
-        assert [f["id"] for f in campaign.form_fields] == [2]
-        sql = _compile(db.execute.call_args[0][0])
-        # Discards only the removed field's key (leaving answers to surviving
-        # fields intact), and only within this campaign.
-        assert "form_values - CAST(ARRAY['1'] AS TEXT[])" in sql
-        assert "campaign_id = 1" in sql
-
-    def test_removing_a_field_nobody_answered_strips_nothing(self):
-        db = _mock_db()
-        campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
-
-        with patch("src.campaigns.service.get_campaign_full"):
-            _save_form_fields(db, campaign, [TextFormField(id=2, type="text", title="Notes")])
-
-        assert [f["id"] for f in campaign.form_fields] == [2]
-        assert all("UPDATE" not in str(call.args[0]) for call in db.execute.call_args_list)
+        assert campaign.form_fields[0]["id"] == 2
+        assert campaign.form_fields[1] == {**self.CATEGORY_FIELD, "hidden": True}
+        db.execute.assert_not_called()
 
     def test_keeping_every_field_touches_no_annotation(self):
         db = _mock_db()
@@ -1028,19 +1014,6 @@ class TestUpdateCampaignFormFields:
             _save_form_fields(db, campaign, [self._category(title="Crop type")])
 
         db.execute.assert_not_called()
-
-    def test_removing_several_fields_strips_them_in_one_statement(self):
-        db = _mock_db()
-        second = {**self.CATEGORY_FIELD, "id": 7, "title": "Notes"}
-        campaign = self._campaign(db, [dict(self.CATEGORY_FIELD), second])
-        self._answered(db, "1", "7")
-
-        with patch("src.campaigns.service.get_campaign_full"):
-            _save_form_fields(db, campaign, [])
-
-        assert "form_values - CAST(ARRAY['1', '7'] AS TEXT[])" in _compile(
-            db.execute.call_args[0][0]
-        )
 
     def test_a_rejected_reshape_strips_nothing(self):
         # The 409 must abort before any answer is discarded.
@@ -1071,14 +1044,14 @@ class TestUpdateCampaignFormFields:
         with pytest.raises(HTTPException, match="new field ID"):
             _save_form_fields(db, campaign, [TextFormField(id=1, type="text", title="Crop")])
 
-    def test_removing_an_option_with_answers_is_rejected(self):
+    def test_removing_an_option_with_answers_preserves_its_name(self):
         db = _mock_db()
         campaign = self._campaign(db, [dict(self.CATEGORY_FIELD)])
         self._answered(db, "1")
 
-        with pytest.raises(HTTPException) as exc_info:
+        with patch("src.campaigns.service.get_campaign_full"):
             _save_form_fields(db, campaign, [self._category(options=[{"id": 1, "name": "Maize"}])])
-        assert exc_info.value.status_code == 409
+        assert campaign.form_fields[0]["options"][1] == {"id": 2, "name": "Other", "hidden": True}
 
     def test_renaming_and_adding_options_succeeds(self):
         db = _mock_db()

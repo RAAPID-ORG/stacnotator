@@ -613,9 +613,9 @@ export const getCampaign = <ThrowOnError extends boolean = false>(options: Optio
 /**
  * Update Campaign
  *
- * Change any of the campaign's settings; only the fields sent change. Labels
- * keep their ids and cannot be removed, a removed form field takes its answers
- * with it, the task output is fixed once tasks are worked, 'anyone' audiences
+ * Change any of the campaign's settings; only the fields sent change. Omitted
+ * labels, fields and options in a replacement list are hidden, not erased.
+ * The task output is fixed once tasks are worked, 'anyone' audiences
  * need a public campaign, a new area registers the imagery again and a new
  * embedding year fetches embeddings again.
  */

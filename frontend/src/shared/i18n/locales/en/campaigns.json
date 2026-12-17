@@ -228,6 +228,7 @@
       "line": "Line"
     },
     "removeLabel": "Remove label",
+    "archived": "Archived labels",
     "addClass": "+ Add class"
   },
   "importFeatures": {
@@ -455,6 +456,8 @@
     "descriptionPlaceholder": "Description (optional)",
     "required": "Required",
     "removeField": "Remove field",
+    "archived": "Archived fields",
+    "archivedOptions": "Archived options",
     "optionName": "Option name",
     "removeOption": "Remove option",
     "addOption": "+ Add option",
@@ -699,11 +702,10 @@
       "confirm": "Yes, rename"
     },
     "deleteFields": {
-      "title_one": "Delete form field?",
-      "title_other": "Delete {{count}} form fields?",
-      "description_one": "Saving deletes {{names}} and permanently deletes every answer annotators have recorded for it across all annotations in this campaign. This cannot be undone.",
-      "description_other": "Saving deletes {{names}} and permanently deletes every answer annotators have recorded for them across all annotations in this campaign. This cannot be undone.",
-      "confirm": "Delete and save"
+      "title_one": "Archive form field?",
+      "title_other": "Archive {{count}} form fields?",
+      "description": "Saving hides {{names}} from new annotations. Existing answers stay available in review and exports.",
+      "confirm": "Archive and save"
     },
     "editFields": {
       "title": "Edit existing form fields?",
@@ -731,7 +733,7 @@
       "description": "Allow the annotations created in this campaign to be published as open research data, without any annotator's name. Off by default. Turning it off stops future releases - anything already published cannot be recalled. See the Terms of Service.",
       "label": "Publishable as research data"
     },
-    "answeredFields": "Cannot change the type or options of {{fields}}: annotations already answered it. Add a new field instead.",
+    "answeredFields": "Cannot change the type of {{fields}} because it has answers. Add a new field instead.",
     "taskOutput": {
       "title": "Task output",
       "description": "What finishes a task: picking a label for the task's own point or polygon, or drawing shapes around it. Fixed once the first task has been annotated.",
@@ -749,12 +751,12 @@
     },
     "labels": {
       "title": "Annotation labels",
-      "description": "The class names annotators choose from when labeling. You can add new labels and rename existing ones; renaming requires confirmation since it affects how prior annotations display. Deleting labels is not supported (it would orphan existing annotations).",
+      "description": "Removing a label archives it when you save. Existing annotations keep the label, but annotators can no longer select it. Renaming a label changes its name on past annotations too.",
       "save": "Save labels"
     },
     "formFields": {
       "title": "Custom form fields",
-      "description": "Additional questions annotators answer per annotation. You can add new fields and edit existing ones; editing requires confirmation since it affects how prior answers display. Deleting a field also deletes every answer recorded for it, so it asks first. A field's type or options can only change while it has no answers yet.",
+      "description": "Removed fields and options are archived when you save. Past answers remain available in review and exports. Changing a field’s type replaces it with a new field and is only available before anyone answers it.",
       "save": "Save fields"
     },
     "policy": {

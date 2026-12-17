@@ -81,23 +81,38 @@ def _require_own_annotations(
     )
 
 
-def validate_label_id(campaign: Campaign, label_id: int) -> None:
+def lock_definitions(db: Session, campaign: Campaign) -> None:
+    # Readers share the lock; only a settings change must wait for the write.
+    db.refresh(campaign, ["labels", "form_fields"], with_for_update={"read": True})
+
+
+def validate_label_id(campaign: Campaign, label_id: int, *, previous: int | None = None) -> None:
     """Raise HTTP 400 if label_id is not a key in the campaign's label set."""
     if label_id not in campaign.label_names:
         raise HTTPException(
             status_code=400,
             detail=f"label_id {label_id} is not a label of this campaign",
         )
+    if label_id != previous and any(
+        label["id"] == label_id and label.get("hidden") for label in campaign.labels
+    ):
+        raise HTTPException(status_code=400, detail=f"Label {label_id} is archived")
 
 
 def validate_annotation_form_values(
-    campaign: Campaign, form_values: dict | None, *, enforce_required: bool
+    campaign: Campaign,
+    form_values: dict | None,
+    *,
+    enforce_required: bool,
+    previous: dict | None = None,
 ) -> dict | None:
     """Validate/normalize submitted form values against the campaign's field
     definitions, raising HTTP 400 on any FormValidationError."""
     fields = campaign_form_fields(campaign)
     try:
-        return validate_form_values(fields, form_values, enforce_required=enforce_required)
+        return validate_form_values(
+            fields, form_values, enforce_required=enforce_required, previous=previous
+        )
     except FormValidationError as exc:
         raise HTTPException(status_code=400, detail=exc.message) from exc
 
@@ -287,7 +302,9 @@ def add_annotation_for_task(
         user_id: ID of user creating the annotation
     """
 
-    campaign = db.get(Campaign, task.campaign_id)
+    campaign = db.get(
+        Campaign, task.campaign_id, populate_existing=True, with_for_update={"read": True}
+    )
     if campaign is None:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
@@ -328,15 +345,6 @@ def add_annotation_for_task(
                 detail="You drew shapes for this task: press Done, or delete them first",
             )
 
-    if annotation_create.label_id is not None:
-        validate_label_id(campaign, annotation_create.label_id)
-
-    normalized_form_values = validate_annotation_form_values(
-        campaign,
-        annotation_create.form_values,
-        enforce_required=outcome == "labelled",
-    )
-
     # Check if annotation already exists for this task
     existing_annotation = db.execute(
         select(Annotation).where(
@@ -344,6 +352,19 @@ def add_annotation_for_task(
             Annotation.created_by_user_id == user_id,
         )
     ).scalar_one_or_none()
+
+    if annotation_create.label_id is not None:
+        validate_label_id(
+            campaign,
+            annotation_create.label_id,
+            previous=existing_annotation.label_id if existing_annotation else None,
+        )
+    normalized_form_values = validate_annotation_form_values(
+        campaign,
+        annotation_create.form_values,
+        enforce_required=outcome == "labelled",
+        previous=existing_annotation.form_values if existing_annotation else None,
+    )
 
     values = annotation_values(
         label_id=annotation_create.label_id,
@@ -449,6 +470,7 @@ def create_annotations(
     if not annotations_create:
         return []
 
+    lock_definitions(db, campaign)
     _require_drawing_access(
         db, campaign, user_id, {a.output_of_task_id for a in annotations_create}
     )
@@ -492,6 +514,7 @@ def update_annotation(
 ) -> Annotation:
     """Apply the fields the update carries. Somebody else's annotation needs the
     campaign's modify_others axis."""
+    lock_definitions(db, campaign)
     # Scoped to the campaign - without this, an annotation from any campaign
     # platform-wide would be editable through this endpoint, and the policy /
     # ownership checks below would evaluate against the wrong campaign.
@@ -535,7 +558,7 @@ def update_annotation(
 
         # Update label if provided
         if annotation_update.label_id is not None:
-            validate_label_id(campaign, annotation_update.label_id)
+            validate_label_id(campaign, annotation_update.label_id, previous=annotation.label_id)
             if annotation.task_id is not None:
                 if campaign.task_output != "classify":
                     raise HTTPException(
@@ -558,6 +581,7 @@ def update_annotation(
                 campaign,
                 incoming if incoming is not None else annotation.form_values,
                 enforce_required=annotation.label_id is not None,
+                previous=annotation.form_values,
             )
 
         # Update comment if provided (allow empty string to clear)

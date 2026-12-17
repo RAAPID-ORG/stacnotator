@@ -179,8 +179,8 @@ describe('refusedReshapes', () => {
   const withoutBad: CategoryFormField = { ...CATEGORY, options: [{ id: 10, name: 'Good' }] };
   const renamed: CategoryFormField = { ...CATEGORY, title: 'State' };
 
-  it('refuses dropping an option of an answered field', () => {
-    expect(refusedReshapes([CATEGORY], [withoutBad], [1])).toEqual([withoutBad]);
+  it('allows archiving an option of an answered field', () => {
+    expect(refusedReshapes([CATEGORY], [withoutBad], [1])).toEqual([]);
   });
 
   it('allows the same change on a field nobody answered, and renames of an answered one', () => {

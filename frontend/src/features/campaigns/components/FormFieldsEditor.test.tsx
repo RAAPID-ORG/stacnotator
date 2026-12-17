@@ -7,7 +7,7 @@ import { FormFieldsEditor } from './FormFieldsEditor';
 it('uses a fresh ID for a different field type and locks answered types', () => {
   const saved: FormField[] = [{ id: 1, type: 'text', title: 'Crop' }];
   const change = vi.fn<(fields: FormField[]) => void>();
-  const { rerender } = render(<FormFieldsEditor value={saved} onChange={change} />);
+  const { rerender } = render(<FormFieldsEditor value={saved} saved={saved} onChange={change} />);
   fireEvent.change(screen.getByRole('combobox'), { target: { value: 'number' } });
   const [replacement] = change.mock.calls[0][0];
   expect(replacement).toMatchObject({ type: 'number', id: expect.any(Number) });
@@ -26,6 +26,7 @@ it('does not reuse saved field or option IDs after deletion in the same draft', 
     return (
       <FormFieldsEditor
         value={fields}
+        saved={saved}
         onChange={(next) => {
           draft = next;
           setFields(next);
@@ -36,9 +37,8 @@ it('does not reuse saved field or option IDs after deletion in the same draft', 
   render(<Editor />);
   fireEvent.click(screen.getByLabelText('Remove option'));
   fireEvent.click(screen.getByText('+ Add option'));
-  expect(draft[0]).toMatchObject({ id: 1, options: [{ id: expect.any(Number) }] });
-  expect(draft[0]).not.toMatchObject({ options: [{ id: 1 }] });
+  expect(draft[0]).toMatchObject({ id: 1, options: [{ id: 2 }] });
   fireEvent.click(screen.getByLabelText('Remove field'));
   fireEvent.click(screen.getByText('+ Add field'));
-  expect(draft[0].id).not.toBe(1);
+  expect(draft[0].id).toBe(2);
 });

@@ -1783,6 +1783,7 @@ class TestCreateAnnotationsFromGeojson:
         return SimpleNamespace(
             id=1,
             label_names={int(k): v["name"] for k, v in labels.items()},
+            labels=[{"id": int(k), **v} for k, v in labels.items()],
             form_fields=form_fields or [],
         )
 

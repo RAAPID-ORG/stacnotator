@@ -1,7 +1,12 @@
 import { useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FormFieldOption } from '~/api/client';
-import { MAX_FIELDS, MAX_OPTIONS, type FormField } from '~/features/campaigns/utils/formFields';
+import {
+  MAX_FIELDS,
+  MAX_OPTIONS,
+  nextDefinitionId,
+  type FormField,
+} from '~/features/campaigns/utils/formFields';
 import { Input, Select, Switch } from '~/shared/ui/forms';
 
 const FIELD_TYPES = ['category', 'multicategory', 'number', 'text', 'date', 'daterange'] as const;
@@ -14,16 +19,11 @@ function isFieldType(value: string): value is FieldType {
 
 type FieldBase = Pick<FormField, 'id' | 'title' | 'description' | 'required'>;
 
-// A deleted field or option may still be shown in another annotator's open form.
-function newId(): number {
-  return Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
-}
-
 function makeField(type: FieldType, base: FieldBase): FormField {
   switch (type) {
     case 'category':
     case 'multicategory':
-      return { ...base, type, options: [{ id: newId(), name: '' }] };
+      return { ...base, type, options: [{ id: 1, name: '' }] };
     case 'number':
       return {
         ...base,
@@ -50,28 +50,33 @@ interface FormFieldsEditorProps {
   value: FormField[];
   onChange: (fields: FormField[]) => void;
   answeredFieldIds?: number[];
+  saved?: FormField[];
 }
 
 export const FormFieldsEditor = ({
   value,
   onChange,
   answeredFieldIds = [],
+  saved = [],
 }: FormFieldsEditorProps) => {
   const { t } = useTranslation('campaigns');
   const titleRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
   const addField = useCallback(() => {
-    const id = newId();
+    const id = nextDefinitionId([...saved, ...value]);
     const field = makeField('category', { id, title: '', required: false });
     onChange([...value, field]);
 
     requestAnimationFrame(() => {
       titleRefs.current.get(id)?.focus();
     });
-  }, [value, onChange]);
+  }, [value, saved, onChange]);
 
   const replaceField = (field: FormField, next: FormField) => {
-    const replacement = field.type === next.type ? next : { ...next, id: newId() };
+    const replacement =
+      field.type !== next.type && saved.some((f) => f.id === field.id)
+        ? { ...next, id: nextDefinitionId([...saved, ...value]) }
+        : next;
     onChange(value.map((f) => (f.id === field.id ? replacement : f)));
   };
 
@@ -85,6 +90,7 @@ export const FormFieldsEditor = ({
         <FieldRow
           key={field.id}
           field={field}
+          saved={saved.find((f) => f.id === field.id)}
           typeLocked={answeredFieldIds.includes(field.id)}
           onChange={(next) => replaceField(field, next)}
           onRemove={() => removeField(field.id)}
@@ -94,6 +100,18 @@ export const FormFieldsEditor = ({
           }}
         />
       ))}
+      {saved.some((f) => f.hidden) && (
+        <details className="text-sm text-neutral-600">
+          <summary className="cursor-pointer">{t('formFields.archived')}</summary>
+          {saved
+            .filter((f) => f.hidden)
+            .map((f) => (
+              <div key={f.id}>
+                {f.id}. {f.title}
+              </div>
+            ))}
+        </details>
+      )}
 
       <div className="space-y-1">
         <button
@@ -116,12 +134,14 @@ export const FormFieldsEditor = ({
 
 const FieldRow = ({
   field,
+  saved,
   typeLocked,
   onChange,
   onRemove,
   titleInputRef,
 }: {
   field: FormField;
+  saved?: FormField;
   typeLocked: boolean;
   onChange: (next: FormField) => void;
   onRemove: () => void;
@@ -190,7 +210,11 @@ const FieldRow = ({
           />
 
           {(field.type === 'category' || field.type === 'multicategory') && (
-            <CategoryOptionsConfig field={field} onChange={onChange} />
+            <CategoryOptionsConfig
+              field={field}
+              saved={saved && 'options' in saved ? saved.options : []}
+              onChange={onChange}
+            />
           )}
           {field.type === 'number' && <NumberConfig field={field} onChange={onChange} />}
           {field.type === 'text' && <TextConfig field={field} onChange={onChange} />}
@@ -211,16 +235,21 @@ const FieldRow = ({
 
 const CategoryOptionsConfig = ({
   field,
+  saved,
   onChange,
 }: {
   field: Extract<FormField, { type: 'category' | 'multicategory' }>;
+  saved: FormFieldOption[];
   onChange: (next: FormField) => void;
 }) => {
   const { t } = useTranslation('campaigns');
   const setOptions = (options: FormFieldOption[]) => onChange({ ...field, options });
 
   const addOption = () => {
-    setOptions([...field.options, { id: newId(), name: '' }]);
+    setOptions([
+      ...field.options,
+      { id: nextDefinitionId([...saved, ...field.options]), name: '' },
+    ]);
   };
 
   return (
@@ -260,6 +289,18 @@ const CategoryOptionsConfig = ({
           </button>
         </div>
       ))}
+      {saved.some((o) => o.hidden) && (
+        <details className="text-sm text-neutral-600">
+          <summary className="cursor-pointer">{t('formFields.archivedOptions')}</summary>
+          {saved
+            .filter((o) => o.hidden)
+            .map((o) => (
+              <div key={o.id}>
+                {o.id}. {o.name}
+              </div>
+            ))}
+        </details>
+      )}
 
       <div className="space-y-1">
         <button

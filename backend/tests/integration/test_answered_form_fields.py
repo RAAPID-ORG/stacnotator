@@ -4,11 +4,11 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
-from src.annotation.forms import campaign_form_fields
 from src.annotation.models import Annotation
 from src.auth.models import User
 from src.campaigns.models import Campaign
-from src.campaigns.service import _apply_form_field_changes, answered_form_field_ids
+from src.campaigns.schemas import CampaignUpdate
+from src.campaigns.service import answered_form_field_ids, update_campaign
 from src.database import engine
 from src.geometry import ewkt
 from src.organizations.models import Organization
@@ -63,7 +63,7 @@ def test_annotations_without_answers_do_not_break_answered_fields():
 
             assert answered_form_field_ids(db, campaign) == [1]
 
-            _apply_form_field_changes(db, campaign, campaign_form_fields(campaign)[1:])
+            update_campaign(db, campaign, CampaignUpdate(form_fields=campaign.form_fields[1:]))
             db.expire_all()
-            assert answered_form_field_ids(db, campaign) == []
+            assert answered_form_field_ids(db, campaign) == [1]
         transaction.rollback()

@@ -229,11 +229,18 @@ def update_campaign(
     campaign: Campaign = Depends(require_campaign_admin),
     user: User = Depends(require_authenticated_user),
 ):
-    """Change any of the campaign's settings; only the fields sent change. Labels
-    keep their ids and cannot be removed, a removed form field takes its answers
-    with it, the task output is fixed once tasks are worked, 'anyone' audiences
+    """Change any of the campaign's settings; only the fields sent change. Omitted
+    labels, fields and options in a replacement list are hidden, not erased.
+    The task output is fixed once tasks are worked, 'anyone' audiences
     need a public campaign, a new area registers the imagery again and a new
     embedding year fetches embeddings again."""
+    if (req.labels is not None and req.expected_labels is None) or (
+        req.form_fields is not None and req.expected_form_fields is None
+    ):
+        raise HTTPException(
+            status_code=428,
+            detail="Include the original list as expected_labels or expected_form_fields for each list you replace.",
+        )
     return _campaign_out(service.update_campaign(db, campaign, req), db, user)
 
 

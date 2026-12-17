@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.annotation import history, service
+from src.annotation.export import FormExportSchema
+from src.annotation.forms import campaign_form_fields
 from src.annotation.models import Annotation, AnnotationAction, DeletedAnnotation
 from src.annotation.router import router
 from src.annotation.schemas import AnnotationCreate, AnnotationUpdate, TaskAnswerCreate
@@ -69,6 +71,7 @@ def action_id(db):
 
 
 def create(db, campaign, user, **kwargs):
+    db.flush()
     return service.create_annotation(
         db, campaign, AnnotationCreate(label_id=1, geometry_wkt="POINT(1 2)", **kwargs), user.id
     )
@@ -120,24 +123,96 @@ def test_new_option_cannot_reinterpret_stored_value(history_db, kind, value):
         update_campaign(db, campaign, CampaignUpdate(form_fields=[updated]))
 
 
+def test_stale_editor_cannot_rename_a_concurrently_added_field(history_db):
+    db, campaign, _ = history_db
+    field = {"id": 1, "title": "Crop", "type": "text"}
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[field], expected_form_fields=[]))
+    with pytest.raises(HTTPException, match="Reload"):
+        update_campaign(
+            db,
+            campaign,
+            CampaignUpdate(form_fields=[{**field, "title": "City"}], expected_form_fields=[]),
+        )
+    assert campaign.form_fields[0]["title"] == "Crop"
+
+
+def test_archived_number_ignores_later_bounds_on_edit_and_undo(history_db):
+    db, campaign, user = history_db
+    field = {"id": 1, "title": "Area", "type": "number"}
+    campaign.form_fields = [field]
+    original = create(db, campaign, user, form_values={"1": 10})
+    annotation_id = original.id
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[{**field, "max": 5}]))
+    update_campaign(db, campaign, CampaignUpdate(form_fields=[]))
+    service.update_annotation(
+        db, original.id, AnnotationUpdate(label_id=2, form_values={"1": 10}), user.id, campaign
+    )
+    history.replay(db, campaign, user.id, action_id(db), undo=True)
+    restored = db.get(Annotation, annotation_id)
+    assert restored.label_id == 1
+    assert restored.form_values == {"1": 10}
+
+
+def test_archived_definitions_preserve_answers_but_cannot_be_chosen_again(history_db):
+    db, campaign, user = history_db
+    crop = {
+        "id": 1,
+        "title": "Crop",
+        "type": "category",
+        "required": True,
+        "options": [{"id": 1, "name": "Rice"}, {"id": 2, "name": "Maize"}],
+    }
+    campaign.form_fields = [crop, {"id": 2, "type": "text", "title": "Notes", "required": True}]
+    original = create(db, campaign, user, form_values={"1": 2, "2": "Old"})
+    change = CampaignUpdate(
+        labels=[campaign.labels[1]],
+        form_fields=[{**crop, "options": [crop["options"][0]]}],
+    )
+    update_campaign(db, campaign, change)
+    assert campaign.label_names[original.label_id] == "Forest"
+    assert campaign.labels[0]["hidden"]
+    service.update_annotation(db, original.id, AnnotationUpdate(form_values={}), user.id, campaign)
+    assert FormExportSchema(campaign_form_fields(campaign)).cells(original.form_values) == {
+        "stacnotator_field_crop": "Maize",
+        "stacnotator_field_notes": "Old",
+    }
+    with pytest.raises(HTTPException, match="archived"):
+        create(db, campaign, user, form_values={"1": 1})
+    for values in ({"1": 2}, {"1": 1, "2": "New"}):
+        with pytest.raises(HTTPException, match="archived"):
+            service.create_annotation(
+                db,
+                campaign,
+                AnnotationCreate(label_id=2, geometry_wkt="POINT(1 2)", form_values=values),
+                user.id,
+            )
+    service.create_annotation(
+        db,
+        campaign,
+        AnnotationCreate(label_id=2, geometry_wkt="POINT(1 2)", form_values={"1": 1}),
+        user.id,
+    )
+
+
 def test_reused_field_id_cannot_restore_crop_as_city(history_db):
     db, campaign, user = history_db
     campaign.form_fields = [{"id": 1, "type": "text", "title": "Crop"}]
     create(db, campaign, user)
     unrelated = action_id(db)
     annotation = create(db, campaign, user, form_values={"1": "Maize"})
+    annotation_id = annotation.id
     created = action_id(db)
     service.delete_annotations(db, [annotation.id], campaign, user.id)
     deleted = action_id(db)
 
     update_campaign(db, campaign, CampaignUpdate(form_fields=[]))
     city = {"id": 1, "type": "text", "title": "City"}
-    with pytest.raises(HTTPException, match="removed form field"):
+    with pytest.raises(HTTPException, match="archived"):
         update_campaign(db, campaign, CampaignUpdate(form_fields=[city]))
     update_campaign(db, campaign, CampaignUpdate(form_fields=[{**city, "id": 2}]))
 
-    with pytest.raises(HTTPException, match="unknown form field"):
-        history.replay(db, campaign, user.id, deleted, undo=True)
+    history.replay(db, campaign, user.id, deleted, undo=True)
+    assert db.get(Annotation, annotation_id).form_values == {"1": "Maize"}
     assert db.get(AnnotationAction, created) is not None
     history.replay(db, campaign, user.id, unrelated, undo=True)
 
@@ -154,7 +229,7 @@ def test_removed_option_ids_are_reserved_only_within_their_field(history_db):
     wheat = {"id": 2, "name": "Wheat"}
     other = {**crop, "id": 2, "title": "Previous crop", "options": [wheat]}
     update_campaign(db, campaign, CampaignUpdate(form_fields=[reduced, other]))
-    with pytest.raises(HTTPException, match="removed option"):
+    with pytest.raises(HTTPException, match="archived"):
         update_campaign(
             db, campaign, CampaignUpdate(form_fields=[{**crop, "options": [rice, wheat]}, other])
         )

@@ -1794,6 +1794,22 @@ export type CampaignUpdate = {
         type: 'date' | 'daterange';
     } & DateFormField)> | null;
     /**
+     * Expected Labels
+     */
+    expected_labels?: Array<LabelBase> | null;
+    /**
+     * Expected Form Fields
+     */
+    expected_form_fields?: Array<({
+        type: 'category' | 'multicategory';
+    } & CategoryFormField) | ({
+        type: 'number';
+    } & NumberFormField) | ({
+        type: 'text';
+    } & TextFormField) | ({
+        type: 'date' | 'daterange';
+    } & DateFormField)> | null;
+    /**
      * Embedding Year
      */
     embedding_year?: number | null;
@@ -1953,6 +1969,10 @@ export type CategoricalEntry = {
  * CategoryFormField
  */
 export type CategoryFormField = {
+    /**
+     * Hidden
+     */
+    hidden?: boolean;
     /**
      * Id
      */
@@ -2344,6 +2364,10 @@ export type CustomMapUpdate = {
  */
 export type DateFormField = {
     /**
+     * Hidden
+     */
+    hidden?: boolean;
+    /**
      * Id
      */
     id: number;
@@ -2426,6 +2450,10 @@ export type DuplicateTasksToSetResult = {
  * FormFieldOption
  */
 export type FormFieldOption = {
+    /**
+     * Hidden
+     */
+    hidden?: boolean;
     /**
      * Id
      */
@@ -2931,6 +2959,10 @@ export type LabelBase = {
      * Geometry Type
      */
     geometry_type?: 'point' | 'polygon' | 'line';
+    /**
+     * Hidden
+     */
+    hidden?: boolean;
 };
 
 /**
@@ -2965,6 +2997,10 @@ export type LabelOut = {
      * Geometry Type
      */
     geometry_type: 'point' | 'polygon' | 'line';
+    /**
+     * Hidden
+     */
+    hidden?: boolean;
 };
 
 /**
@@ -3083,6 +3119,10 @@ export type NextTasksOut = {
  * NumberFormField
  */
 export type NumberFormField = {
+    /**
+     * Hidden
+     */
+    hidden?: boolean;
     /**
      * Id
      */
@@ -4992,6 +5032,10 @@ export type TemporalExtent = {
  * TextFormField
  */
 export type TextFormField = {
+    /**
+     * Hidden
+     */
+    hidden?: boolean;
     /**
      * Id
      */
