@@ -466,11 +466,16 @@ export const useTasksStore = create<TasksState>((set, get) => ({
         .map((task) => task.id)
     );
     set((s) => {
-      const known = new Set(s.allTasks.map((task) => task.id));
-      const added = updated.filter((task) => !known.has(task.id));
+      const added = updated.filter((task) => !before.has(task.id));
+      const visibleTasks = swap(s.visibleTasks);
+      if (added.length) {
+        const { currentUserId } = useCampaignStore.getState();
+        const matching = applyTaskFilter(added, s.filter, currentUserId, Date.now());
+        for (const task of matching.visibleTasks) visibleTasks.push(task);
+      }
       return {
         allTasks: [...swap(s.allTasks), ...added],
-        visibleTasks: swap(s.visibleTasks),
+        visibleTasks,
         upcomingDetails: Object.fromEntries(
           Object.entries(s.upcomingDetails).filter(([id]) => !answersChanged.has(Number(id)))
         ),
@@ -505,13 +510,20 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     try {
       const { campaign, catalog } = campaignState();
       const drawnAtStart = useWorkStore.getState().drawnShapes;
+      const { allTasks, syncCursor } = get();
       const result = await getTaskSummary({
         path: { campaign_id: campaign.id },
-        query: { since: get().syncCursor },
+        query: { since: syncCursor },
       });
       const data = result.data;
       // The campaign can change under the request; its tasks are not this one's.
-      if (!data || useCampaignStore.getState().campaign?.id !== campaign.id) return;
+      if (
+        !data ||
+        useCampaignStore.getState().campaign?.id !== campaign.id ||
+        get().allTasks !== allTasks ||
+        get().syncCursor !== syncCursor
+      )
+        return;
       const tasks = decodeTaskSummary(data);
       const current = currentOf(get());
       const fresh = tasks.find((task) => task.id === current?.id);

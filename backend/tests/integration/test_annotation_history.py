@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from src.annotation import history, service
@@ -22,8 +22,9 @@ from src.database import engine, get_db
 from src.geometry import ewkt
 from src.organizations.models import Organization
 from src.projects.models import Project, ProjectUser
+from src.tasks import claims
 from src.tasks.models import Task, TaskAssignment, TaskSet
-from src.tasks.service import get_changed_task_ids
+from src.tasks.service import delete_tasks, get_changed_task_ids
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ANNOTATION_HISTORY_DATABASE_TESTS") != "1",
@@ -178,7 +179,24 @@ def test_batch_is_one_action_and_replay_preserves_original_author(history_db):
     assert len(db.scalars(select(Annotation).where(Annotation.id.in_(ids))).all()) == 3
 
 
-def make_task(db, campaign, user):
+def test_stale_edits_and_deletes_conflict_before_any_row_changes(history_db, client):
+    db, campaign, user = history_db
+    one, two = create(db, campaign, user), create(db, campaign, user)
+    path = f"/api/campaigns/{campaign.id}/annotations"
+    revisions = client.get(f"{path}/ids", params={"bbox": "0,0,3,4"}).json()
+    params = {"expected_updated_at": revisions[str(two.id)]}
+    edit = f"{path}/{two.id}"
+    assert client.put(edit, params=params, json={"comment": "newer"}).status_code == 200
+    assert client.put(edit, params=params, json={"label_id": 2}).status_code == 409
+    assert client.delete(edit, params=params).status_code == 409
+    batch = {"annotation_ids": [one.id, two.id], "expected_updated_at": revisions}
+    assert client.post(f"{path}/batch-delete", json=batch).status_code == 409
+    db.expire_all()
+    assert [one.label_id, two.label_id] == [1, 1]
+    assert two.comment == "newer"
+
+
+def make_unassigned_task(db, campaign):
     task_set = TaskSet(campaign_id=campaign.id, name="Test")
     db.add(task_set)
     db.flush()
@@ -190,6 +208,67 @@ def make_task(db, campaign, user):
     )
     db.add(task)
     db.flush()
+    return task
+
+
+def test_claim_and_release_are_visible_to_incremental_task_reads(history_db):
+    db, campaign, user = history_db
+    task = make_unassigned_task(db, campaign)
+    cursor = db.scalar(select(func.now()))
+    task.changed_at = cursor - timedelta(minutes=1)
+    db.commit()
+    assert not get_changed_task_ids(db, campaign.id, cursor)[0]
+    claims.claim_task(db, campaign.id, task.id, user.id)
+    assert get_changed_task_ids(db, campaign.id, cursor)[0] == [task.id]
+    task.changed_at = cursor - timedelta(minutes=1)
+    db.flush()
+    claims.release_claims_for_user(db, campaign.id, user.id)
+    assert get_changed_task_ids(db, campaign.id, cursor)[0] == [task.id]
+
+
+def test_retry_does_not_count_time_twice_and_detach_invalidates_revision(history_db):
+    db, campaign, user = history_db
+    task = make_unassigned_task(db, campaign)
+    body = TaskAnswerCreate(label_id=1, active_ms=3000)
+    first = service.submit_task_annotation(db, campaign, task.id, body, user.id).annotation
+    retry = service.submit_task_annotation(db, campaign, task.id, body, user.id).annotation
+    assert retry.updated_at == first.updated_at
+    assert db.get(Annotation, first.id).active_seconds == 3
+    delete_tasks(db, campaign.id, [task], delete_annotations=False)
+    db.flush()
+    with pytest.raises(HTTPException) as stale:
+        service.delete_annotation_with_status(db, first.id, campaign, user.id, first.updated_at)
+    assert stale.value.status_code == 409
+
+
+def test_first_answer_and_resubmit_never_overwrite_a_newer_answer(history_db):
+    db, campaign, user = history_db
+    task = make_unassigned_task(db, campaign)
+    first = service.submit_task_annotation(
+        db, campaign, task.id, TaskAnswerCreate(label_id=1), user.id
+    )
+    revision = first.annotation.updated_at
+    second = service.submit_task_annotation(
+        db, campaign, task.id, TaskAnswerCreate(label_id=2, expected_updated_at=revision), user.id
+    )
+    for expected in (None, revision):
+        with pytest.raises(HTTPException) as stale:
+            service.submit_task_annotation(
+                db, campaign, task.id, TaskAnswerCreate(expected_updated_at=expected), user.id
+            )
+        assert stale.value.status_code == 409
+    answer = second.annotation
+    assert db.get(Annotation, answer.id).label_id == 2
+    service.delete_annotation_with_status(db, answer.id, campaign, user.id, answer.updated_at)
+    with pytest.raises(HTTPException) as removed:
+        service.submit_task_annotation(
+            db, campaign, task.id, TaskAnswerCreate(expected_updated_at=answer.updated_at), user.id
+        )
+    assert removed.value.status_code == 409
+
+
+def make_task(db, campaign, user):
+    task = make_unassigned_task(db, campaign)
     db.add(TaskAssignment(task_id=task.id, user_id=user.id))
     db.commit()
     return task.id
@@ -213,10 +292,16 @@ def test_nearby_shape_and_undo_both_refresh_the_origin_task(history_db):
 def test_task_submissions_do_not_record_undo_history(history_db):
     db, campaign, user = history_db
     task_id = make_task(db, campaign, user)
-    service.submit_task_annotation(
+    first = service.submit_task_annotation(
         db, campaign, task_id, TaskAnswerCreate(label_id=1, active_ms=12000), user.id
     )
-    service.submit_task_annotation(db, campaign, task_id, TaskAnswerCreate(), user.id)
+    service.submit_task_annotation(
+        db,
+        campaign,
+        task_id,
+        TaskAnswerCreate(expected_updated_at=first.annotation.updated_at),
+        user.id,
+    )
     assert (
         db.scalar(select(AnnotationAction).where(AnnotationAction.campaign_id == campaign.id))
         is None
@@ -279,7 +364,9 @@ def test_last_shape_requires_explicit_reopening_of_its_authors_answer(history_db
     assert conflict.value.status_code == 409
     assert db.get(Annotation, ids[1]) is not None
     assert db.get(Annotation, answer_id).is_authoritative
-    status = service.delete_annotation_with_status(db, answer_id, campaign, user.id)
+    status = service.delete_annotation_with_status(
+        db, answer_id, campaign, user.id, db.get(Annotation, answer_id).updated_at
+    )
     assert status.assignment_status == "pending"
     assert service.delete_annotations(db, [ids[1]], campaign, user.id) == 1
     assert db.get(Annotation, other_answer).outcome == "drawn"
@@ -350,14 +437,19 @@ def test_replay_cannot_restore_drawn_without_shapes(history_db):
     assert db.get(DeletedAnnotation, answer_id) is not None
 
 
-def test_http_history_header_and_replay_response(history_db):
+@pytest.fixture
+def client(history_db):
     db, campaign, user = history_db
     app = FastAPI()
     app.include_router(router, prefix="/api")
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[require_authenticated_user] = lambda: user
     app.dependency_overrides[require_campaign_access] = lambda: campaign
-    client = TestClient(app, headers={"Authorization": "Bearer test"})
+    return TestClient(app, headers={"Authorization": "Bearer test"})
+
+
+def test_http_history_header_and_replay_response(history_db, client):
+    db, campaign, user = history_db
     created = client.post(
         f"/api/campaigns/{campaign.id}/annotations",
         headers={history.HISTORY_HEADER: "true"},

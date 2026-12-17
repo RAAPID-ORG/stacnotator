@@ -157,10 +157,10 @@ Hotkey & Shortcut drive. Complete annotation process can be done without using a
 ### Shared Annotation View
 
 - Saved annotations are drawn from backend-rendered vector tiles, so a campaign with hundreds of thousands of them loads the same way a small one does (nothing is drawn below zoom 9)
-- Writes made while the page is open are drawn over the tiles right away instead of refetching them; the tiles are only refetched when that overlay grows large
+- Writes made while the page is open are drawn over the tiles right away. The page refreshes tiles when the overlay grows large or the server truncates a poll.
 - Other annotators' creates, edits and deletions are picked up every 5 seconds and drawn the same way, with a dot marking what arrived while you were working
 - Clicking a shape opens it for reading (pan) or with vertex handles (edit); Shift+drag box-selects for bulk delete. Who may touch somebody else's annotation is the campaign's labelling policy
-- Conflicts are not merged: the later save wins, and the other map picks it up on the next poll
+- If someone changes an annotation after you open it, the server rejects your edit or deletion instead of overwriting their work. Reload to review the latest version before retrying.
 
 See [annotation-tiles.md](annotation-tiles.md) for details.
 

@@ -71,7 +71,7 @@ export const AnnotationsReview = ({
   // and each answer rewrites the table under the reader's cursor.
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  const [selectedAnnotationIds, setSelectedAnnotationIds] = useState<Set<number>>(new Set());
+  const [selectedAnnotationIds, setSelectedAnnotationIds] = useState(new Map<number, string>());
   // Answers are long enough to swamp the table, so one row opens at a time.
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const formFields = campaign.settings.form_fields;
@@ -144,20 +144,20 @@ export const AnnotationsReview = ({
     setSelectedAnnotationIds((prev) => {
       const visible = new Set(items.map((a) => a.id));
       let changed = false;
-      const next = new Set<number>();
-      prev.forEach((id) => {
-        if (visible.has(id)) next.add(id);
+      const next = new Map<number, string>();
+      prev.forEach((revision, id) => {
+        if (visible.has(id)) next.set(id, revision);
         else changed = true;
       });
       return changed ? next : prev;
     });
   }, [items]);
 
-  const toggleAnnotationSelected = (id: number) => {
+  const toggleAnnotationSelected = ({ id, updated_at }: AnnotationListItemOut) => {
     setSelectedAnnotationIds((prev) => {
-      const next = new Set(prev);
+      const next = new Map(prev);
       if (next.has(id)) next.delete(id);
-      else next.add(id);
+      else next.set(id, updated_at);
       return next;
     });
   };
@@ -168,12 +168,14 @@ export const AnnotationsReview = ({
   const toggleSelectAllDeletable = () => {
     setSelectedAnnotationIds((prev) => {
       if (allDeletableSelected) {
-        const next = new Set(prev);
+        const next = new Map(prev);
         deletablePageIds.forEach((id) => next.delete(id));
         return next;
       }
-      const next = new Set(prev);
-      deletablePageIds.forEach((id) => next.add(id));
+      const next = new Map(prev);
+      for (const item of items) {
+        if (canDeleteAnnotation(item) && !next.has(item.id)) next.set(item.id, item.updated_at);
+      }
       return next;
     });
   };
@@ -192,7 +194,7 @@ export const AnnotationsReview = ({
           queryKey: getAnnotationFacetsQueryKey({ path: { campaign_id: campaignId } }),
         }),
       ]);
-      setSelectedAnnotationIds(new Set());
+      setSelectedAnnotationIds(new Map());
       setConfirmBatchDelete(false);
       showAlert(t('annotations.deleted', { count: result.deleted_count }), 'success');
     },
@@ -202,7 +204,10 @@ export const AnnotationsReview = ({
     if (selectedAnnotationIds.size === 0) return;
     batchDelete.mutate({
       path: { campaign_id: campaignId },
-      body: { annotation_ids: Array.from(selectedAnnotationIds) },
+      body: {
+        annotation_ids: Array.from(selectedAnnotationIds.keys()),
+        expected_updated_at: Object.fromEntries(selectedAnnotationIds),
+      },
     });
   };
 
@@ -484,7 +489,7 @@ export const AnnotationsReview = ({
                             type="checkbox"
                             aria-label={t('annotations.selectOne', { id: ann.id })}
                             checked={isSelected}
-                            onChange={() => toggleAnnotationSelected(ann.id)}
+                            onChange={() => toggleAnnotationSelected(ann)}
                             disabled={!canDelete}
                             title={!canDelete ? t('annotations.onlyOwn') : undefined}
                             className="w-4 h-4 rounded border-neutral-300 text-brand-700 focus:ring-brand-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"

@@ -1564,7 +1564,7 @@ export const getAnnotationIdsInBboxQueryKey = (options: Options<GetAnnotationIds
 /**
  * Get Annotation Ids In Bbox
  *
- * Return ids of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
+ * Return ids and revisions of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
  * in EPSG:4326). Backs box/multi-select against the tiled display.
  */
 export const getAnnotationIdsInBboxOptions = (options: Options<GetAnnotationIdsInBboxData>) => queryOptions<GetAnnotationIdsInBboxResponse, GetAnnotationIdsInBboxError, GetAnnotationIdsInBboxResponse, ReturnType<typeof getAnnotationIdsInBboxQueryKey>>({

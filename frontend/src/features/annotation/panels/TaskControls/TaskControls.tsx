@@ -96,6 +96,10 @@ export function TaskControls() {
   // still be open when the task changes.
   const drawTask = campaign.settings.task_output === 'draw';
   useEffect(() => {
+    const mine = task?.annotations.find((a) => a.created_by_user_id === currentUserId);
+    useWorkStore.setState({
+      taskAnswer: task ? { taskId: task.id, updatedAt: mine?.updated_at ?? null } : null,
+    });
     if (!drawTask) loadTaskIntoForm(task, currentUserId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload the form whenever the current task identity or user changes, not on every object replacement or keystroke against it
   }, [task?.id, currentUserId]);

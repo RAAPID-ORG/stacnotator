@@ -585,6 +585,10 @@ export type AnnotationListItemOut = {
      */
     created_at: string;
     /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
      * Created By User Id
      */
     created_by_user_id: string;
@@ -1066,6 +1070,12 @@ export type BatchDeleteAnnotationsRequest = {
      * Annotation Ids
      */
     annotation_ids: Array<number>;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -4565,6 +4575,10 @@ export type TaskAnswerCreate = {
     form_values?: {
         [key: string]: number | number | string | Array<number> | DateRangeValue;
     } | null;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at?: string | null;
     /**
      * Label Id
      */
@@ -8177,7 +8191,12 @@ export type DeleteAnnotationData = {
          */
         annotation_id: number;
     };
-    query?: never;
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
     url: '/api/campaigns/{campaign_id}/annotations/{annotation_id}';
 };
 
@@ -8253,7 +8272,12 @@ export type UpdateAnnotationData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
     url: '/api/campaigns/{campaign_id}/annotations/{annotation_id}';
 };
 
@@ -8533,7 +8557,9 @@ export type GetAnnotationIdsInBboxResponses = {
      *
      * Successful Response
      */
-    200: Array<number>;
+    200: {
+        [key: string]: string;
+    };
 };
 
 export type GetAnnotationIdsInBboxResponse = GetAnnotationIdsInBboxResponses[keyof GetAnnotationIdsInBboxResponses];

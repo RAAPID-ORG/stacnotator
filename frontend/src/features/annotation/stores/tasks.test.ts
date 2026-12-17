@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getTaskDetails, type TaskOut } from '~/api/client';
+import { getTaskDetails, getTaskSummary, type TaskOut } from '~/api/client';
 import { taskRowFromTaskOut, type TaskRow } from '~/shared/utils/taskSummary';
 import { buildImageryCatalog } from '../campaign/imagery';
 import { computeTaskProgress } from '../campaign/tasks';
@@ -11,6 +11,7 @@ import {
   makeSource,
   makeTask,
   makeTaskRowAnswer,
+  makeTaskSummary,
   makeView,
   makeViz,
 } from '~/features/annotation/testing/fixtures';
@@ -23,6 +24,7 @@ import { currentTaskDetails, useTasksStore } from './tasks';
 vi.mock('~/api/client', async (importActual) => ({
   ...(await importActual<typeof import('~/api/client')>()),
   getTaskDetails: vi.fn(),
+  getTaskSummary: vi.fn(),
 }));
 
 const CAMPAIGN = makeCampaign({
@@ -99,6 +101,21 @@ afterEach(() => {
   useImageryStore.setState({ address: null, emptyScope: null });
   usePrefsStore.setState({ pinnedStart: {} });
   useCampaignStore.setState({ view: null, taskStartCollectionId: null });
+});
+
+it('retries an interrupted delta from the same cursor and adds matching tasks', async () => {
+  useCampaignStore.setState({ campaign: CAMPAIGN, catalog: CATALOG });
+  initialize([TASK_A]);
+  const syncCursor = '2026-08-01T00:00:00Z';
+  useTasksStore.setState({ syncCursor });
+  vi.mocked(getTaskSummary).mockResolvedValue(apiSuccess(makeTaskSummary([TASK_B])));
+  const interrupted = useTasksStore.getState().syncRemoteTasks();
+  useTasksStore.getState().replaceTask(TASK_A, CATALOG);
+  await interrupted;
+  expect(useTasksStore.getState().visibleTasks).toEqual([TASK_A]);
+  await useTasksStore.getState().syncRemoteTasks();
+  expect(vi.mocked(getTaskSummary).mock.calls.at(-1)?.[0].query?.since).toBe(syncCursor);
+  expect(useTasksStore.getState().visibleTasks.map((t) => t.id)).toEqual([TASK_A.id, TASK_B.id]);
 });
 
 describe('task session KNN validation toggle', () => {

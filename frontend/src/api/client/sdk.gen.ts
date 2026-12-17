@@ -938,7 +938,7 @@ export const getAnnotationTile = <ThrowOnError extends boolean = false>(options:
 /**
  * Get Annotation Ids In Bbox
  *
- * Return ids of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
+ * Return ids and revisions of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
  * in EPSG:4326). Backs box/multi-select against the tiled display.
  */
 export const getAnnotationIdsInBbox = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationIdsInBboxData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationIdsInBboxResponses, GetAnnotationIdsInBboxErrors, ThrowOnError>({
