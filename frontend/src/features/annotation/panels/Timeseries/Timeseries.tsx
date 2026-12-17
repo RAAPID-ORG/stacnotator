@@ -89,7 +89,13 @@ export function TimeseriesPanel({ window: tsWindow }: TimeseriesPanelProps) {
         })
         .catch((err) => {
           handleError(err, 'Failed to load time series data', { showUser: false });
-          if (!cancelled) setError(new Error(extractErrorMessage(err)));
+          if (cancelled) return;
+          setData((prev) => {
+            const next = { ...prev };
+            delete next[point.key];
+            return next;
+          });
+          setError(new Error(extractErrorMessage(err)));
         })
         .finally(() => {
           if (!cancelled) setLoadingCount((n) => n - 1);

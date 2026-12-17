@@ -87,11 +87,29 @@ class TestImageTermReflectedOperators:
 
 
 class TestRegionDataToDataframe:
-    def test_shapes_columns_and_fills_missing_cloud(self):
+    def test_daily_median_prefers_clear_and_splits_at_utc_midnight(self):
+        midnight = 1704067200000
+        rows = [
+            ["time", "value", "cloud"],
+            [midnight, 0.2, 1],
+            [midnight + 1000, 0.6, 1],
+            [midnight + 2000, None, 0],
+            [midnight - 1, 0.7, 0],
+            [midnight - 1, 0.1, 1],
+            [midnight - 3600000, 0.8, 0],
+            [midnight - 7200000, 0.2, 0],
+        ]
+        df = fetch._region_data_to_dataframe(rows)
+        assert df["time"].tolist() == [pd.Timestamp("2023-12-31"), pd.Timestamp("2024-01-01")]
+        assert df["values"].tolist() == pytest.approx([0.7, 0.4])
+        assert df["cloud"].tolist() == [0, 1]
+
+    def test_missing_cloud_flags_never_count_as_clear(self):
         times = [int(pd.Timestamp(t).timestamp() * 1000) for t in ("2024-01-01", "2024-02-01")]
         region_data = [
             ["longitude", "latitude", "time", "value", "cloud"],
-            [36.9, -0.9, times[0], 0.42, 1],
+            [36.9, -0.9, times[0], 0.42, 0],
+            [36.9, -0.9, times[0], 0.12, None],
             [36.9, -0.9, times[1], 0.55, None],
         ]
 
@@ -99,7 +117,7 @@ class TestRegionDataToDataframe:
 
         assert list(df.columns) == ["time", "values", "cloud"]
         assert df["values"].tolist() == [0.42, 0.55]
-        assert df["cloud"].tolist() == [1, 0]
+        assert df["cloud"].tolist() == [0, 1]
         assert df["cloud"].dtype.kind == "i"
         assert df["time"].iloc[0] == pd.Timestamp("2024-01-01")
 
