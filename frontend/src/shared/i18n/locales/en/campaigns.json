@@ -240,7 +240,7 @@
     "success_one": "{{count}} feature imported successfully",
     "success_other": "{{count}} features imported successfully",
     "title": "Import Existing Features",
-    "description": "Upload a GeoJSON file of existing features. Each feature must carry a <code>stacnotator_label_id</code> property whose value is one of this campaign's label ids (listed below). The import is rejected if any feature is missing a label or uses a label id that does not belong to this campaign.",
+    "description": "Upload GeoJSON with Point, Polygon or MultiPolygon features in WGS84 (longitude, latitude). Set each feature’s <code>stacnotator_label_id</code> to one of the campaign label IDs below. The geometry doesn’t need to match the label’s drawing type. If any feature fails validation, nothing is imported.",
     "labelIds": "Campaign label ids",
     "noLabels": "This campaign has no labels defined.",
     "fileLabel": "GeoJSON file",

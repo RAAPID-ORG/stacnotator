@@ -222,24 +222,24 @@ def validate_geometries(
     result = []
     for idx, geom in enumerate(geometries):
         if geom.is_empty:
-            raise GeoJSONParseError(f"Feature {idx}: empty geometry")
+            raise GeoJSONParseError(f"Feature {idx + 1}: empty geometry")
         coordinates = shapely.get_coordinates(geom)
         if not np.isfinite(coordinates).all() or (np.abs(coordinates) > [180, 90]).any():
             raise GeoJSONParseError(
-                f"Feature {idx}: expected finite WGS84 longitude (-180 to 180) "
+                f"Feature {idx + 1}: expected finite WGS84 longitude (-180 to 180) "
                 "and latitude (-90 to 90)"
             )
         if not geom.is_valid:
             try:
                 fixed = shapely.make_valid(geom)
             except shapely.errors.ShapelyError as exc:
-                raise GeoJSONParseError(f"Feature {idx}: polygon repair failed") from exc
+                raise GeoJSONParseError(f"Feature {idx + 1}: polygon repair failed") from exc
             if (
                 fixed.geom_type not in ("Polygon", "MultiPolygon")
                 or fixed.is_empty
                 or not fixed.is_valid
             ):
-                raise GeoJSONParseError(f"Feature {idx}: cannot repair as a valid polygon")
+                raise GeoJSONParseError(f"Feature {idx + 1}: cannot repair as a valid polygon")
             repaired.append(idx)
             geom = fixed
         elif unclosed and idx in unclosed:
@@ -298,11 +298,11 @@ def parse_geojson_features(
     for idx, feat in enumerate(features):
         geom_json = feat.get("geometry") if isinstance(feat, dict) else None
         if not isinstance(geom_json, dict):
-            raise GeoJSONParseError(f"Feature {idx} has no geometry")
+            raise GeoJSONParseError(f"Feature {idx + 1} has no geometry")
         geom_type = geom_json.get("type")
         if geom_type not in ALLOWED_GEOMETRY_TYPES:
             raise GeoJSONParseError(
-                f"Feature {idx}: unsupported geometry type '{geom_type}'. "
+                f"Feature {idx + 1}: unsupported geometry type '{geom_type}'. "
                 f"Allowed: {sorted(ALLOWED_GEOMETRY_TYPES)}"
             )
 
@@ -315,13 +315,13 @@ def parse_geojson_features(
                 if any(ring[0] != ring[-1] for polygon in polygons for ring in polygon):
                     unclosed.add(idx)
         except Exception as exc:
-            raise GeoJSONParseError(f"Feature {idx}: invalid geometry – {exc}") from exc
+            raise GeoJSONParseError(f"Feature {idx + 1}: invalid geometry – {exc}") from exc
 
         properties = feat.get("properties")
         if properties is None:
             properties = {}
         if not isinstance(properties, dict):
-            raise GeoJSONParseError(f"Feature {idx}: expected a properties object")
+            raise GeoJSONParseError(f"Feature {idx + 1}: expected a properties object")
         if "id" not in properties and feat.get("id") is not None:
             properties["id"] = feat["id"]
         attributes.append(properties)

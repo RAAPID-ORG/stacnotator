@@ -77,7 +77,7 @@ def test_invalid_vertex_in_a_later_polygon_rejects_the_whole_file():
             [[[2, 2], [3, 2], [3, 91], [2, 2]]],
         ],
     }
-    with pytest.raises(GeoJSONParseError, match="Feature 1: expected finite WGS84"):
+    with pytest.raises(GeoJSONParseError, match="Feature 2: expected finite WGS84"):
         parse_geojson_features(_collection(_point(), {"geometry": geometry}), 10_000)
 
 

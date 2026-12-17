@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from src.annotation import history, service
+from src.annotation import history, ingest, service
 from src.annotation.models import Annotation, AnnotationAction, DeletedAnnotation
 from src.annotation.router import router
 from src.annotation.schemas import AnnotationCreate, AnnotationUpdate, TaskAnswerCreate
@@ -75,15 +75,19 @@ def create(db, campaign, user, **kwargs):
     )
 
 
-def test_redo_cannot_restore_a_shape_incompatible_with_its_label(history_db):
+@pytest.mark.parametrize("undo_delete", [True, False])
+def test_replay_cannot_restore_a_shape_after_incompatible_label_change(history_db, undo_delete):
     db, campaign, user = history_db
     shape_id = create(db, campaign, user).id
+    if undo_delete:
+        service.delete_annotations(db, [shape_id], campaign, user.id)
     action = action_id(db)
-    history.replay(db, campaign, user.id, action, undo=True)
+    if not undo_delete:
+        history.replay(db, campaign, user.id, action, undo=True)
     campaign.labels = [{"id": 1, "name": "Forest", "geometry_type": "polygon"}]
     db.flush()
     with pytest.raises(HTTPException) as exc:
-        history.replay(db, campaign, user.id, action, undo=False)
+        history.replay(db, campaign, user.id, action, undo=undo_delete)
     assert exc.value.status_code == 409
     assert "requires polygon" in exc.value.detail
     assert db.get(Annotation, shape_id) is None
@@ -122,15 +126,26 @@ def test_create_delete_and_repeated_replay_keep_identity_and_metadata(history_db
         assert db.get(Annotation, saved["id"]) is None
 
 
-def test_undo_metadata_edit_on_retained_classification(history_db):
+def test_imported_classification_survives_form_edit_and_delete_undo(history_db):
     db, campaign, user = history_db
-    shape_id = create(db, campaign, user, comment="original").id
-    # A retained point classification can carry a polygon label after task deletion.
     campaign.labels = [{"id": 1, "name": "Forest", "geometry_type": "polygon"}]
+    campaign.form_fields = [{"id": 1, "title": "Notes", "type": "text"}]
     db.flush()
-    service.update_annotation(db, shape_id, AnnotationUpdate(comment="edited"), user.id, campaign)
+    contents = b"""{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},
+        "properties":{"stacnotator_label_id":1,"stacnotator_task_id":42}}"""
+    ingest.create_annotations_from_geojson(db, campaign, contents, user.id)
+    shape_id = db.scalar(select(Annotation.id).where(Annotation.campaign_id == campaign.id))
+    update = AnnotationUpdate(label_id=1, form_values={"1": "edited"})
+    service.update_annotation(db, shape_id, update, user.id, campaign)
+    edit = action_id(db)
+    history.replay(db, campaign, user.id, edit, undo=True)
+    history.replay(db, campaign, user.id, edit, undo=False)
+    service.delete_annotations(db, [shape_id], campaign, user.id)
     history.replay(db, campaign, user.id, action_id(db), undo=True)
-    assert db.get(Annotation, shape_id).comment == "original"
+    restored = db.get(Annotation, shape_id)
+    assert restored.form_values == {"1": "edited"}
+    assert restored.label_id == 1
+    assert history.to_shape(restored.geometry).wkt == "POINT (1 2)"
 
 
 def test_updates_can_walk_back_and_forward_without_timestamp_conflicts(history_db):

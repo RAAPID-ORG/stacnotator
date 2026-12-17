@@ -41,10 +41,16 @@ def snapshot(annotation: Annotation) -> dict:
     return encoded
 
 
-def capture(db: Session, annotations: list[Annotation]) -> list[dict] | None:
+def capture(db: Session, campaign: Campaign, annotations: list[Annotation]) -> list[dict] | None:
     if not isinstance(db.info.get("annotation_history_response"), Response):
         return None
-    return [snapshot(annotation) for annotation in annotations]
+    before = [snapshot(annotation) for annotation in annotations]
+    if before:
+        # Imported classifications can legitimately differ from the label's drawing type.
+        types = {label["id"]: label.get("geometry_type", "polygon") for label in campaign.labels}
+        for row in before:
+            row["_drawing_type"] = types.get(row["label_id"])
+    return before
 
 
 def record(
@@ -70,7 +76,9 @@ def record(
 def comparable(snapshots: list[dict]) -> dict[int, dict]:
     # Replaying stamps a fresh updated_at so the sync poll sees the restored rows.
     return {
-        row["id"]: {key: value for key, value in row.items() if key != "updated_at"}
+        row["id"]: {
+            key: value for key, value in row.items() if key not in ("updated_at", "_drawing_type")
+        }
         for row in snapshots
     }
 
@@ -121,6 +129,7 @@ def replay(
             **{
                 key: UUID(value) if key == "created_by_user_id" else value
                 for key, value in row.items()
+                if key != "_drawing_type"
             }
         )
         for row in desired
@@ -141,9 +150,9 @@ def replay(
     if tasks.keys() != task_ids:
         raise HTTPException(status_code=409, detail="A task used by this action no longer exists")
     for row, saved in zip(restored, desired, strict=True):
+        if row.label_id is not None:
+            service.validate_label_id(campaign, row.label_id)
         if row.task_id is not None:
-            if row.label_id is not None:
-                service.validate_label_id(campaign, row.label_id)
             require_task_access(db, campaign, tasks[row.task_id], user_id)
             try:
                 resolve_task_outcome(
@@ -160,7 +169,11 @@ def replay(
                 or previous["geometry"] != saved["geometry"]
             ):
                 service.validate_shape_label(
-                    campaign, row.label_id, from_wkb(saved["geometry"]).geom_type, status_code=409
+                    campaign,
+                    row.label_id,
+                    from_wkb(saved["geometry"]).geom_type,
+                    status_code=409,
+                    previous_drawing_type=saved.get("_drawing_type"),
                 )
         service.validate_annotation_form_values(
             campaign, row.form_values, enforce_required=row.label_id is not None

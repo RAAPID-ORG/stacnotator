@@ -19,12 +19,17 @@ from src.annotation.forms import (
     validate_form_values,
 )
 from src.annotation.models import Annotation
-from src.annotation.service import validate_shape_label
 from src.campaigns.models import Campaign
 from src.geometry import ewkt
 from src.tasks.ingest import MAX_FILE_SIZE, GeoJSONParseError, parse_geojson_features
 
 logger = logging.getLogger(__name__)
+
+
+def _import_error(message: str, status_code: int = 400) -> HTTPException:
+    return HTTPException(
+        status_code=status_code, detail=f"{message.rstrip('.')}. No annotations were imported."
+    )
 
 
 def create_annotations_from_geojson(
@@ -55,8 +60,9 @@ def create_annotations_from_geojson(
     try:
         features = parse_geojson_features(contents, MAX_FILE_SIZE, repair_invalid=repair_invalid)
     except GeoJSONParseError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        raise _import_error(str(exc), exc.status_code) from exc
 
+    labels = campaign.label_names
     fields = campaign_form_fields(campaign)
     geometries: list[WKTElement] = []
     label_ids: list[int] = []
@@ -64,53 +70,44 @@ def create_annotations_from_geojson(
     form_values_list: list[dict | None] = []
     seen_source_ids: set[int] = set()
 
-    for idx, (geom, properties) in enumerate(features):
+    for idx, (geom, properties) in enumerate(features, start=1):
         raw_label = properties.get("stacnotator_label_id")
         if raw_label is None:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Feature {idx} is missing a 'stacnotator_label_id'",
+            raise _import_error(
+                f"Feature {idx} is missing stacnotator_label_id. Set it to a campaign label ID"
             )
         try:
             label_id = int(raw_label)
-        except (TypeError, ValueError) as exc:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Feature {idx}: label id '{raw_label}' is not a valid integer",
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise _import_error(
+                f"Feature {idx}: set stacnotator_label_id to an integer campaign label ID"
             ) from exc
-        try:
-            validate_shape_label(campaign, label_id, geom.geom_type)
-        except HTTPException as exc:
-            if exc.status_code != 400:
-                raise
-            raise HTTPException(
-                status_code=400,
-                detail=f"Feature {idx}: {exc.detail}",
-            ) from None
+        # Exported classifications keep the task geometry, not the label's drawing type.
+        if label_id not in labels:
+            raise _import_error(
+                f"Feature {idx} uses label ID {label_id}, which does not exist in this campaign. "
+                "Check stacnotator_label_id against the campaign label IDs and upload again"
+            )
 
         raw_form_values = properties.get("stacnotator_form_values")
         try:
             form_values = validate_form_values(fields, raw_form_values, enforce_required=False)
         except FormValidationError as exc:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Feature {idx}: {exc.message}",
-            ) from exc
+            raise _import_error(f"Feature {idx}: {exc.message}") from exc
 
         raw_source = properties.get("stacnotator_annotation_id")
         source_id: int | None = None
         if raw_source is not None:
             try:
                 source_id = int(raw_source)
-            except (TypeError, ValueError) as exc:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Feature {idx}: id '{raw_source}' is not a valid integer",
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise _import_error(
+                    f"Feature {idx}: stacnotator_annotation_id must be an integer"
                 ) from exc
             if source_id in seen_source_ids:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Feature {idx}: duplicate id {source_id} within the file",
+                raise _import_error(
+                    f"Feature {idx}: duplicate stacnotator_annotation_id {source_id}. "
+                    "Use a unique ID for each feature"
                 )
             seen_source_ids.add(source_id)
 
@@ -120,19 +117,18 @@ def create_annotations_from_geojson(
         form_values_list.append(form_values)
 
     if seen_source_ids:
-        existing = db.scalars(
-            select(Annotation.source_id).where(
+        existing = db.scalar(
+            select(Annotation.source_id)
+            .where(
                 Annotation.campaign_id == campaign.id,
                 Annotation.source_id.in_(seen_source_ids),
             )
-        ).all()
-        if existing:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "id(s) already exist in this campaign: "
-                    f"{sorted({sid for sid in existing if sid is not None})}"
-                ),
+            .limit(1)
+        )
+        if existing is not None:
+            raise _import_error(
+                f"Feature {source_ids.index(existing) + 1}: stacnotator_annotation_id {existing} "
+                "already exists in this campaign. Check for previously imported features"
             )
 
     try:

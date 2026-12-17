@@ -1871,14 +1871,14 @@ class TestCreateAnnotationsFromGeojson:
         assert all(r["created_by_user_id"] == user_id for r in annotation_records)
         assert all(r["campaign_id"] == 1 for r in annotation_records)
 
-    def test_rejects_mismatched_shape_before_importing_any_features(self):
+    def test_import_keeps_geometry_independent_of_drawing_type(self):
         db = MagicMock()
+        campaign = self._campaign()
+        campaign.labels[0]["geometry_type"] = "polygon"
         polygon = {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}
         contents = self._fc([self._feature(1), self._feature(2, geom=polygon)])
-        with pytest.raises(HTTPException) as exc:
-            create_annotations_from_geojson(db, self._campaign(), contents, uuid4())
-        assert "Feature 1: Label 2 requires point" in exc.value.detail
-        db.execute.assert_not_called()
+        assert create_annotations_from_geojson(db, campaign, contents, uuid4()) == 2
+        assert [r["label_id"] for r in db.execute.call_args.args[1]] == [1, 2]
 
     def test_rejects_missing_label(self):
         db = MagicMock()
@@ -1900,16 +1900,17 @@ class TestCreateAnnotationsFromGeojson:
 
     def test_rejects_label_not_in_campaign(self):
         db = MagicMock()
-        contents = self._fc([self._feature(99)])
+        contents = self._fc([self._feature(1), self._feature(99)])
         with pytest.raises(HTTPException) as exc:
             create_annotations_from_geojson(db, self._campaign(), contents, uuid4())
         assert exc.value.status_code == 400
-        assert "not a label of this campaign" in exc.value.detail
+        assert "Feature 2 uses label ID 99" in exc.value.detail
+        assert "No annotations were imported" in exc.value.detail
         db.execute.assert_not_called()
 
     def test_preserves_source_id(self):
         db = MagicMock()
-        db.scalars.return_value.all.return_value = []  # no existing collision
+        db.scalar.return_value = None
         db.execute.side_effect = [
             [SimpleNamespace(id=101), SimpleNamespace(id=102)],
             MagicMock(),
@@ -1929,12 +1930,12 @@ class TestCreateAnnotationsFromGeojson:
         with pytest.raises(HTTPException) as exc:
             create_annotations_from_geojson(db, self._campaign(), contents, uuid4())
         assert exc.value.status_code == 400
-        assert "duplicate id" in exc.value.detail
+        assert "duplicate stacnotator_annotation_id" in exc.value.detail
         db.execute.assert_not_called()
 
     def test_rejects_source_id_collision_with_existing(self):
         db = MagicMock()
-        db.scalars.return_value.all.return_value = [500]  # already in campaign
+        db.scalar.return_value = 500
         contents = self._fc([self._feature(1, source_id=500)])
         with pytest.raises(HTTPException) as exc:
             create_annotations_from_geojson(db, self._campaign(), contents, uuid4())
@@ -1990,7 +1991,7 @@ class TestCreateAnnotationsFromGeojson:
             )
 
         assert exc.value.status_code == 400
-        assert "Feature 1" in exc.value.detail
+        assert "Feature 2" in exc.value.detail
         db.execute.assert_not_called()
 
     def test_rejects_non_object_form_values(self):
@@ -2003,7 +2004,7 @@ class TestCreateAnnotationsFromGeojson:
             )
 
         assert exc.value.status_code == 400
-        assert "Feature 0" in exc.value.detail
+        assert "Feature 1" in exc.value.detail
         db.execute.assert_not_called()
 
 
