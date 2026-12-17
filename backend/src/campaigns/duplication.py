@@ -186,6 +186,15 @@ def _copied_task(task_map: dict[int, int], task_id: int | None) -> int | None:
     return task_map.get(task_id) if task_id is not None else None
 
 
+def _copied_notes(notes: list[dict] | None, slice_map: dict[int, int]) -> list[dict] | None:
+    if not notes:
+        return None
+    # A removed slice has no replacement. Keep its dated snapshot readable.
+    return [
+        {**note, "slice_id": slice_map.get(note["slice_id"], note["slice_id"])} for note in notes
+    ]
+
+
 def insert_all[Row](db: Session, rows: list[Row]) -> list[Row]:
     """Insert a whole level of the copy in one flush. Flushing per row is what
     turns duplicating a campaign with thousands of slices or tasks into
@@ -485,6 +494,7 @@ def duplicate_campaign(
                 task_id=(task_map[annotation.task_id] if annotation.task_id is not None else None),
                 origin_task_id=_copied_task(task_map, annotation.origin_task_id),
                 output_of_task_id=_copied_task(task_map, annotation.output_of_task_id),
+                slice_comments=_copied_notes(annotation.slice_comments, slice_map),
                 imagery_slice_id=(
                     slice_map.get(annotation.imagery_slice_id)
                     if annotation.imagery_slice_id is not None

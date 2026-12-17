@@ -3,11 +3,10 @@
  * `pageKeymap()` at the bottom assembles them in precedence order; `hotkeys.ts`
  * is the mechanism that dispatches them and renders their help text.
  */
-import type { LabelBase } from '~/api/client';
 import { useLayoutStore as useGlobalLayoutStore } from '~/shared/stores/layout.store';
 import { handleError } from '~/shared/utils/errorHandler';
 import i18n from '~/shared/i18n';
-import { DIGIT_INPUT_TIMEOUT_MS } from '~/shared/utils/constants';
+import { clearDigitBuffer, handleDigitInput } from './taskLabelInput';
 import { focusFormFieldInput, reveal, revealAndFocus } from './components/FormFields';
 import { commitEdit, deleteSelection } from './drawing';
 import type { Binding } from './hotkeys';
@@ -102,42 +101,6 @@ export function resetNavMemory(): void {
   stopAutoNav();
   lastBySource = {};
   clearDigitBuffer();
-}
-
-// ---------------------------------------------------------------------------
-// Two-digit label selection
-// ---------------------------------------------------------------------------
-
-let digitBuffer = '';
-let digitTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearDigitBuffer(): void {
-  if (digitTimer) clearTimeout(digitTimer);
-  digitTimer = null;
-  digitBuffer = '';
-}
-
-function commitDigits(labels: LabelBase[]): void {
-  const position = parseInt(digitBuffer, 10);
-  clearDigitBuffer();
-  const label = labels[position - 1];
-  // The label grid is disabled while a save is out; a pick made then would be
-  // dropped when the save moves on to the next task.
-  if (!label || useTasksStore.getState().isSubmitting) return;
-  const work = useWorkStore.getState();
-  work.setSelectedLabelId(work.selectedLabelId === label.id ? null : label.id);
-  reveal(document.querySelector<HTMLElement>(`[data-task-labels] [data-label-id="${label.id}"]`));
-}
-
-/** Buffers up to two digits so label 12 can be typed as two keystrokes rather
- *  than jumping to label 1 on the first. */
-function handleDigitInput(digit: string, labels: LabelBase[]): void {
-  if (digitTimer) clearTimeout(digitTimer);
-  digitBuffer += digit;
-  const value = parseInt(digitBuffer, 10);
-  const couldGrow = value * 10 <= labels.length;
-  if (value > labels.length || !couldGrow || digitBuffer.length >= 2) commitDigits(labels);
-  else digitTimer = setTimeout(() => commitDigits(labels), DIGIT_INPUT_TIMEOUT_MS);
 }
 
 // ---------------------------------------------------------------------------
@@ -311,7 +274,7 @@ function editBindings(): Binding[] {
     {
       key: 'escape',
       help: t('keymap.cancelEdit'),
-      when: hasSelection,
+      when: () => hasSelection() || useWorkStore.getState().pendingSelection !== null,
       run: () => useWorkStore.getState().clearEdit(),
     },
     del,
@@ -333,7 +296,7 @@ const TOOL_KEYS: Array<{ key: string; tool: Tool }> = [
 
 function exploreBindings(): Binding[] {
   const { campaign } = campaignState();
-  const labels = campaign.settings.labels.filter((l) => !l.archived);
+  const labels = campaign.settings.labels;
   const hasTimeseries = campaign.time_series.length > 0;
   const hasVectorLayers = (campaign.vector_layers?.length ?? 0) > 0;
   const draftIsOpen = () => useWorkStore.getState().draft.phase === 'draft';
@@ -401,7 +364,7 @@ function exploreBindings(): Binding[] {
     },
     {
       key: 'escape',
-      help: campaign.settings.form_fields.some((f) => !f.archived && f.required)
+      help: campaign.settings.form_fields.some((f) => f.required)
         ? t('keymap.closeDraft')
         : t('keymap.closeQuestions'),
       when: draftIsOpen,
@@ -478,7 +441,7 @@ function drawTaskBindings(): Binding[] {
 
 function taskBindings(): Binding[] {
   const { campaign } = campaignState();
-  const labels = campaign.settings.labels.filter((l) => !l.archived);
+  const labels = campaign.settings.labels;
 
   // Below 10 labels a single keystroke always resolves the selection, so only
   // digits naming a real label are bound. At 10+ every digit can appear in
@@ -494,7 +457,7 @@ function taskBindings(): Binding[] {
         key: digit,
         help: index === 0 ? labelHelp : undefined,
         helpKey: index === 0 ? `${digits[0]}-${digits[digits.length - 1]}` : undefined,
-        run: () => handleDigitInput(digit, labels),
+        run: () => handleDigitInput(digit),
       })
     ),
     // Shift+<digit> produces a symbol, and a different one per layout, so

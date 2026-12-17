@@ -11,6 +11,7 @@ import { useCampaign, useCampaignStore, useCatalog } from '../../stores/campaign
 import { useWorkStore } from '../../stores/work';
 import { activeGroupClass } from '../../components/FormFields';
 import { DEFAULT_CONFIDENCE } from '../../taskActions';
+import { clearDigitBuffer } from '../../taskLabelInput';
 import { ExploreControls } from '../ExploreControls/ExploreControls';
 import { LabelGrid } from './LabelGrid';
 import { ReviewList } from './ReviewList';
@@ -88,7 +89,7 @@ export function TaskControls() {
   // offered once the campaign has computed them.
   const embeddingsActive =
     campaign.settings.embedding_year != null && campaign.embedding_status === 'ready';
-  const fields = campaign.settings.form_fields.filter((f) => !f.archived);
+  const fields = campaign.settings.form_fields;
   const labelGroupActive = isLabelGroupActive(activeFieldIndex, fields.length);
 
   // A draw task's form holds the answers for the shape being drawn, which may
@@ -165,17 +166,13 @@ export function TaskControls() {
                   </label>
                 )}
               </div>
-              {labels
-                .filter((l) => l.archived && l.id === selectedLabelId)
-                .map((l) => (
-                  <span key={l.id} className="text-xs text-neutral-500">
-                    {l.name}
-                  </span>
-                ))}
               <LabelGrid
-                labels={labels.filter((l) => !l.archived)}
+                labels={labels}
                 selectedId={selectedLabelId}
-                onSelect={setSelectedLabelId}
+                onSelect={(id) => {
+                  clearDigitBuffer();
+                  setSelectedLabelId(id);
+                }}
                 disabled={isSubmitting}
               />
             </div>

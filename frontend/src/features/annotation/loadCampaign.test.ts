@@ -16,7 +16,7 @@ import {
 import { useLayoutStore } from './stores/layout';
 import { EMPTY_LAYOUT } from './canvas/grid';
 import { useImageryStore } from './stores/imagery';
-import { formFields, useCampaignStore } from './stores/campaign';
+import { useCampaignStore } from './stores/campaign';
 import { usePrefsStore } from './stores/prefs';
 import { useTasksStore } from './stores/tasks';
 import { useWorkStore } from './stores/work';
@@ -39,7 +39,6 @@ import {
   listTaskSets,
 } from '~/api/client';
 import { loadCampaign } from './loadCampaign';
-import { campaignContext } from './agents/view';
 
 const source = makeSource({
   id: 1,
@@ -79,31 +78,6 @@ function mockApi({
   mockTasks(tasks, taskSets);
   return campaign;
 }
-
-it('omits archived questions and options from both forms and agent choices', async () => {
-  const campaign = mockApi();
-  campaign.settings.labels = [
-    { id: 1, name: 'Crop', geometry_type: 'point' },
-    { id: 2, name: 'Water', geometry_type: 'point', archived: true },
-  ];
-  campaign.settings.form_fields = [
-    { id: 1, title: 'Notes', type: 'text', required: true, archived: true },
-    {
-      id: 2,
-      title: 'Crop',
-      type: 'category',
-      options: [
-        { id: 1, name: 'Rice' },
-        { id: 2, name: 'Maize', archived: true },
-      ],
-    },
-  ];
-  await loadCampaign(campaign.id, { now: 0, currentUserId: null });
-  const context = campaignContext(campaign);
-  expect(context.labels).toEqual([campaign.settings.labels[0]]);
-  expect(context.form_fields).toMatchObject([{ id: 2, options: [{ id: 1 }] }]);
-  expect(formFields()).toEqual([campaign.settings.form_fields[1]]);
-});
 
 beforeEach(() => {
   vi.mocked(getCampaignWithImageryWindows).mockReset();

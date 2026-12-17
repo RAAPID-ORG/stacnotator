@@ -1,46 +1,49 @@
-import sgFilter from 'ml-savitzky-golay';
+function dot(a: number[], b: number[]) {
+  return a.reduce((sum, v, i) => sum + v * b[i], 0);
+}
 
-/** Smooths a series that may have gaps: nulls are interpolated so the filter
- *  sees an evenly spaced signal, then restored so gaps stay gaps. */
+// Savitzky-Golay on irregular samples: project onto a local polynomial
+// basis at the actual observation times, not their ordinal positions.
 export function savitzkyGolay(
   data: (number | null)[],
   windowSize: number,
-  polyOrder: number
+  polyOrder: number,
+  times = data.map((_, i) => i)
 ): (number | null)[] {
   windowSize = Math.max(5, windowSize);
   if (windowSize % 2 === 0) windowSize += 1;
   polyOrder = Math.max(1, Math.min(polyOrder, windowSize - 1));
 
-  const n = data.length;
-  if (n === 0) return [];
-  if (n < windowSize) return [...data];
+  const result = [...data];
+  const indices = data.flatMap((value, i) => (value === null ? [] : [i]));
+  if (indices.length < windowSize) return result;
 
-  const isNull = data.map((v) => v === null);
-  const filled = [...data] as number[];
-
-  let lastValid = -1;
-  for (let i = 0; i < n; i++) {
-    if (isNull[i]) continue;
-    if (lastValid >= 0 && lastValid < i - 1) {
-      const start = filled[lastValid];
-      const span = i - lastValid;
-      const step = (filled[i] - start) / span;
-      for (let j = lastValid + 1; j < i; j++) filled[j] = start + step * (j - lastValid);
+  for (const [i, target] of indices.entries()) {
+    const start = Math.max(
+      0,
+      Math.min(i - Math.floor(windowSize / 2), indices.length - windowSize)
+    );
+    const window = indices.slice(start, start + windowSize);
+    const span = times[window[windowSize - 1]] - times[window[0]];
+    const x = window.map((j) => (times[j] - times[target]) / span);
+    const y = window.map((j) => data[j]!);
+    const basis: number[][] = [];
+    let fitted = 0;
+    for (let degree = 0; degree <= polyOrder; degree++) {
+      // Orthogonalize each power before fitting it. Keep the original
+      // observation if the samples are too tightly clustered for this order.
+      const column = x.map((v) => v ** degree);
+      for (const q of basis) {
+        const projection = dot(column, q);
+        for (let j = 0; j < windowSize; j++) column[j] -= projection * q[j];
+      }
+      const norm = Math.hypot(...column);
+      if (!(norm > 1e-10)) break;
+      const q = column.map((v) => v / norm);
+      basis.push(q);
+      fitted += q[i - start] * dot(q, y);
     }
-    lastValid = i;
+    if (basis.length === polyOrder + 1) result[target] = fitted;
   }
-
-  const firstValid = isNull.indexOf(false);
-  for (let i = 0; i < firstValid; i++) filled[i] = filled[firstValid];
-  for (let i = lastValid + 1; i < n; i++) filled[i] = filled[lastValid];
-
-  const smoothed = sgFilter(filled, 1, {
-    windowSize,
-    derivative: 0,
-    polynomial: polyOrder,
-    pad: 'pre',
-    padValue: 'replicate',
-  });
-
-  return data.map((_, i) => (isNull[i] ? null : smoothed[i]));
+  return result;
 }

@@ -151,12 +151,9 @@ def replay(
         else:
             service._require_drawing_access(db, campaign, user_id, {row.output_of_task_id})
         if row.label_id is not None:
-            service.validate_label_id(campaign, row.label_id, previous=row.label_id)
+            service.validate_label_id(campaign, row.label_id)
         service.validate_annotation_form_values(
-            campaign,
-            row.form_values,
-            enforce_required=row.label_id is not None,
-            previous=row.form_values,
+            campaign, row.form_values, enforce_required=row.label_id is not None
         )
     if (
         any(row.is_authoritative for row in restored)

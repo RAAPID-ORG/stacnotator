@@ -1022,8 +1022,9 @@ export const getCampaignOptions = (options: Options<GetCampaignData>) => queryOp
 /**
  * Update Campaign
  *
- * Change any of the campaign's settings; only the fields sent change. Omitted
- * labels, fields and options in a replacement list are archived, not erased.
+ * Change only the settings sent. Include expected_labels or expected_form_fields
+ * when replacing either list. Labels cannot be removed. Answered fields and their
+ * saved options cannot be removed while answers exist or can be restored.
  * The task output is fixed once tasks are worked, 'anyone' audiences
  * need a public campaign, a new area registers the imagery again and a new
  * embedding year fetches embeddings again.
@@ -2146,7 +2147,7 @@ export const getTimeseriesDataQueryKey = (options: Options<GetTimeseriesDataData
 /**
  * Get Timeseries Data
  *
- * A series' values at a point, fetched from its provider.
+ * Daily UTC median index at a point, using clear readings when available.
  */
 export const getTimeseriesDataOptions = (options: Options<GetTimeseriesDataData>) => queryOptions<GetTimeseriesDataResponse, GetTimeseriesDataError, GetTimeseriesDataResponse, ReturnType<typeof getTimeseriesDataQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2164,9 +2165,8 @@ export const getTimeseriesDataOptions = (options: Options<GetTimeseriesDataData>
 /**
  * Get Zonal Timeseries Data
  *
- * A series' per-image mean over a polygon. Each point is the mean of the index
- * over the polygon's clear pixels (cloud 0), or over all its pixels when every one
- * is cloudy (cloud 1); images with no unmasked pixel in the polygon are left out.
+ * Mean of the daily UTC per-pixel index medians over a polygon. Only clear
+ * pixels contribute unless none are clear (cloud 1). Days without data are omitted.
  */
 export const getZonalTimeseriesDataMutation = (options?: Partial<Options<GetZonalTimeseriesDataData>>): UseMutationOptions<GetZonalTimeseriesDataResponse, GetZonalTimeseriesDataError, Options<GetZonalTimeseriesDataData>> => {
     const mutationOptions: UseMutationOptions<GetZonalTimeseriesDataResponse, GetZonalTimeseriesDataError, Options<GetZonalTimeseriesDataData>> = {

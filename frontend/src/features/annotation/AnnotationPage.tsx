@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createImageryView, getCampaignWithImageryWindows } from '~/api/client';
@@ -14,6 +14,7 @@ import { PopoutWindow } from '~/shared/ui/PopoutWindow';
 import { handleError } from '~/shared/utils/errorHandler';
 import { useIsMobile } from '~/shared/utils/useIsMobile';
 import { pageKeymap, resetNavMemory } from './keymap';
+import { clearDigitBuffer } from './taskLabelInput';
 import { Canvas } from './canvas/Canvas';
 import {
   AllTasksDoneGate,
@@ -57,6 +58,7 @@ import { TASK_STATUSES } from '~/shared/utils/taskStatus';
 import {
   applyCameraTarget,
   fitAnnotation,
+  focusCameraTarget,
   focusFirstViewSetup,
   loadCameraTarget,
 } from './map/camera';
@@ -177,6 +179,22 @@ export function AnnotationPage() {
   // Time on task
   // ------------------------------------------------------------------
   const timedTaskId = useTasksStore((s) => s.visibleTasks[s.currentIndex]?.id ?? null);
+  const lon = useTasksStore((s) => s.focus?.center[0]);
+  const lat = useTasksStore((s) => s.focus?.center[1]);
+  useLayoutEffect(() => {
+    if (load !== 'ready' || timedTaskId == null || lon == null || lat == null) return;
+    // Read the zoom only on arrival. Changing sources must not undo a pan.
+    const { address } = useImageryStore.getState();
+    const workingZoom = address
+      ? (useCampaignStore.getState().catalog?.sources.get(address.sourceId)?.default_zoom ?? null)
+      : null;
+    applyCameraTarget(focusCameraTarget({ mode: workMode, center: [lon, lat], workingZoom }));
+  }, [load, workMode, timedTaskId, lon, lat]);
+
+  useEffect(() => {
+    clearDigitBuffer();
+    if (workMode === 'tasks') useWorkStore.getState().clearEdit();
+  }, [timedTaskId, workMode]);
   useEffect(() => {
     focusTimedTask(timedTaskId);
     return () => focusTimedTask(null);
@@ -696,7 +714,7 @@ export function AnnotationPage() {
         open={tourOpen && !settingUpFirstView}
         variant={workMode}
         hasTimeseries={campaign.time_series.length > 0}
-        hasFormFields={campaign.settings.form_fields.some((f) => !f.archived)}
+        hasFormFields={campaign.settings.form_fields.length > 0}
         needsBroaderFilter={workMode === 'tasks' && visibleTasks.length === 0}
         onBroadenFilter={() => {
           filterBeforeTour.current = taskFilter;

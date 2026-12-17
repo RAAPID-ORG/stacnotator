@@ -109,9 +109,7 @@ export function applyCategoryOption(values: FormValues, field: FormField, option
 }
 
 export function missingRequiredFields(fields: FormField[], values: FormValues): FormField[] {
-  return fields.filter(
-    (f) => !f.archived && f.required && isEmptyValue(values[String(f.id)] ?? null)
-  );
+  return fields.filter((f) => f.required && isEmptyValue(values[String(f.id)] ?? null));
 }
 
 export { isDateRangeValue };
@@ -153,12 +151,7 @@ export function validateForm(fields: FormField[], values: FormValues): FormValid
   const missing = missingRequiredFields(fields, values).map((field) => field.title);
   for (const field of fields) {
     const value = values[String(field.id)];
-    if (
-      !field.archived &&
-      field.type === 'number' &&
-      typeof value === 'number' &&
-      numberError(field, value)
-    ) {
+    if (field.type === 'number' && typeof value === 'number' && numberError(field, value)) {
       return { ok: false, missing, invalidNumber: field.title };
     }
   }
@@ -231,7 +224,7 @@ export function handleFormFieldKey(e: KeyboardEvent, ctx: FormKeyContext): FormK
   if (active && /^[0-9]$/.test(e.key)) {
     e.preventDefault();
     if (!digitTargetsOption(active)) return { handled: true, focusFieldId: active.id };
-    const option = active.options.filter((o) => !o.archived)[parseInt(e.key, 10) - 1];
+    const option = active.options[parseInt(e.key, 10) - 1];
     if (option) ctx.setValues(applyCategoryOption(ctx.values, active, option.id));
     return { handled: true, focusFieldId: null };
   }
@@ -264,6 +257,7 @@ export function handleFormFieldKey(e: KeyboardEvent, ctx: FormKeyContext): FormK
 
 export interface SubmitReadiness {
   selectedLabelId: number | null;
+  isAuthoritative?: boolean;
   hasExistingLabel: boolean;
   mayLabel: boolean;
   isSubmitting: boolean;
@@ -282,7 +276,7 @@ export function isRemovingLabel(
  *  same permission check. */
 export function maySubmitTask(state: SubmitReadiness): boolean {
   if (state.isSubmitting || !state.mayLabel) return false;
-  return state.selectedLabelId !== null || isRemovingLabel(state);
+  return state.selectedLabelId !== null || (!state.isAuthoritative && isRemovingLabel(state));
 }
 
 // ---------------------------------------------------------------------------

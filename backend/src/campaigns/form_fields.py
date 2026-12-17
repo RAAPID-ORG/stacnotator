@@ -15,13 +15,11 @@ ShortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 
 
 class FormFieldOption(BaseModel):
-    archived: bool = False
     id: int
     name: ShortName
 
 
 class FormFieldBase(BaseModel):
-    archived: bool = False
     id: int
     title: ShortName
     description: str | None = Field(default=None, max_length=2000)
@@ -29,8 +27,6 @@ class FormFieldBase(BaseModel):
 
 
 def _validate_unique_option_ids(options: list[FormFieldOption]) -> list[FormFieldOption]:
-    if sum(not option.archived for option in options) > 200:
-        raise ValueError("a category may not have more than 200 active options")
     ids = [option.id for option in options]
     if len(ids) != len(set(ids)):
         raise ValueError("option ids must be unique")
@@ -39,7 +35,7 @@ def _validate_unique_option_ids(options: list[FormFieldOption]) -> list[FormFiel
 
 class CategoryFormField(FormFieldBase):
     type: Literal["category", "multicategory"]
-    options: list[FormFieldOption] = Field(min_length=1)
+    options: list[FormFieldOption] = Field(min_length=1, max_length=200)
 
     _unique_options = field_validator("options")(_validate_unique_option_ids)
 
@@ -85,17 +81,11 @@ def form_field_slug(title: str) -> str:
 
 
 def validate_form_fields(fields: list[FormField]) -> None:
+    if len(fields) > 100:
+        raise ValueError("a form may not have more than 100 fields")
     ids = [field.id for field in fields]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate field id in form fields")
-    fields = [field for field in fields if not field.archived]
-    if len(fields) > 100:
-        raise ValueError("a form may not have more than 100 fields")
-    for field in fields:
-        if isinstance(field, CategoryFormField) and all(
-            option.archived for option in field.options
-        ):
-            raise ValueError("a category must have an active option")
     slugs = [form_field_slug(field.title) for field in fields]
     if len(slugs) != len(set(slugs)):
         raise ValueError("duplicate field slug in form fields")

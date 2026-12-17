@@ -172,8 +172,8 @@ export function ExploreControls() {
   const vectorShown = useImageryStore((s) => s.vector.id !== null && s.vector.visible);
   const editing = useWorkStore((s) => s.edit !== null);
 
-  const labels = extendedLabels(campaign).filter((l) => !l.archived);
-  const fields = campaign.settings.form_fields.filter((f) => !f.archived);
+  const labels = extendedLabels(campaign);
+  const fields = campaign.settings.form_fields;
   const labelGroupActive = isLabelGroupActive(activeFieldIndex, fields.length);
   const draftLabel =
     draft.phase === 'idle' ? null : (labels.find((l) => l.id === draft.labelId) ?? null);

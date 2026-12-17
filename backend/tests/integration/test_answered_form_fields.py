@@ -2,6 +2,7 @@ import os
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from src.annotation.models import Annotation
@@ -63,7 +64,10 @@ def test_annotations_without_answers_do_not_break_answered_fields():
 
             assert answered_form_field_ids(db, campaign) == [1]
 
-            update_campaign(db, campaign, CampaignUpdate(form_fields=campaign.form_fields[1:]))
+            with pytest.raises(HTTPException, match="Cannot remove"):
+                update_campaign(db, campaign, CampaignUpdate(form_fields=campaign.form_fields[1:]))
+            update_campaign(db, campaign, CampaignUpdate(form_fields=campaign.form_fields[:1]))
             db.expire_all()
+            assert [field["id"] for field in campaign.form_fields] == [1]
             assert answered_form_field_ids(db, campaign) == [1]
         transaction.rollback()

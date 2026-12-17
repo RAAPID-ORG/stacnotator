@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { DateRangeValue } from '~/api/client';
 import { DateField } from '~/shared/ui/forms';
-import { answeredFields } from '~/shared/utils/formValues';
 import { scrollableParent } from '~/shared/utils/scroll';
 import { chipGridStyle } from './chipGrid';
 import type { FormField } from '../campaign/annotation';
@@ -131,18 +130,10 @@ function CategoryField({
       : raw === optionId;
 
   const handleClick = (optionId: number) => onChange(applyCategoryOption(values, field, optionId));
-  const options = field.options.filter((o) => !o.archived);
 
   return (
     <div className="grid gap-1" style={chipGridStyle()}>
-      {field.options
-        .filter((o) => o.archived && isSelected(o.id))
-        .map((option) => (
-          <span key={option.id} className="text-xs text-neutral-500">
-            ✓ {option.name}
-          </span>
-        ))}
-      {options.map((option, index) => {
+      {field.options.map((option, index) => {
         const selected = isSelected(option.id);
         return (
           <button
@@ -376,14 +367,13 @@ export function focusFormFieldInput(fieldId: number): void {
 }
 
 export function FormFields({
-  fields: definitions,
+  fields,
   values,
   onChange,
   activeFieldIndex,
   disabled = false,
 }: FormFieldsProps) {
-  const fields = definitions.filter((field) => !field.archived);
-  const archived = definitions.filter((field) => field.archived);
+  if (fields.length === 0) return null;
 
   return (
     <>
@@ -398,12 +388,6 @@ export function FormFields({
         >
           <FieldHeader field={field} active={activeFieldIndex === index} />
           <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
-        </div>
-      ))}
-      {answeredFields(archived, values).map(({ field, text }) => (
-        <div key={field.id} className="p-3 text-xs text-neutral-500 break-words">
-          <div className={sectionHeaderClass()}>{field.title}</div>
-          {text}
         </div>
       ))}
     </>

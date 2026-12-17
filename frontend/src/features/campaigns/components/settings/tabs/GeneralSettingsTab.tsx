@@ -15,7 +15,6 @@ import { FormFieldsEditor } from '~/features/campaigns/components/FormFieldsEdit
 import { labelNamesError } from '~/features/campaigns/utils/campaignValidation';
 import { LabelsEditor } from '~/features/campaigns/components/LabelsEditor';
 import {
-  activeFormFields,
   diffFormFields,
   refusedReshapes,
   validateFormFields,
@@ -84,21 +83,18 @@ export const GeneralSettingsTab: React.FC<Props> = ({
   const guideChanged = guideMarkdown !== (campaign.settings.guide_markdown ?? '');
 
   const [labelBaseline, setLabelBaseline] = useState(campaign.settings.labels);
-  const savedLabels = labelBaseline.filter((l) => !l.archived);
-  const [labelsDraft, setLabelsDraft] = useState<LabelBase[]>(savedLabels);
+  const [labelsDraft, setLabelsDraft] = useState<LabelBase[]>(labelBaseline);
   const resetLabels = ({ settings }: CampaignOut) => {
     setLabelBaseline(settings.labels);
-    setLabelsDraft(settings.labels.filter((label) => !label.archived));
+    setLabelsDraft(settings.labels);
   };
   const saveLabels = useMutation({
     ...updateCampaignMutation(),
     ...saved(t('generalTab.errors.labels'), t('generalTab.toasts.labelsUpdated')),
   });
   const savingLabels = saveLabels.isPending;
-  const labelsChanged = JSON.stringify(labelsDraft) !== JSON.stringify(savedLabels);
-  const labelsError = labelsDraft.length
-    ? labelNamesError(labelsDraft)
-    : t('validation.labelsRequired');
+  const labelsChanged = JSON.stringify(labelsDraft) !== JSON.stringify(labelBaseline);
+  const labelsError = labelNamesError(labelsDraft);
   const labelsAreValid = labelsError === null;
   const renamedLabels = labelsDraft.filter((l) => {
     const original = labelBaseline.find((o) => o.id === l.id);
@@ -127,12 +123,11 @@ export const GeneralSettingsTab: React.FC<Props> = ({
     ...saved(t('generalTab.errors.formFields'), t('generalTab.toasts.formFieldsUpdated')),
   });
   const savingFormFields = saveFormFields.isPending;
-  const [fieldBaseline, setFieldBaseline] = useState(campaign.settings.form_fields);
-  const savedFormFields = useMemo(() => activeFormFields(fieldBaseline), [fieldBaseline]);
+  const [savedFormFields, setSavedFormFields] = useState(campaign.settings.form_fields);
   const [formFieldsDraft, setFormFieldsDraft] = useState<FormField[]>(savedFormFields);
   const resetFields = ({ settings }: CampaignOut) => {
-    setFieldBaseline(settings.form_fields);
-    setFormFieldsDraft(activeFormFields(settings.form_fields));
+    setSavedFormFields(settings.form_fields);
+    setFormFieldsDraft(settings.form_fields);
   };
   const formFieldsChanged = JSON.stringify(formFieldsDraft) !== JSON.stringify(savedFormFields);
   const formFieldErrors = validateFormFields(formFieldsDraft);
@@ -168,6 +163,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
         }),
         confirmText: t('generalTab.deleteFields.confirm'),
         cancelText: t('common:actions.cancel'),
+        isDangerous: true,
       });
       if (!ok) return;
     } else if (editedFormFields.length > 0) {
@@ -180,7 +176,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
       if (!ok) return;
     }
     saveFormFields.mutate(
-      { path, body: { form_fields: formFieldsDraft, expected_form_fields: fieldBaseline } },
+      { path, body: { form_fields: formFieldsDraft, expected_form_fields: savedFormFields } },
       { onSuccess: resetFields }
     );
   };
@@ -442,7 +438,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           value={labelsDraft}
           onChange={setLabelsDraft}
           showGeometryType
-          saved={labelBaseline}
+          disableDelete
         />
         <div className="flex items-center gap-3 mt-3">
           <Button
@@ -474,7 +470,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           value={formFieldsDraft}
           onChange={setFormFieldsDraft}
           answeredFieldIds={answeredFieldIds}
-          saved={fieldBaseline}
+          saved={savedFormFields}
         />
         <div className="flex items-center gap-3 mt-3">
           <Button

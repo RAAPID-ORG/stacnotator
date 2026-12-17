@@ -227,8 +227,12 @@
       "line": "Line"
     },
     "removeLabel": "Remove label",
-    "archived": "Archived labels",
     "addClass": "+ Add class"
+  },
+  "polygonRepair": {
+    "title": "Repair invalid polygons?",
+    "description": "Features with invalid polygons: {{total}}. The first is feature {{first}}. Repair can change boundaries, split polygons into parts or change their area. Nothing has been imported yet. Cancel to correct the file yourself.",
+    "confirm": "Repair and continue"
   },
   "importFeatures": {
     "wrongFileType": "Please upload a .geojson or .json file",
@@ -455,8 +459,6 @@
     "descriptionPlaceholder": "Description (optional)",
     "required": "Required",
     "removeField": "Remove field",
-    "archived": "Archived fields",
-    "archivedOptions": "Archived options",
     "optionName": "Option name",
     "removeOption": "Remove option",
     "addOption": "+ Add option",
@@ -701,10 +703,11 @@
       "confirm": "Yes, rename"
     },
     "deleteFields": {
-      "title_one": "Archive form field?",
-      "title_other": "Archive {{count}} form fields?",
-      "description": "Saving hides {{names}} from new annotations. Existing answers stay available in review and exports.",
-      "confirm": "Archive and save"
+      "title_one": "Delete form field?",
+      "title_other": "Delete {{count}} form fields?",
+      "description_one": "Saving permanently deletes the unanswered field {{names}}.",
+      "description_other": "Saving permanently deletes these unanswered fields: {{names}}.",
+      "confirm": "Delete and save"
     },
     "editFields": {
       "title": "Edit existing form fields?",
@@ -732,7 +735,7 @@
       "description": "Allow the annotations created in this campaign to be published as open research data, without any annotator's name. Off by default. Turning it off stops future releases - anything already published cannot be recalled. See the Terms of Service.",
       "label": "Publishable as research data"
     },
-    "answeredFields": "Cannot change the type of {{fields}} because it has answers. Add a new field instead.",
+    "answeredFields": "Cannot change the type or options of {{fields}}: annotations already answered it. Add a new field instead.",
     "taskOutput": {
       "title": "Task output",
       "description": "What finishes a task: picking a label for the task's own point or polygon, or drawing shapes around it. Fixed once the first task has been annotated.",
@@ -750,12 +753,12 @@
     },
     "labels": {
       "title": "Annotation labels",
-      "description": "Removing a label archives it when you save. Existing annotations keep the label, but annotators can no longer select it. Renaming a label changes its name on past annotations too.",
+      "description": "The class names annotators choose from when labeling. You can add new labels and rename existing ones; renaming requires confirmation since it affects how prior annotations display. Deleting labels is not supported (it would orphan existing annotations).",
       "save": "Save labels"
     },
     "formFields": {
       "title": "Custom form fields",
-      "description": "Removed fields and options are archived when you save. Past answers remain available in review and exports. Changing a field’s type replaces it with a new field and is only available before anyone answers it.",
+      "description": "You can add questions and edit how they appear on existing annotations. If answers are saved or can be restored with undo or redo, you can't delete the question, change its type or remove saved options.",
       "save": "Save fields"
     },
     "policy": {

@@ -32,6 +32,8 @@ def create_annotations_from_geojson(
     campaign: Campaign,
     contents: bytes,
     user_id: UUID,
+    *,
+    repair_invalid: bool = False,
 ) -> int:
     """
     Bulk-import existing features as standalone annotations (no task).
@@ -51,7 +53,7 @@ def create_annotations_from_geojson(
     """
 
     try:
-        features = parse_geojson_features(contents, MAX_FILE_SIZE)
+        features = parse_geojson_features(contents, MAX_FILE_SIZE, repair_invalid=repair_invalid)
     except GeoJSONParseError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 

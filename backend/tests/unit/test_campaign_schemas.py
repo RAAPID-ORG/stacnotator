@@ -152,7 +152,6 @@ def test_settings_accept_form_fields():
     orm = settings.to_orm()
     assert orm["form_fields"] == [
         {
-            "archived": False,
             "id": 1,
             "title": "Notes",
             "description": None,

@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from src.agents.models import LabellingAgent
 from src.annotation.forms import campaign_form_fields
-from src.annotation.models import Annotation
+from src.annotation.history import RETENTION
+from src.annotation.models import Annotation, AnnotationAction
 from src.auth.models import User
 from src.campaigns.form_fields import FormField
 from src.campaigns.models import Campaign
@@ -202,17 +203,11 @@ def update_campaign(db: Session, campaign: Campaign, changes: CampaignUpdate) ->
     if "task_output" in sent and changes.task_output is not None:
         _check_task_output_change(db, campaign, changes.task_output)
     if "labels" in sent and changes.labels is not None:
-        labels = [label for label in changes.labels if not label.archived]
-        _check_label_changes(db, campaign, labels)
-        campaign.labels = _merge_definitions(
-            campaign.labels, [label.model_dump() for label in labels], keep_order=True
-        )
+        _check_label_changes(db, campaign, changes.labels)
+        campaign.labels = [label.model_dump() for label in changes.labels]
     if "form_fields" in sent and changes.form_fields is not None:
-        fields = [field for field in changes.form_fields if not field.archived]
-        _check_form_field_changes(db, campaign, fields)
-        campaign.form_fields = _merge_definitions(
-            campaign.form_fields, [f.model_dump() for f in fields], name_key="title"
-        )
+        _check_form_field_changes(db, campaign, changes.form_fields)
+        campaign.form_fields = [field.model_dump() for field in changes.form_fields]
     if "labelling_policy" in sent and changes.labelling_policy is not None:
         _reject_anyone_kind_if_private(changes.labelling_policy, campaign.is_public)
         campaign.labelling_policy = changes.labelling_policy.model_dump(mode="json")
@@ -258,6 +253,8 @@ def task_output_is_locked(db: Session, campaign: Campaign) -> bool:
 
 
 def answered_form_field_ids(db: Session, campaign: Campaign) -> list[int]:
+    if not campaign.form_fields:
+        return []
     answered = _answered_form_field_keys(db, campaign.id)
     return [field.id for field in campaign_form_fields(campaign) if str(field.id) in answered]
 
@@ -273,90 +270,92 @@ def _check_task_output_change(db: Session, campaign: Campaign, task_output: str)
         )
 
 
-def _merge_definitions(
-    previous: list[dict], active: list[dict], *, name_key: str = "name", keep_order: bool = False
-) -> list[dict]:
-    existing = {item["id"]: item for item in previous}
-    incoming = {item["id"]: item for item in active if not item.get("archived")}
-    names = {
-        key: existing[key][name_key].strip().casefold() for key in existing.keys() & incoming.keys()
-    }
-    reserved = set(names.values())
-    for key, item in incoming.items():
-        old = existing.get(key, {})
-        if old.get("archived"):
-            raise HTTPException(status_code=409, detail=f"ID {key} is archived. Use a new ID.")
-        name = item[name_key].strip().casefold()
-        if key in names and name != names[key] and name in reserved:
-            raise HTTPException(status_code=409, detail="Cannot reassign IDs by swapping names")
-        if "options" in item:
-            item["options"] = _merge_definitions(old.get("options", []), item["options"])
-    archived = {
-        key: {**old, "archived": True} for key, old in existing.items() if key not in incoming
-    }
-    # Labels keep their positions because their colors depend on them.
-    if keep_order:
-        return list((existing | incoming | archived).values())
-    return [*incoming.values(), *archived.values()]
-
-
 def _check_label_changes(db: Session, campaign: Campaign, labels: list[LabelBase]) -> None:
+    """Labels keep their ids for life, since annotations store them: renames and
+    additions are fine, removing a label or changing the geometry of one in use
+    is not."""
     existing = {label["id"]: label for label in campaign.labels}
-    if not labels and existing:
-        raise HTTPException(status_code=400, detail="At least one active label is required")
-    changed = {
-        label.id
-        for label in labels
-        if label.id in existing
-        and existing[label.id].get("geometry_type", "polygon") != label.geometry_type
-    }
-    if changed and db.scalar(
-        select(
-            exists().where(Annotation.campaign_id == campaign.id, Annotation.label_id.in_(changed))
-        )
-    ):
+    removed = set(existing) - {label.id for label in labels}
+    if removed:
         raise HTTPException(
-            status_code=409,
-            detail="Cannot change a label's geometry_type while annotations use it",
+            status_code=400,
+            detail=(
+                "Removing labels is not supported (would orphan annotations). "
+                f"Missing label id(s): {sorted(removed)}"
+            ),
         )
+    for label in labels:
+        old_type = existing.get(label.id, {}).get("geometry_type", label.geometry_type)
+        if old_type == label.geometry_type:
+            continue
+        in_use = db.scalar(
+            select(
+                exists().where(
+                    Annotation.campaign_id == campaign.id, Annotation.label_id == label.id
+                )
+            )
+        )
+        if in_use:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Cannot change geometry_type for label {label.id} from "
+                    f"'{old_type}' to '{label.geometry_type}': "
+                    "annotations using this label already exist"
+                ),
+            )
 
 
 def _answered_form_field_keys(db: Session, campaign_id: int) -> set[str]:
-    """Field ids that at least one annotation in the campaign has an answer
-    for. One scan answers it for every field, so callers stay clear of a query
-    per field."""
-    return set(
-        db.scalars(
-            select(func.distinct(func.jsonb_object_keys(Annotation.form_values))).where(
-                Annotation.campaign_id == campaign_id,
-                # An annotation saved without answers holds JSON null, not SQL NULL.
-                func.jsonb_typeof(Annotation.form_values) == "object",
+    snapshots = func.jsonb_array_elements(AnnotationAction.before + AnnotationAction.after)
+    answers = (
+        select(Annotation.form_values)
+        .where(Annotation.campaign_id == campaign_id)
+        .union_all(
+            select(snapshots.op("->")("form_values")).where(
+                AnnotationAction.campaign_id == campaign_id,
+                AnnotationAction.created_at >= func.now() - RETENTION,
             )
-        ).all()
+        )
+        .subquery()
     )
+    keys = select(func.jsonb_object_keys(answers.c.form_values)).where(
+        func.jsonb_typeof(answers.c.form_values) == "object"
+    )
+    return set(db.scalars(keys.distinct()).all())
 
 
 def _check_form_field_changes(
     db: Session, campaign: Campaign, form_fields: list[FormField]
 ) -> None:
-    existing = {f.id: f for f in campaign_form_fields(campaign)}
-    reshaped: list[FormField] = []
+    existing = {str(f.id): f for f in campaign_form_fields(campaign)}
+    removed = set(existing) - {str(field.id) for field in form_fields}
+
+    reshaped: list[tuple[FormField, str]] = []
     for field in form_fields:
-        old = existing.get(field.id)
+        old = existing.get(str(field.id))
         if not old:
             continue
-        if old.type != field.type:
-            raise HTTPException(status_code=409, detail="Use a new field ID to change the type")
-        if getattr(old, "number_type", None) != getattr(field, "number_type", None):
-            reshaped.append(field)
+        shape_changed = old.type != field.type or getattr(old, "number_type", None) != getattr(
+            field, "number_type", None
+        )
+        old_option_ids = {option.id for option in getattr(old, "options", [])}
+        new_option_ids = {option.id for option in getattr(field, "options", [])}
+        if shape_changed or old_option_ids - new_option_ids:
+            reshaped.append((field, "type" if shape_changed else "options"))
 
-    answered = _answered_form_field_keys(db, campaign.id) if reshaped else set()
-    for field in reshaped:
+    answered = _answered_form_field_keys(db, campaign.id) if (reshaped or removed) else set()
+    if removed & answered:
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot remove a field with saved answers or answers available in undo/redo.",
+        )
+    for field, what in reshaped:
         if str(field.id) in answered:
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"Cannot change the number type of form field {field.id} "
+                    f"Cannot change the {what} of form field {field.id} "
                     f"('{field.title}'): annotations already answered it"
                 ),
             )

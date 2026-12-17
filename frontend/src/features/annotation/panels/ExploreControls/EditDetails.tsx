@@ -12,7 +12,7 @@ import {
   validateForm,
   wktToGeometry,
 } from '../../campaign/annotation';
-import { useCampaign, useCanModifyAnnotation } from '../../stores/campaign';
+import { useCampaign, useCampaignStore, useCanModifyAnnotation } from '../../stores/campaign';
 import { usePrefsStore } from '../../stores/prefs';
 import { useWorkStore } from '../../stores/work';
 import { labelSwatch } from '../../campaign/labelStyle';
@@ -33,9 +33,7 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
 
   const labelStyles = usePrefsStore((s) => s.labelStyles);
   const labels = extendedLabels(campaign).map((label) => labelSwatch(label, labelStyles[label.id]));
-  const selectable = labelsForGeometry(labels, wktToGeometry(annotation.geometry_wkt)).filter(
-    (l) => !l.archived
-  );
+  const selectable = labelsForGeometry(labels, wktToGeometry(annotation.geometry_wkt));
   const fields = campaign.settings.form_fields;
   const answersDirty = !formValuesEqual(values, annotation.form_values ?? {});
   const commentDirty = comment !== (annotation.comment ?? '');
@@ -75,15 +73,14 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
         body,
         throwOnError: true,
       });
+      if (useCampaignStore.getState().campaign?.id !== campaign.id) return false;
       useWorkStore.getState().setEditAnnotation(result.data);
       // The label decides how the map paints it, so the overlay has to learn
       // about the new one; the geometry is the session's, untouched here.
-      const geometry = useWorkStore.getState().edit?.geometry;
-      if (geometry) {
-        useWorkStore
-          .getState()
-          .recordWrites([{ id: annotation.id, labelId, geometry, origin: 'local' }]);
-      }
+      const geometry = wktToGeometry(result.data.geometry_wkt);
+      useWorkStore
+        .getState()
+        .recordWrites([{ id: annotation.id, labelId, geometry, origin: 'local' }]);
       showAlert(t('editDetails.updated'), 'success');
       return true;
     } catch (error) {
@@ -109,13 +106,6 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
         </span>
       )}
 
-      {labels
-        .filter((l) => l.archived && l.id === labelId)
-        .map((l) => (
-          <span key={l.id} className="text-xs text-neutral-500">
-            {l.name}
-          </span>
-        ))}
       {selectable.length > 0 && (
         <LabelChips
           minWidth={CHIP_MIN_WIDTH}

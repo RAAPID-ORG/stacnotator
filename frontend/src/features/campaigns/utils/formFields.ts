@@ -5,18 +5,6 @@ const t = i18n.getFixedT(null, 'campaigns');
 
 export type FormField = NonNullable<CampaignSettingsCreate['form_fields']>[number];
 
-export function activeFormFields(fields: FormField[]): FormField[] {
-  return fields
-    .filter((field) => !field.archived)
-    .map((field) =>
-      'options' in field ? { ...field, options: field.options.filter((o) => !o.archived) } : field
-    );
-}
-
-export function nextDefinitionId(items: { id: number }[]): number {
-  return items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
-}
-
 export function formFieldSlug(title: string): string {
   const slug = title
     .toLowerCase()
@@ -71,7 +59,6 @@ export function validateFormFields(fields: FormField[]): string[] {
 export interface FormFieldsDiff {
   added: FormField[];
   edited: FormField[];
-  /** Fields archived when the draft is saved. */
   deleted: FormField[];
 }
 
@@ -91,8 +78,13 @@ export function diffFormFields(original: FormField[], draft: FormField[]): FormF
   };
 }
 
+const optionIdsOf = (field: FormField): number[] =>
+  'options' in field ? field.options.map((option) => option.id) : [];
+
 const numberTypeOf = (field: FormField) => (field.type === 'number' ? field.number_type : null);
 
+/** Fields the server will refuse to save: ones with stored answers whose type,
+ *  number type or options change, since those answers would become unreadable. */
 export function refusedReshapes(
   original: FormField[],
   draft: FormField[],
@@ -102,6 +94,11 @@ export function refusedReshapes(
   return draft.filter((field) => {
     const before = byId.get(field.id);
     if (!before || !answeredIds.includes(field.id)) return false;
-    return before.type !== field.type || numberTypeOf(before) !== numberTypeOf(field);
+    const keptOptions = new Set(optionIdsOf(field));
+    return (
+      before.type !== field.type ||
+      numberTypeOf(before) !== numberTypeOf(field) ||
+      optionIdsOf(before).some((id) => !keptOptions.has(id))
+    );
   });
 }

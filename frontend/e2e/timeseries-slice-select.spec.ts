@@ -18,14 +18,18 @@ type ApiCapture = import('./fixtures/annotator-fixture').ApiCapture;
 
 // Tasks-mode campaign with a timeseries (Jan -> Sep 2024 NDVI) and an active
 // collection (S2 L2A) holding two slices: Jan 2024 and Jun 2024.
-async function loadWithTimeseries(page: Page, api: ApiCapture): Promise<void> {
+async function loadWithTimeseries(
+  page: Page,
+  api: ApiCapture,
+  data = MOCK_TIMESERIES_DATA
+): Promise<void> {
   await page.route('**/api/campaigns/*/detailed', async (route) => {
     await route.fulfill({ json: MOCK_CAMPAIGN_WITH_TIMESERIES });
   });
   await page.route(
     `**/api/campaigns/*/timeseries/${MOCK_TIMESERIES_ENTRY.id}/**`,
     async (route) => {
-      await route.fulfill({ json: { data: MOCK_TIMESERIES_DATA } });
+      await route.fulfill({ json: { data } });
     }
   );
   await page.reload();
@@ -73,6 +77,36 @@ function expectTile(page: Page, urlPart: string): Promise<void> {
     .then(() => undefined)
     .catch(() => undefined);
 }
+
+test('clicks in observation gaps follow elapsed time, including after zoom', async ({
+  annotationPage: page,
+  api,
+}) => {
+  const rows = ['20240101', '20240102', '20240103', '20240104', '20240923'].map((time) => ({
+    time,
+    values: 0.8,
+    cloud: 0,
+  }));
+  await loadWithTimeseries(page, api, rows);
+  await clickChartAtFraction(page, 0.65);
+  await expect(mainSliceBtn(page)).toContainText(SLICE_2024_06.name);
+
+  await clickChartAtFraction(page, LEFT_EDGE);
+  await expect(mainSliceBtn(page)).toContainText(SLICE_2024_01.name);
+  await page.keyboard.down('Control');
+  await chartCanvas(page).hover({
+    position: { x: (await chartCanvas(page).boundingBox())!.width * 0.8, y: 30 },
+  });
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  const reset = page.getByRole('button', { name: 'Reset zoom' });
+  await expect(reset).toBeVisible();
+  await clickChartAtFraction(page, 0.2);
+  await expect(mainSliceBtn(page)).toContainText(SLICE_2024_06.name);
+  await reset.click();
+  await clickChartAtFraction(page, 0.2);
+  await expect(mainSliceBtn(page)).toContainText(SLICE_2024_01.name);
+});
 
 test.describe('Click timeseries to select nearest slice', () => {
   test.beforeEach(async ({ annotationPage, api }) => {

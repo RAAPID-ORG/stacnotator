@@ -241,8 +241,12 @@
       "line": "Línea"
     },
     "removeLabel": "Eliminar etiqueta",
-    "archived": "Etiquetas archivadas",
     "addClass": "+ Añadir clase"
+  },
+  "polygonRepair": {
+    "title": "¿Reparar los polígonos no válidos?",
+    "description": "Entidades con polígonos no válidos: {{total}}. La primera es la entidad {{first}}. La reparación puede modificar los límites, dividir los polígonos en partes o cambiar su área. Todavía no se ha importado nada. Cancela para corregir el archivo por tu cuenta.",
+    "confirm": "Reparar y continuar"
   },
   "importFeatures": {
     "wrongFileType": "Sube un archivo .geojson o .json",
@@ -485,8 +489,6 @@
     "descriptionPlaceholder": "Descripción (opcional)",
     "required": "Obligatorio",
     "removeField": "Eliminar campo",
-    "archived": "Campos archivados",
-    "archivedOptions": "Opciones archivadas",
     "optionName": "Nombre de la opción",
     "removeOption": "Eliminar opción",
     "addOption": "+ Añadir opción",
@@ -743,11 +745,13 @@
       "confirm": "Sí, renombrar"
     },
     "deleteFields": {
-      "title_one": "¿Archivar el campo del formulario?",
-      "title_many": "¿Archivar {{count}} campos del formulario?",
-      "title_other": "¿Archivar {{count}} campos del formulario?",
-      "description": "Al guardar, las nuevas anotaciones ya no mostrarán {{names}}. Las respuestas anteriores seguirán disponibles en la revisión y las exportaciones.",
-      "confirm": "Archivar y guardar"
+      "title_one": "¿Eliminar el campo del formulario?",
+      "title_many": "¿Eliminar {{count}} campos del formulario?",
+      "title_other": "¿Eliminar {{count}} campos del formulario?",
+      "description_one": "Al guardar se elimina de forma permanente el campo sin respuestas {{names}}.",
+      "description_many": "Al guardar se eliminan de forma permanente estos campos sin respuestas: {{names}}.",
+      "description_other": "Al guardar se eliminan de forma permanente estos campos sin respuestas: {{names}}.",
+      "confirm": "Eliminar y guardar"
     },
     "editFields": {
       "title": "¿Editar campos del formulario existentes?",
@@ -776,7 +780,7 @@
       "description": "Permite que las anotaciones creadas en esta campaña se publiquen como datos abiertos de investigación, sin el nombre de ningún anotador. Desactivado de forma predeterminada. Desactivarlo detiene las publicaciones futuras; lo que ya se haya publicado no se puede retirar. Consulta los Términos del servicio.",
       "label": "Publicable como datos de investigación"
     },
-    "answeredFields": "No se puede cambiar el tipo de {{fields}} porque ya hay respuestas. Añade un campo nuevo en su lugar.",
+    "answeredFields": "No se puede cambiar el tipo ni las opciones de {{fields}}: ya hay anotaciones con respuesta. Añade un campo nuevo en su lugar.",
     "taskOutput": {
       "title": "Resultado de las tareas",
       "description": "Qué completa una tarea: elegir una etiqueta para el propio punto o polígono de la tarea, o dibujar formas a su alrededor. Queda fijo una vez anotada la primera tarea.",
@@ -794,12 +798,12 @@
     },
     "labels": {
       "title": "Etiquetas de anotación",
-      "description": "Al guardar, las etiquetas que quites se archivan. Las anotaciones anteriores conservan la etiqueta, pero los anotadores ya no pueden seleccionarla. Si cambias el nombre de una etiqueta, también cambia en las anotaciones anteriores.",
+      "description": "Los nombres de clase entre los que eligen los anotadores al etiquetar. Puedes añadir etiquetas nuevas y renombrar las existentes; renombrar requiere confirmación porque cambia cómo se muestran las anotaciones anteriores. No se pueden eliminar etiquetas (dejaría huérfanas las anotaciones existentes).",
       "save": "Guardar etiquetas"
     },
     "formFields": {
       "title": "Campos de formulario personalizados",
-      "description": "Al guardar, los campos y las opciones que quites se archivan. Las respuestas anteriores siguen disponibles en la revisión y las exportaciones. Cambiar el tipo de un campo lo sustituye por uno nuevo y solo es posible si nadie lo ha respondido.",
+      "description": "Puedes añadir preguntas y editar cómo se muestran en las anotaciones existentes. Si hay respuestas guardadas o que se pueden recuperar al deshacer o rehacer, no puedes eliminar la pregunta, cambiar su tipo ni quitar opciones guardadas.",
       "save": "Guardar campos"
     },
     "policy": {

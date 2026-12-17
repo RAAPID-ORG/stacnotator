@@ -324,7 +324,7 @@
       "title": "Sincronización de paneles de imágenes",
       "body": [
         "{{l}} activa o desactiva la sincronización de vistas. Activada, los paneles pequeños de imágenes se desplazan y hacen zoom junto con el mapa principal, de modo que lo que miras lo ves en todas las fechas a la vez.",
-        "Desactivada, mantienen su propia posición y no cargan nada mientras mueves el mapa principal. Con una conexión lenta, o con muchos paneles abiertos, eso supone muchas menos imágenes que descargar.",
+        "Con la sincronización desactivada, los demás paneles mantienen su posición mientras desplazas el mapa o haces zoom, por lo que cargan menos teselas. Cuando cambias de tarea, todos los paneles se centran en la nueva tarea.",
         "El panel cuya colección está activa sigue al mapa principal en cualquier caso."
       ]
     },
@@ -734,6 +734,7 @@
     "noneLeft": "No quedan tareas sin asignar en las que trabajar.",
     "nextFailed": "No se pudo obtener la siguiente tarea",
     "notAllowed": "No tienes permiso para etiquetar esta tarea en esta campaña.",
+    "labelRequired": "Selecciona una etiqueta para enviar una respuesta autoritativa.",
     "mismatch": {
       "title": "Se detectó una discrepancia de etiqueta",
       "description": "Esta etiqueta no coincide con la que predeciría el modelo de vecinos más cercanos basado en embeddings. ¿Seguro que quieres enviar esta etiqueta?",

@@ -1970,10 +1970,6 @@ export type CategoricalEntry = {
  */
 export type CategoryFormField = {
     /**
-     * Archived
-     */
-    archived?: boolean;
-    /**
      * Id
      */
     id: number;
@@ -2364,10 +2360,6 @@ export type CustomMapUpdate = {
  */
 export type DateFormField = {
     /**
-     * Archived
-     */
-    archived?: boolean;
-    /**
      * Id
      */
     id: number;
@@ -2450,10 +2442,6 @@ export type DuplicateTasksToSetResult = {
  * FormFieldOption
  */
 export type FormFieldOption = {
-    /**
-     * Archived
-     */
-    archived?: boolean;
     /**
      * Id
      */
@@ -2959,10 +2947,6 @@ export type LabelBase = {
      * Geometry Type
      */
     geometry_type?: 'point' | 'polygon' | 'line';
-    /**
-     * Archived
-     */
-    archived?: boolean;
 };
 
 /**
@@ -2997,10 +2981,6 @@ export type LabelOut = {
      * Geometry Type
      */
     geometry_type: 'point' | 'polygon' | 'line';
-    /**
-     * Archived
-     */
-    archived?: boolean;
 };
 
 /**
@@ -3119,10 +3099,6 @@ export type NextTasksOut = {
  * NumberFormField
  */
 export type NumberFormField = {
-    /**
-     * Archived
-     */
-    archived?: boolean;
     /**
      * Id
      */
@@ -5032,10 +5008,6 @@ export type TemporalExtent = {
  * TextFormField
  */
 export type TextFormField = {
-    /**
-     * Archived
-     */
-    archived?: boolean;
     /**
      * Id
      */
@@ -8027,7 +7999,12 @@ export type IngestAnnotationsFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotations-geojson';
 };
 
@@ -8894,7 +8871,12 @@ export type ImportTasksFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotation-task-geojson';
 };
 
@@ -9567,7 +9549,12 @@ export type GenerateTasksFromSamplingData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/sampling/generate-tasks';
 };
 

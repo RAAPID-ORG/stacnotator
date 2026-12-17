@@ -1,6 +1,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from mcp.server.mcpserver import Image
@@ -128,7 +129,7 @@ def test_the_last_turn_may_only_finish(server):
     assert answer.arguments["label_id"] is None and server[-1][0] == "skip_task"
 
 
-def test_images_the_content_filter_refuses_are_left_out_and_the_label_flagged(server):
+def test_images_the_content_filter_refuses_cannot_be_the_only_evidence(server):
     model = ScriptedModel(
         [
             ContentBlockedError("blocked"),
@@ -139,7 +140,32 @@ def test_images_the_content_filter_refuses_are_left_out_and_the_label_flagged(se
 
     retried = model.sent[1][0]
     assert retried.images == [] and api_labelling.IMAGES_WITHHELD in retried.text
+    assert server[-1][0] == "skip_task"
+
+
+def test_failed_first_look_cannot_produce_a_label_without_images(server):
+    model = ScriptedModel([call("submit_label", label_id=1, confidence=5, comment="crop")])
+    failed = [json.dumps({"task": TASK, "views": [{"error": "unknown slice"}]})]
+    answer = asyncio.run(labeller(model).label(AGENT, TASK, failed))
+    assert answer.arguments["label_id"] is None
+    assert server[-1][0] == "skip_task"
+
+
+@pytest.mark.parametrize(
+    "view",
+    [{"error": "unknown slice"}, {"meta": {"cells": [{"i": 0, "warning": "2 tiles failed"}]}}],
+)
+def test_follow_up_view_errors_flag_the_answer(server, monkeypatch, view):
+    async def failed(*args, **kwargs):
+        return [json.dumps({"views": [view]})]
+
+    monkeypatch.setitem(api_labelling.TOOLS, "get_views", failed)
+    model = ScriptedModel(
+        [call("get_views", views=[]), call("submit_label", label_id=1, confidence=3, comment="x")]
+    )
+    asyncio.run(labeller(model).label(AGENT, TASK, bundle()))
     assert server[-1][1]["flagged_for_review"]
+    assert server[-1][1]["flag_comment"]
 
 
 def test_a_task_the_filter_refuses_even_without_images_is_skipped(server):
@@ -192,6 +218,31 @@ def test_responses_session_chains_turns_and_returns_images_from_tools():
     assert [tool["name"] for tool in requests[1]["tools"]] == ["submit_label", "skip_task"]
     assert output["type"] == "function_call_output" and output["call_id"] == "c1"
     assert output["output"][1]["image_url"].startswith("data:image/jpeg;base64,")
+
+
+def test_resume_rejects_agents_from_different_campaigns_before_requesting_work(monkeypatch):
+    monkeypatch.setattr(agent_mcp, "login", AsyncMock())
+    agents = AsyncMock(side_effect=[{"campaign_id": 1}, {"campaign_id": 2}])
+    monkeypatch.setattr(agent_mcp, "_agent", agents)
+    options = api_labelling.RunOptions(
+        url="https://x", campaign_id=None, agent_ids=["a", "b"], instructions="rules"
+    )
+    with pytest.raises(api_labelling.LabellingError, match="same campaign"):
+        asyncio.run(api_labelling.run(options, AsyncMock()))
+
+
+def test_task_set_run_does_not_take_over_another_agents_work(monkeypatch):
+    monkeypatch.setattr(agent_mcp, "login", AsyncMock())
+    registered = {"agent": {"agent_id": AGENT, "name": "a"}, "context": CONTEXT, "agents_page": "/"}
+    register = AsyncMock(return_value=json.dumps(registered))
+    monkeypatch.setattr(agent_mcp, "register_agent", register)
+    monkeypatch.setattr(agent_mcp, "next_task", AsyncMock(return_value=['{"task":null}']))
+    options = api_labelling.RunOptions(
+        url="https://x", campaign_id=1, agent_ids=[], instructions="rules", task_set_id=42
+    )
+    assert asyncio.run(api_labelling.run(options, AsyncMock())) == 0
+    assert register.call_args.kwargs["task_set_id"] == 42
+    assert register.call_args.kwargs["takes_over_work"] is False
 
 
 def test_a_failing_model_stops_the_run_before_any_agent_is_registered(monkeypatch):

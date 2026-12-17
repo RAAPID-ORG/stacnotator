@@ -1,12 +1,7 @@
 import { useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FormFieldOption } from '~/api/client';
-import {
-  MAX_FIELDS,
-  MAX_OPTIONS,
-  nextDefinitionId,
-  type FormField,
-} from '~/features/campaigns/utils/formFields';
+import { MAX_FIELDS, MAX_OPTIONS, type FormField } from '~/features/campaigns/utils/formFields';
 import { Input, Select, Switch } from '~/shared/ui/forms';
 
 const FIELD_TYPES = ['category', 'multicategory', 'number', 'text', 'date', 'daterange'] as const;
@@ -46,6 +41,10 @@ function withBase(field: FormField, patch: Partial<FieldBase>): FormField {
   return { ...field, ...patch };
 }
 
+function nextDefinitionId(items: { id: number }[]): number {
+  return items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+}
+
 interface FormFieldsEditorProps {
   value: FormField[];
   onChange: (fields: FormField[]) => void;
@@ -72,12 +71,8 @@ export const FormFieldsEditor = ({
     });
   }, [value, saved, onChange]);
 
-  const replaceField = (field: FormField, next: FormField) => {
-    const replacement =
-      field.type !== next.type && saved.some((f) => f.id === field.id)
-        ? { ...next, id: nextDefinitionId([...saved, ...value]) }
-        : next;
-    onChange(value.map((f) => (f.id === field.id ? replacement : f)));
+  const replaceField = (next: FormField) => {
+    onChange(value.map((f) => (f.id === next.id ? next : f)));
   };
 
   const removeField = (id: number) => {
@@ -91,8 +86,8 @@ export const FormFieldsEditor = ({
           key={field.id}
           field={field}
           saved={saved.find((f) => f.id === field.id)}
-          typeLocked={answeredFieldIds.includes(field.id)}
-          onChange={(next) => replaceField(field, next)}
+          answered={answeredFieldIds.includes(field.id)}
+          onChange={replaceField}
           onRemove={() => removeField(field.id)}
           titleInputRef={(el) => {
             if (el) titleRefs.current.set(field.id, el);
@@ -100,18 +95,6 @@ export const FormFieldsEditor = ({
           }}
         />
       ))}
-      {saved.some((f) => f.archived) && (
-        <details className="text-sm text-neutral-600">
-          <summary className="cursor-pointer">{t('formFields.archived')}</summary>
-          {saved
-            .filter((f) => f.archived)
-            .map((f) => (
-              <div key={f.id}>
-                {f.id}. {f.title}
-              </div>
-            ))}
-        </details>
-      )}
 
       <div className="space-y-1">
         <button
@@ -135,14 +118,14 @@ export const FormFieldsEditor = ({
 const FieldRow = ({
   field,
   saved,
-  typeLocked,
+  answered,
   onChange,
   onRemove,
   titleInputRef,
 }: {
   field: FormField;
   saved?: FormField;
-  typeLocked: boolean;
+  answered: boolean;
   onChange: (next: FormField) => void;
   onRemove: () => void;
   titleInputRef: (el: HTMLInputElement | null) => void;
@@ -180,7 +163,7 @@ const FieldRow = ({
             <div className="w-40">
               <Select
                 value={field.type}
-                disabled={typeLocked}
+                disabled={answered}
                 onChange={(e) => {
                   const next = e.target.value;
                   if (isFieldType(next)) changeType(next);
@@ -213,6 +196,7 @@ const FieldRow = ({
             <CategoryOptionsConfig
               field={field}
               saved={saved && 'options' in saved ? saved.options : []}
+              answered={answered}
               onChange={onChange}
             />
           )}
@@ -222,6 +206,7 @@ const FieldRow = ({
 
         <button
           onClick={onRemove}
+          disabled={answered}
           className="text-sm text-neutral-400 hover:text-red-600 transition-colors px-1"
           type="button"
           aria-label={t('formFields.removeField')}
@@ -236,10 +221,12 @@ const FieldRow = ({
 const CategoryOptionsConfig = ({
   field,
   saved,
+  answered,
   onChange,
 }: {
   field: Extract<FormField, { type: 'category' | 'multicategory' }>;
   saved: FormFieldOption[];
+  answered: boolean;
   onChange: (next: FormField) => void;
 }) => {
   const { t } = useTranslation('campaigns');
@@ -281,6 +268,7 @@ const CategoryOptionsConfig = ({
           </div>
           <button
             onClick={() => setOptions(field.options.filter((o) => o.id !== option.id))}
+            disabled={answered && saved.some((o) => o.id === option.id)}
             className="text-sm text-neutral-400 hover:text-red-600 transition-colors px-1"
             type="button"
             aria-label={t('formFields.removeOption')}
@@ -289,18 +277,6 @@ const CategoryOptionsConfig = ({
           </button>
         </div>
       ))}
-      {saved.some((o) => o.archived) && (
-        <details className="text-sm text-neutral-600">
-          <summary className="cursor-pointer">{t('formFields.archivedOptions')}</summary>
-          {saved
-            .filter((o) => o.archived)
-            .map((o) => (
-              <div key={o.id}>
-                {o.id}. {o.name}
-              </div>
-            ))}
-        </details>
-      )}
 
       <div className="space-y-1">
         <button
