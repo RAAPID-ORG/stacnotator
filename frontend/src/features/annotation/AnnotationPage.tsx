@@ -14,6 +14,7 @@ import { PopoutWindow } from '~/shared/ui/PopoutWindow';
 import { handleError } from '~/shared/utils/errorHandler';
 import { useIsMobile } from '~/shared/utils/useIsMobile';
 import { pageKeymap, resetNavMemory } from './keymap';
+import { clearDigitBuffer } from './taskLabelInput';
 import { Canvas } from './canvas/Canvas';
 import {
   AllTasksDoneGate,
@@ -190,6 +191,10 @@ export function AnnotationPage() {
     applyCameraTarget(focusCameraTarget({ mode: workMode, center: [lon, lat], workingZoom }));
   }, [load, workMode, timedTaskId, lon, lat]);
 
+  useEffect(() => {
+    clearDigitBuffer();
+    if (workMode === 'tasks') useWorkStore.getState().clearEdit();
+  }, [timedTaskId, workMode]);
   useEffect(() => {
     focusTimedTask(timedTaskId);
     return () => focusTimedTask(null);

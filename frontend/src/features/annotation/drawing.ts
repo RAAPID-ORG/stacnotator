@@ -27,6 +27,7 @@ import {
   formFields,
   mayModifyAnnotation,
   originTaskId,
+  useCampaignStore,
   useCanModifyAnnotation,
   useDrawsShapes,
   useLabels,
@@ -34,7 +35,7 @@ import {
 } from './stores/campaign';
 import { useImageryStore } from './stores/imagery';
 import { usePrefsStore } from './stores/prefs';
-import { currentTask } from './stores/tasks';
+import { currentTask, useTasksStore } from './stores/tasks';
 import { useWorkStore, type TaskLink } from './stores/work';
 
 const t = i18n.getFixedT(null, 'annotation');
@@ -60,9 +61,10 @@ type LabelOutcome =
 
 /** The task a new shape belongs to: in Tasks the draw task it answers, in
  *  Explore the task it was found near. */
-function shapeTaskLink(): TaskLink {
-  if (campaignState().workMode === 'tasks') return { output_of_task_id: currentTask()?.id };
-  return { origin_task_id: originTaskId() };
+function shapeTaskLink(): TaskLink | null {
+  if (campaignState().workMode !== 'tasks') return { origin_task_id: originTaskId() };
+  const task = currentTask();
+  return task ? { output_of_task_id: task.id } : null;
 }
 
 /** One geometry per feature: MVT ids repeat across the tiles a shape crosses,
@@ -92,6 +94,7 @@ export async function labelGeometries(geometries: GeoJSON.Geometry[]): Promise<L
 
   const campaignId = campaignState().campaign.id;
   const link = shapeTaskLink();
+  if (!link) return { kind: 'noop' };
   const details = { formValues: work.formValues, imagerySliceId: viewedSliceId() };
   const bodies = geometries.map((geometry) => newAnnotationBody(geometry, labelId, details, link));
   try {
@@ -137,8 +140,8 @@ function reportLabelOutcome(outcome: LabelOutcome): void {
  *  does not change, so a detail edit saved a moment ago cannot be overwritten. */
 export async function commitEdit(): Promise<boolean> {
   const work = useWorkStore.getState();
-  const edit = work.edit;
-  if (!edit || !edit.pending || edit.busy) return false;
+  const { edit, selection } = work;
+  if (!edit?.pending || edit.busy) return false;
 
   work.setEditBusy(true);
   try {
@@ -153,7 +156,6 @@ export async function commitEdit(): Promise<boolean> {
       return false;
     }
     if (!result.data) throw result.error;
-    work.setEditAnnotation(result.data);
     work.recordWrites([
       {
         id: edit.annotation.id,
@@ -162,11 +164,11 @@ export async function commitEdit(): Promise<boolean> {
         origin: 'local',
       },
     ]);
-    work.clearEdit();
+    if (useWorkStore.getState().selection === selection) work.clearEdit();
     alert(t('drawing.updated'), 'success');
     return true;
   } catch (error) {
-    useWorkStore.getState().setEditBusy(false);
+    if (useWorkStore.getState().selection === selection) work.setEditBusy(false);
     handleError(error, t('drawing.geometryFailed'));
     return false;
   }
@@ -178,7 +180,7 @@ export async function commitEdit(): Promise<boolean> {
 export async function deleteSelection(): Promise<number> {
   const work = useWorkStore.getState();
   const ids = work.selection;
-  if (ids.length === 0) return 0;
+  if (ids.length === 0 || work.edit?.busy) return 0;
   work.clearEdit();
 
   const campaignId = campaignState().campaign.id;
@@ -203,6 +205,7 @@ export async function deleteSelection(): Promise<number> {
 /** Shift+drag with the edit tool. The ids come from the server because the
  *  geometry never leaves it; the map highlights them from the selection. */
 async function selectInBox(bbox: Bbox): Promise<void> {
+  const request = useWorkStore.getState().beginSelection();
   try {
     const result = await getAnnotationIdsInBbox({
       path: { campaign_id: campaignState().campaign.id },
@@ -210,13 +213,17 @@ async function selectInBox(bbox: Bbox): Promise<void> {
         bbox: bbox.join(','),
         include_tasks: useImageryStore.getState().showTaskAnnotations,
       },
+      throwOnError: true,
     });
-    const work = useWorkStore.getState();
-    work.clearEdit();
+    if (useWorkStore.getState().pendingSelection !== request) return;
     // The box's own top-right is the only geometry a bulk selection has: the
     // ids come from the server, the shapes never leave it.
-    work.setSelection((result.data ?? []).map(Number).filter(Number.isFinite), [bbox[2], bbox[3]]);
+    useWorkStore
+      .getState()
+      .setSelection((result.data ?? []).map(Number).filter(Number.isFinite), [bbox[2], bbox[3]]);
   } catch (error) {
+    if (useWorkStore.getState().pendingSelection !== request) return;
+    useWorkStore.getState().clearEdit();
     handleError(error, t('drawing.boxFailed'));
   }
 }
@@ -228,17 +235,16 @@ async function selectInBox(bbox: Bbox): Promise<void> {
 /** A finished sketch. One draft at a time, so an open one is resolved first;
  *  when that save fails the draft is parked for a retry and this shape is not
  *  started, rather than silently replacing what could not be saved. */
-async function handleDrawEnd(geometry: GeoJSON.Geometry): Promise<void> {
+async function handleDrawEnd(geometry: GeoJSON.Geometry, link: TaskLink): Promise<void> {
   const work = useWorkStore.getState();
   const labelId = work.selectedLabelId;
   if (labelId === null) return;
-
   if (work.draft.phase === 'draft' && (await work.closeDraft()) === 'save-failed') {
     alert(t('drawing.previousUnsaved'), 'error');
     return;
   }
 
-  useWorkStore.getState().beginDraft(labelId, shapeTaskLink());
+  useWorkStore.getState().beginDraft(labelId, link);
   if ((await useWorkStore.getState().drawEnd(geometry)) === 'save-failed') {
     alert(t('drawing.saveFailed'), 'error');
   }
@@ -298,7 +304,7 @@ export async function handleMapClick(event: MapClickEvent): Promise<void> {
         const opened = useWorkStore.getState().edit?.annotation;
         // It opens for reading either way; saying so is what stops the click
         // looking like it did nothing.
-        if (opened && !mayModifyAnnotation(opened)) {
+        if (opened?.id === clicked && !mayModifyAnnotation(opened)) {
           alert(t('drawing.notAuthorized'), 'error');
         }
       }
@@ -353,7 +359,11 @@ export function useDrawingInteractions(): {
   onMapClick: ((e: MapClickEvent) => void) | undefined;
 } {
   const drawsShapes = useDrawsShapes();
+  const inTasks = useCampaignStore((s) => s.workMode === 'tasks');
   const tool = useWorkStore((s) => s.tool);
+  const drawTaskId = useTasksStore((s) =>
+    inTasks && drawsShapes && tool === 'annotate' ? s.visibleTasks[s.currentIndex]?.id : undefined
+  );
   const probeMode = useWorkStore((s) => s.probeMode);
   const probeSketchVersion = useWorkStore((s) => s.probeSketchVersion);
   const selectedLabelId = useWorkStore((s) => s.selectedLabelId);
@@ -411,12 +421,16 @@ export function useDrawingInteractions(): {
     if (!drawsShapes) return undefined;
 
     if (tool === 'annotate') {
-      if (!label || !sketchStyle) return undefined;
+      if (!label || !sketchStyle || (inTasks && drawTaskId === undefined)) return undefined;
       return {
         draw: {
           shape: DRAW_SHAPES[label.geometry_type],
+          resetKey: drawTaskId,
           sketchStyle,
-          onDrawEnd: (geometry) => void handleDrawEnd(geometry),
+          onDrawEnd: (geometry) => {
+            const link = shapeTaskLink();
+            if (link && drawTaskId === link.output_of_task_id) void handleDrawEnd(geometry, link);
+          },
         },
         snap: true,
       };
@@ -428,7 +442,10 @@ export function useDrawingInteractions(): {
         edit: {
           feature: { id: edit.annotation.id, geometry: edit.pending ?? edit.geometry },
           style: editStyle,
-          onGeometryChange: useWorkStore.getState().setPendingGeometry,
+          onGeometryChange: (geometry) => {
+            const work = useWorkStore.getState();
+            if (work.edit?.annotation.id === edit.annotation.id) work.setPendingGeometry(geometry);
+          },
         },
         boxSelect,
         snap: true,
@@ -450,6 +467,8 @@ export function useDrawingInteractions(): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     drawsShapes,
+    inTasks,
+    drawTaskId,
     tool,
     probeMode,
     probeSketchVersion,

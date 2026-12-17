@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useHotkeys } from './hotkeys';
+import { useLayoutStore } from '~/shared/stores/layout.store';
 
 function focusedInput(type: string): HTMLInputElement {
   const input = document.createElement('input');
@@ -40,5 +41,16 @@ describe('hotkeys over a focused control', () => {
     bind('e');
     press(focusedInput('text'), 'e');
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('leaves Enter to a confirmation dialog until it closes', async () => {
+    bind('enter');
+    const dialog = useLayoutStore.getState().showConfirmDialog({ title: 'Confirm' });
+    press(document.body, 'Enter');
+    useLayoutStore.getState().cancelConfirmDialog();
+    await dialog;
+    expect(run).not.toHaveBeenCalled();
+    press(document.body, 'Enter');
+    expect(run).toHaveBeenCalledOnce();
   });
 });

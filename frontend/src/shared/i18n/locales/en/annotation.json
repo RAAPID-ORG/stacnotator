@@ -726,6 +726,7 @@
     "taskDeleted": "This task was deleted by an admin. Moving on.",
     "submitFailed": "The task could not be submitted",
     "noTask": "No current task to submit",
+    "labelRequired": "Select a label to submit an authoritative answer.",
     "noneLeft": "No unassigned tasks left to work on.",
     "nextFailed": "Could not get the next task",
     "notAllowed": "You are not allowed to label this task in this campaign.",

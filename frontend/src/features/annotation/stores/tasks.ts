@@ -71,6 +71,7 @@ export interface TasksState {
   /** Local "Validate" toggle for the KNN mismatch check, held here so the
    *  button and the hotkey read the same live value. */
   knnValidationEnabled: boolean;
+  authoritative: boolean;
   focus: MapFocus | null;
   /** Database clock the next task poll asks for changes since. */
   syncCursor: string | null;
@@ -134,6 +135,7 @@ const initialState = {
   isSubmitting: false,
   isStepping: false,
   knnValidationEnabled: false,
+  authoritative: false,
   focus: null as MapFocus | null,
   syncCursor: null as string | null,
   history: [] as number[],

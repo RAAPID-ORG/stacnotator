@@ -4,6 +4,7 @@
  * actually binds, and to what, lives in `keymap.ts`.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useLayoutStore } from '~/shared/stores/layout.store';
 
 export interface Binding {
   /** 'a', 'shift+a', 'alt+arrowup', '1', 'escape', ' '. */
@@ -93,6 +94,7 @@ function isTyping(e: KeyboardEvent): boolean {
 }
 
 function onKeyDown(e: KeyboardEvent): void {
+  if (useLayoutStore.getState().confirmDialog) return;
   const typing = isTyping(e);
   const matches = (b: Binding) =>
     matchKey(e, b.key) &&

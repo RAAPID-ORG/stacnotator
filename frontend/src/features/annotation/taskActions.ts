@@ -24,6 +24,7 @@ import { currentTask, currentTaskDetails, useTasksStore } from './stores/tasks';
 import { usePrefsStore } from './stores/prefs';
 import { forgetTaskActiveMs, readTaskActiveMs } from './taskTiming';
 import { drewFor, useWorkStore } from './stores/work';
+import { clearDigitBuffer, commitDigits } from './taskLabelInput';
 
 const t = i18n.getFixedT(null, ['annotation', 'common']);
 
@@ -135,6 +136,8 @@ export async function submitCurrent(params: SubmitParams): Promise<SubmitOutcome
   }
 
   const mine = task.annotations.find((a) => a.created_by_user_id === currentUserId);
+  if (params.isAuthoritative && labelId === null)
+    return { kind: 'error', message: t('taskActions.labelRequired') };
 
   // "Take my label off this task": nothing chosen and one already there. The
   // form carries the stored comment along, so a comment is no sign of a skip.
@@ -235,10 +238,12 @@ const ownAnswerPending = () =>
  *  keyboard path can never diverge from it. */
 function currentSubmitReadiness(): SubmitReadiness {
   const task = currentTask();
-  const { currentUserId } = useCampaignStore.getState();
+  const { currentUserId, campaign } = useCampaignStore.getState();
   const mine = task?.annotations.find((a) => a.created_by_user_id === currentUserId);
   return {
     selectedLabelId: useWorkStore.getState().selectedLabelId,
+    isAuthoritative:
+      useTasksStore.getState().authoritative && campaign?.viewer_is_authoritative_reviewer === true,
     hasExistingLabel: mine?.label_id != null,
     mayLabel: taskLabellingPolicy(task).mayLabel,
     isSubmitting: useTasksStore.getState().isSubmitting || ownAnswerPending(),
@@ -248,33 +253,59 @@ function currentSubmitReadiness(): SubmitReadiness {
 async function run(options: {
   labelId: number | null;
   isAuthoritative?: boolean;
-  confirmMismatch?: boolean;
   isSkip?: boolean;
   outcome?: TaskOutcome;
-}): Promise<SubmitOutcome> {
-  const { catalog } = campaignState();
+}): Promise<void> {
+  const { catalog, campaign } = campaignState();
   const task = currentTask();
   const { currentUserId } = useCampaignStore.getState();
-  if (!task || !currentUserId) return { kind: 'error', message: t('taskActions.noTask') };
+  if (!task || !currentUserId) return alert(t('taskActions.noTask'), 'error');
 
   const work = useWorkStore.getState();
-  const outcome = await submitCurrent({
+  const params: SubmitParams = {
+    ...options,
     task,
     currentUserId,
-    labelId: options.labelId,
     comment: work.comment,
     confidence: work.confidence ?? DEFAULT_CONFIDENCE,
-    isAuthoritative: options.isAuthoritative,
     flagged: work.flagged,
     flagComment: work.flagComment,
     formValues: work.formValues,
     sliceComments: listNotes(work.sliceNotes),
     knnValidationEnabled: useTasksStore.getState().knnValidationEnabled,
-    confirmMismatch: options.confirmMismatch,
-    isSkip: options.isSkip,
-    outcome: options.outcome,
-  });
+  };
+  const stillCurrent = () =>
+    currentTask()?.id === task.id && useCampaignStore.getState().campaign?.id === campaign.id;
+  if (params.isAuthoritative) {
+    const confirmed = await useGlobalLayoutStore.getState().showConfirmDialog({
+      title: t('taskActions.authoritative.title'),
+      description: t('taskActions.authoritative.description'),
+      confirmText: t('taskActions.authoritative.confirm'),
+      cancelText: t('common:actions.cancel'),
+      isDangerous: true,
+    });
+    if (!confirmed || !stillCurrent()) return;
+  } else if (params.isSkip && !usePrefsStore.getState().skipConfirmDisabled) {
+    const confirmed = await useGlobalLayoutStore.getState().showConfirmDialog({
+      title: t('taskActions.skip.title'),
+      description: t('taskActions.skip.description'),
+      confirmText: t('taskActions.skip.confirm'),
+      cancelText: t('common:actions.cancel'),
+      showDontAskAgain: true,
+      onDontAskAgain: () => usePrefsStore.getState().setSkipConfirmDisabled(true),
+    });
+    if (!confirmed || !stillCurrent()) return;
+  }
 
+  let outcome = await submitCurrent(params);
+  if (outcome.kind === 'needsConfirm') {
+    if (!stillCurrent()) return;
+    const confirmed = await useGlobalLayoutStore.getState().showConfirmDialog(mismatchConfirm());
+    if (!confirmed || !stillCurrent()) return;
+    outcome = await submitCurrent({ ...params, confirmMismatch: true });
+  }
+
+  if (useCampaignStore.getState().campaign?.id !== campaign.id) return;
   const tasks = useTasksStore.getState();
   if (outcome.kind === 'blocked')
     alert(t('missingRequired', { fields: outcome.missing.join(', ') }), 'error');
@@ -290,7 +321,6 @@ async function run(options: {
     tasks.removeTasks([task.id], catalog);
     alert(t('taskActions.taskDeleted'), 'error');
   }
-  return outcome;
 }
 
 /**
@@ -352,6 +382,7 @@ const mismatchConfirm = () => ({
 async function guarded(body: () => Promise<void>, isStepping = false): Promise<void> {
   const tasks = useTasksStore.getState();
   if (tasks.isSubmitting) return;
+  clearDigitBuffer();
   tasks.setSubmitting(true, isStepping);
   try {
     await body();
@@ -360,9 +391,8 @@ async function guarded(body: () => Promise<void>, isStepping = false): Promise<v
   }
 }
 
-/** Submit with the KNN mismatch confirm loop folded in: a 'needsConfirm' asks
- *  and, on confirmation, resubmits with the check skipped. */
-async function submitWith(isAuthoritative?: boolean): Promise<void> {
+export async function submitAnnotation(): Promise<void> {
+  commitDigits();
   const readiness = currentSubmitReadiness();
   if (!readiness.mayLabel) {
     alert(t('taskActions.notAllowed'), 'error');
@@ -370,32 +400,13 @@ async function submitWith(isAuthoritative?: boolean): Promise<void> {
   }
   if (!maySubmitTask(readiness)) return;
 
-  if (isAuthoritative) {
-    const confirmed = await useGlobalLayoutStore.getState().showConfirmDialog({
-      title: t('taskActions.authoritative.title'),
-      description: t('taskActions.authoritative.description'),
-      confirmText: t('taskActions.authoritative.confirm'),
-      cancelText: t('common:actions.cancel'),
-      isDangerous: true,
-    });
-    if (!confirmed) return;
-  }
-
-  await guarded(async () => {
-    const labelId = useWorkStore.getState().selectedLabelId;
-    const first = await run({ labelId, isAuthoritative });
-    if (first.kind !== 'needsConfirm') return;
-    if (await useGlobalLayoutStore.getState().showConfirmDialog(mismatchConfirm())) {
-      await run({ labelId, isAuthoritative, confirmMismatch: true });
-    }
-  });
+  await guarded(() =>
+    run({
+      labelId: readiness.selectedLabelId,
+      isAuthoritative: readiness.isAuthoritative || undefined,
+    })
+  );
 }
-
-export const submitAnnotation = () => submitWith();
-
-/** Records the canonical answer, overriding other annotators and completing
- *  the task regardless of consensus. */
-export const submitAuthoritative = () => submitWith(true);
 
 /** Submits with no label, clearing any label of ours. Stores a label-less
  *  annotation, which is the record that this user looked and moved on. */
@@ -405,20 +416,7 @@ export async function skipCurrent(): Promise<void> {
     alert(t('taskActions.notAllowed'), 'error');
     return;
   }
-  if (!usePrefsStore.getState().skipConfirmDisabled) {
-    const confirmed = await useGlobalLayoutStore.getState().showConfirmDialog({
-      title: t('taskActions.skip.title'),
-      description: t('taskActions.skip.description'),
-      confirmText: t('taskActions.skip.confirm'),
-      cancelText: t('common:actions.cancel'),
-      showDontAskAgain: true,
-      onDontAskAgain: () => usePrefsStore.getState().setSkipConfirmDisabled(true),
-    });
-    if (!confirmed) return;
-  }
-  await guarded(async () => {
-    await run({ labelId: null, isSkip: true, outcome: 'skipped' });
-  });
+  await guarded(() => run({ labelId: null, isSkip: true, outcome: 'skipped' }));
 }
 
 export function reopenDrawTask(): Promise<void> {
