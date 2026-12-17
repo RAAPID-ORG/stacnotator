@@ -7,7 +7,7 @@ from uuid import UUID
 
 import krippendorff
 import numpy as np
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, defer
 
 from src.annotation.models import Annotation
@@ -146,12 +146,13 @@ def _scoped_to_set(query: Select[Any], task_set_id: int | None) -> Select[Any]:
 
     Agreement is only meaningful within a set: two sets are two different
     samples, and pooling them mixes tasks nobody was asked to label twice into
-    the denominator. The inner join also drops standalone annotations, which
-    belong to no set and no task.
+    the denominator. Include shapes drawn as task outputs, but not Explore
+    shapes that only remember where the annotator started.
     """
     if task_set_id is None:
         return query
-    return query.join(Task, Annotation.task_id == Task.id).where(Task.task_set_id == task_set_id)
+    task_id = func.coalesce(Annotation.task_id, Annotation.output_of_task_id)
+    return query.join(Task, task_id == Task.id).where(Task.task_set_id == task_set_id)
 
 
 def get_campaign_statistics(
@@ -171,15 +172,17 @@ def get_campaign_statistics(
     ).all()
 
     label_names = campaign.label_names
+    for annotation in annotations:
+        if annotation.label_id is not None:
+            label_names.setdefault(annotation.label_id, f"Unknown ({annotation.label_id})")
+    # The API uses display names as keys. Use the same unambiguous keys for
+    # every annotator, even if they used only one of two same-named labels.
+    if len(set(label_names.values())) != len(label_names):
+        label_names = {key: f"{key}: {name}" for key, name in label_names.items()}
 
     def label_distribution(anns: Iterable[Annotation]) -> dict[str, int]:
-        return dict(
-            Counter(
-                label_names.get(a.label_id, f"Unknown ({a.label_id})")
-                for a in anns
-                if a.label_id is not None
-            )
-        )
+        counts = Counter(a.label_id for a in anns if a.label_id is not None)
+        return {label_names[label_id]: count for label_id, count in counts.items()}
 
     annotations_by_user: dict[UUID, list[Annotation]] = defaultdict(list)
     annotations_by_task: dict[int, list[tuple[UUID, Answer]]] = defaultdict(list)

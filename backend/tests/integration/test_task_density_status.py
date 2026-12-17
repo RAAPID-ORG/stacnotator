@@ -5,9 +5,11 @@ import pytest
 from sqlalchemy.orm import Session
 
 from src.annotation import service as annotation_service
+from src.annotation.models import Annotation
 from src.annotation.schemas import TaskAnswerCreate
 from src.auth.models import User
 from src.campaigns.models import Campaign
+from src.campaigns.statistics import get_campaign_statistics
 from src.database import engine
 from src.geometry import ewkt
 from src.organizations.models import Organization
@@ -113,3 +115,47 @@ def test_density_counts_only_the_tasks_in_view(answered_campaign):
 
     assert sorted(c["task_status"] for c in cells) == ["partial", "pending"]
     assert sum(c["count"] for c in cells) == 2
+
+
+def test_set_statistics_count_drawn_outputs_by_label_id_not_explore_origins(answered_campaign):
+    db, campaign, tasks = answered_campaign
+    campaign.labels = [{"id": i, "name": "Crop", "geometry_type": "point"} for i in (1, 2)]
+    task_set = TaskSet(campaign_id=campaign.id, name="Drawing")
+    db.add(task_set)
+    db.flush()
+    task = Task(
+        campaign_id=campaign.id,
+        task_set_id=task_set.id,
+        annotation_number=10,
+        geometry=ewkt("POINT(1 1)"),
+    )
+    db.add(task)
+    db.flush()
+    alice, bob = make_user(db), make_user(db)
+
+    def add(user, label, **link):
+        db.add(
+            Annotation(
+                campaign_id=campaign.id,
+                created_by_user_id=user.id,
+                geometry=ewkt("POINT(1 1)"),
+                label_id=label,
+                **link,
+            )
+        )
+
+    add(alice, None, task_id=task.id, outcome="drawn")
+    add(alice, 1, output_of_task_id=task.id)
+    add(alice, 1, output_of_task_id=task.id)
+    add(bob, 2, output_of_task_id=task.id)
+    add(alice, 1, origin_task_id=task.id)
+    add(bob, 2, output_of_task_id=tasks["pending"])
+    db.flush()
+
+    stats = get_campaign_statistics(db, campaign, task_set.id)
+    assert stats.overall_label_distribution == {"1: Crop": 2, "2: Crop": 1}
+    assert {a.user_id: a.label_distribution for a in stats.annotators} == {
+        alice.id: {"1: Crop": 2},
+        bob.id: {"2: Crop": 1},
+    }
+    assert stats.tasks_with_multiple_annotations == 0
