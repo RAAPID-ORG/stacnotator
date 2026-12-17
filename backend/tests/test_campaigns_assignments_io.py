@@ -63,6 +63,9 @@ class TestSplitNames:
     def test_strips_and_drops_blanks(self):
         assert _split_names(" a ,b,, ") == ["a", "b"]
 
+    def test_accepts_semicolons_between_names(self):
+        assert _split_names("a; b, c") == ["a", "b", "c"]
+
 
 class TestUniqueUsers:
     def test_dedups_case_insensitively_preserving_order(self):
@@ -161,6 +164,13 @@ class TestImportValidation:
         assert exc.value.status_code == 400
         assert "reviewers" in exc.value.detail
 
+    def test_unquoted_name_list_raises_400_not_500(self):
+        contents = b"annotation_number,assignees,reviewers\n1,anna,gbaracaldo, jperez, mlopez\n"
+        with pytest.raises(HTTPException) as exc:
+            import_task_assignments(_mock_db(), 1, contents)
+        assert exc.value.status_code == 400
+        assert "more values than the header" in exc.value.detail
+
     def test_unknown_username_raises_400(self):
         db = _mock_db()
         _stub_scalars(db, [[_task(1001, 10)], [], []])  # no users found
@@ -171,6 +181,17 @@ class TestImportValidation:
         assert "not found" in exc.value.detail
         assert "ghost" in exc.value.detail
         db.commit.assert_not_called()
+
+    def test_reads_spanish_excel_csv(self):
+        db = _mock_db()
+        _stub_scalars(db, [[_task(1001, 10)], [], []])
+        contents = "annotation_number;assignees;reviewers\n1001;María;gbaracaldo, jperez\n".encode(
+            "cp1252"
+        )
+        with pytest.raises(HTTPException) as exc:
+            import_task_assignments(db, 1, contents)
+        assert "María" in exc.value.detail
+        assert "jperez" in exc.value.detail
 
     def test_non_member_raises_400(self):
         db = _mock_db()

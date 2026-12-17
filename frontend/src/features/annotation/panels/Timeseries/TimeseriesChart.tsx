@@ -10,7 +10,6 @@ import {
   Title,
   Tooltip,
   Legend,
-  CategoryScale,
   type ActiveElement,
   type ChartDataset,
   type ChartEvent,
@@ -25,10 +24,11 @@ import { useWorkStore } from '../../stores/work';
 import type { TimeSeriesData } from './cache';
 import type { TimeseriesLocation } from '../../campaign/probes';
 import {
-  collectSeriesLabels,
-  formatDateForTooltip,
-  getOptimalMonthLabels,
-  parseSeriesDate,
+  DAY,
+  prepareSeries,
+  timeBounds,
+  formatDateLabel,
+  monthTicks,
   axisIdFor,
   referenceLinePlugin,
   seriesAxes,
@@ -36,7 +36,6 @@ import {
   sliceMarkerFor,
   sliceMarkerPlugin,
 } from './chartData';
-import { savitzkyGolay } from './smoothing';
 import { usePrefsStore } from '../../stores/prefs';
 import { useLayoutStore } from '../../stores/layout';
 
@@ -48,7 +47,6 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  CategoryScale,
   sliceMarkerPlugin,
   referenceLinePlugin,
   zoomPlugin
@@ -61,9 +59,7 @@ const CLOUDY_DOT_COLOR = 'rgb(162, 159, 155)';
  *  probe are told apart by dash instead. */
 const SERIES_DASHES = [[], [6, 3], [2, 2], [8, 3, 2, 3]];
 
-const MIN_VISIBLE_POINTS = 3;
-
-type LineDataset = ChartDataset<'line', (number | null)[]>;
+type LineDataset = ChartDataset<'line', ReturnType<typeof prepareSeries>>;
 
 /** One location on the chart: the task's own point (probeIndex null) or a
  *  probe the user dropped. */
@@ -143,13 +139,6 @@ export function Chart({ series, points }: ChartProps) {
   );
 
   const chartData = useMemo(() => {
-    // x-axis labels from this chart's own series, so a 2022 window and a
-    // 2018 window each span just the years they cover instead of a shared axis.
-    const labels = collectSeriesLabels(
-      series.map((ts) => ts.id),
-      ...points.map(({ data }) => data)
-    );
-    const monthLabels = getOptimalMonthLabels(labels);
     const dotRadius = showDots ? 1.5 : 0;
 
     const buildDataset = (
@@ -159,46 +148,25 @@ export function Chart({ series, points }: ChartProps) {
       point: ChartPoint,
       datasetIndex: number
     ): LineDataset => {
-      const rows = source[ts.id] ?? [];
-      const rowMap = new Map(rows.map((r) => [r.time, r]));
+      const samples = prepareSeries(
+        source[ts.id] ?? [],
+        removeCloudy,
+        smoothEnabled ? smoothing : undefined
+      );
       const color =
         point.probeIndex === null ? COLORS[index % COLORS.length] : probeColor(point.probeIndex);
-
-      const rawData = labels.map((time) => {
-        const row = rowMap.get(time);
-        if (!row) return null;
-        if (removeCloudy && row.cloud === 1) return null;
-        return row.values;
-      });
-      const finalData = smoothEnabled
-        ? savitzkyGolay(rawData, smoothing.window, smoothing.order)
-        : rawData;
+      const pointColors = samples.map(({ cloudy }) => (cloudy ? CLOUDY_DOT_COLOR : color));
 
       return {
         label: `${ts.name}${point.label}`,
         yAxisID: axisIdFor(axes, ts.index),
         borderDash: point.probeIndex === null ? [] : SERIES_DASHES[index % SERIES_DASHES.length],
-        data: finalData,
+        data: samples,
         borderColor: color,
         backgroundColor: color,
-        pointRadius: labels.map((time) => {
-          const row = rowMap.get(time);
-          if (!row) return 0;
-          if (removeCloudy && row.cloud === 1) return 0;
-          return dotRadius;
-        }),
-        pointBackgroundColor: labels.map((time) => {
-          const row = rowMap.get(time);
-          if (!row) return color;
-          return row.cloud === 1 ? CLOUDY_DOT_COLOR : color;
-        }),
-        pointBorderColor: labels.map((time) => {
-          const row = rowMap.get(time);
-          if (!row) return color;
-          return row.cloud === 1 ? CLOUDY_DOT_COLOR : color;
-        }),
-        tension: 0.1,
-        spanGaps: true,
+        pointRadius: dotRadius,
+        pointBackgroundColor: pointColors,
+        pointBorderColor: pointColors,
         hidden: hiddenDatasets.has(datasetIndex),
       };
     };
@@ -207,7 +175,14 @@ export function Chart({ series, points }: ChartProps) {
       series.map((ts, index) => buildDataset(ts, index, data, point, group * series.length + index))
     );
 
-    return { labels, datasets, monthLabels };
+    const visible = datasets.filter((dataset) => !dataset.hidden && dataset.data.length);
+    const bounds = timeBounds(visible.map((dataset) => dataset.data));
+    const sensors = new Set(
+      datasets.flatMap((dataset, i) =>
+        dataset.hidden || !dataset.data.length ? [] : [series[i % series.length].data_source]
+      )
+    );
+    return { datasets, bounds, sensors };
   }, [series, points, removeCloudy, showDots, smoothEnabled, smoothing, hiddenDatasets, axes]);
 
   // Resolve the slice currently shown on the map so its date range can be
@@ -222,38 +197,40 @@ export function Chart({ series, points }: ChartProps) {
   );
 
   const sliceMarker = useMemo(
-    () => sliceMarkerFor(chartData.labels, activeSlice?.start_date, activeSlice?.end_date),
-    [chartData.labels, activeSlice]
+    () => sliceMarkerFor(activeSlice?.start_date, activeSlice?.end_date),
+    [activeSlice]
   );
 
   // Reads the address off the store rather than closing over it, so a slice
   // change leaves the chart's options - and with them its datasets - alone.
   const handleChartClick = useCallback(
     (event: ChartEvent, elements: ActiveElement[], chart: ChartJS<'line'>) => {
-      const labels = chartData.labels;
-      if (!labels.length || event.x == null) return;
-      const xScale = chart.scales.x;
-      if (!xScale) return;
-      const rawIdx = xScale.getValueForPixel(event.x);
-      if (rawIdx == null) return;
-      const labelIdx = Math.max(0, Math.min(labels.length - 1, Math.round(rawIdx)));
-      const clickedTime = parseSeriesDate(labels[labelIdx]);
-      if (Number.isNaN(clickedTime)) return;
+      if (!chartData.bounds || event.x == null) return;
+      const hit = elements[0];
+      const clickedTime = hit
+        ? chartData.datasets[hit.datasetIndex].data[hit.index].x
+        : chart.scales.x.getValueForPixel(event.x);
+      if (clickedTime == null || !Number.isFinite(clickedTime)) return;
 
       const { address, empties } = useImageryStore.getState();
-      const sensor = elements.length
-        ? series[elements[0].datasetIndex % series.length]?.data_source
-        : series.every((ts) => ts.data_source === series[0]?.data_source)
-          ? series[0]?.data_source
+      const sensor = hit
+        ? series[hit.datasetIndex % series.length].data_source
+        : chartData.sensors.size === 1
+          ? [...chartData.sensors][0]
           : undefined;
-      const target = nearestSlice(catalog, clickedTime, address, view, {
+      // Slice dates include their entire final UTC day, not just midnight.
+      const clickedDay = Math.floor(clickedTime / DAY) * DAY;
+      const target = nearestSlice(catalog, clickedDay, address, view, {
         sensor,
+        excludedSensors: series
+          .map((ts) => ts.data_source)
+          .filter((name) => !chartData.sensors.has(name)),
         empties,
         hidden: useLayoutStore.getState().currentLayout.hidden,
       });
       if (target) setImageryAddress(target);
     },
-    [chartData.labels, catalog, view, series, setImageryAddress]
+    [chartData, catalog, view, series, setImageryAddress]
   );
 
   const handleResetZoom = useCallback(() => chartRef.current?.resetZoom(), []);
@@ -272,7 +249,9 @@ export function Chart({ series, points }: ChartProps) {
       onClick: handleChartClick,
       onHover: (event) => {
         const target = event.native?.target as HTMLElement | undefined;
-        if (target) target.style.cursor = catalog.sources.size > 0 ? 'pointer' : 'default';
+        if (target)
+          target.style.cursor =
+            chartData.bounds && catalog.sources.size > 0 ? 'pointer' : 'default';
       },
       animation: { duration: 400, easing: 'easeInOutQuart' },
       plugins: {
@@ -281,14 +260,13 @@ export function Chart({ series, points }: ChartProps) {
         tooltip: {
           callbacks: {
             title: (items) => {
-              if (!items.length) return '';
-              const dateStr = chartData.labels[items[0].dataIndex];
-              return dateStr ? formatDateForTooltip(dateStr) : '';
+              const x = items[0]?.parsed.x;
+              return x == null ? '' : formatDateLabel(x, 'day');
             },
           },
         },
         zoom: {
-          limits: { x: { minRange: MIN_VISIBLE_POINTS } },
+          limits: { x: { ...chartData.bounds, minRange: 60_000 } },
           pan: { enabled: true, mode: 'x', onPanComplete: handleZoomOrPanComplete },
           zoom: {
             wheel: { enabled: true, modifierKey: 'ctrl', speed: 0.15 },
@@ -299,15 +277,28 @@ export function Chart({ series, points }: ChartProps) {
       },
       scales: {
         x: {
+          type: 'linear',
+          ...chartData.bounds,
+          afterBuildTicks(scale) {
+            if (!chartData.bounds) scale.ticks = [];
+            else if (scale.max - scale.min > 45 * DAY) {
+              const months = monthTicks(scale.min, scale.max);
+              const step = Math.ceil(months.length / 7);
+              scale.ticks = months.filter((_, i) => i % step === 0).map((value) => ({ value }));
+            }
+          },
           ticks: {
             maxRotation: 45,
             minRotation: 45,
             font: { size: 8 },
-            callback: (_value, index) => {
-              const monthLabel = chartData.monthLabels.find((m) => m.index === index);
-              return monthLabel ? monthLabel.label : null;
+            maxTicksLimit: 7,
+            callback(value) {
+              const span = this.max - this.min;
+              return formatDateLabel(
+                Number(value),
+                span > 45 * DAY ? 'month' : span > 7 * DAY ? 'day' : 'time'
+              );
             },
-            autoSkip: false,
           },
           grid: { display: false },
         },
@@ -328,9 +319,13 @@ export function Chart({ series, points }: ChartProps) {
                       color: axisColor(axis.id),
                     }
                   : undefined,
-              // Only the left axis draws gridlines, so a second scale does not
-              // lay a second set of lines over the same plot.
-              grid: { color: '#e5e5e5', drawOnChartArea: axis.position === 'left' },
+              // The left axis keeps neutral gridlines; a second axis draws its
+              // own in a faint tint of its colour, so each set of lines reads
+              // against the scale it belongs to.
+              grid: {
+                color: axis.position === 'left' ? '#e5e5e5' : `${axisColor(axis.id)}40`,
+              },
+              border: { dash: axis.position === 'left' ? [] : [3, 3] },
             },
           ])
         ),
@@ -348,8 +343,8 @@ export function Chart({ series, points }: ChartProps) {
     if (!canvas) return;
     const chart = new ChartJS(canvas, {
       type: 'line',
-      data: { labels: [], datasets: [] },
-      options: {},
+      data: { datasets: [] },
+      options: { scales: { x: { type: 'linear' } } },
     });
     chartRef.current = chart;
     return () => {
@@ -362,7 +357,7 @@ export function Chart({ series, points }: ChartProps) {
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    chart.data = { labels: chartData.labels, datasets: chartData.datasets };
+    chart.data = { datasets: chartData.datasets };
     chart.options = chartOptions;
     chart.update();
   }, [chartData, chartOptions]);

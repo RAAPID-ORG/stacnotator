@@ -324,7 +324,7 @@
       "title": "Sincronización de paneles de imágenes",
       "body": [
         "{{l}} activa o desactiva la sincronización de vistas. Activada, los paneles pequeños de imágenes se desplazan y hacen zoom junto con el mapa principal, de modo que lo que miras lo ves en todas las fechas a la vez.",
-        "Desactivada, mantienen su propia posición y no cargan nada mientras mueves el mapa principal. Con una conexión lenta, o con muchos paneles abiertos, eso supone muchas menos imágenes que descargar.",
+        "Con la sincronización desactivada, los demás paneles mantienen su posición mientras desplazas el mapa o haces zoom, por lo que cargan menos teselas. Cuando cambias de tarea, todos los paneles se centran en la nueva tarea.",
         "El panel cuya colección está activa sigue al mapa principal en cualquier caso."
       ]
     },
@@ -697,6 +697,7 @@
   "formFields": {
     "from": "Desde",
     "to": "Hasta",
+    "invalidNumber": "Revisa el número en {{field}}.",
     "wholeNumber": "Introduce un número entero",
     "atLeast": "Debe ser al menos {{value}}",
     "atMost": "Debe ser como máximo {{value}}"
@@ -721,12 +722,19 @@
   },
   "sliceFallback": "Corte {{number}}",
   "taskActions": {
+    "reopen": {
+      "title": "¿Volver a abrir esta tarea?",
+      "changed": "La tarea o la respuesta cambió. No se eliminó nada.",
+      "description": "Se eliminará tu respuesta, incluidas sus notas, la marca de revisión y el tiempo registrado. Tus figuras permanecerán en el mapa. Vuelve a enviar la respuesta cuando termines de editar.",
+      "confirm": "Volver a abrir"
+    },
     "taskDeleted": "Un administrador eliminó esta tarea. Pasamos a la siguiente.",
     "submitFailed": "No se pudo enviar la tarea",
     "noTask": "No hay ninguna tarea actual que enviar",
     "noneLeft": "No quedan tareas sin asignar en las que trabajar.",
     "nextFailed": "No se pudo obtener la siguiente tarea",
     "notAllowed": "No tienes permiso para etiquetar esta tarea en esta campaña.",
+    "labelRequired": "Selecciona una etiqueta para enviar una respuesta autoritativa.",
     "mismatch": {
       "title": "Se detectó una discrepancia de etiqueta",
       "description": "Esta etiqueta no coincide con la que predeciría el modelo de vecinos más cercanos basado en embeddings. ¿Seguro que quieres enviar esta etiqueta?",

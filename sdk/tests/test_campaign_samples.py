@@ -105,6 +105,56 @@ def test_update_samples_exclude_keeps_held_out_test_set_out():
 
 
 @responses.activate
+def test_refresh_replaces_corrections_drops_deletions_and_invalidates_cached_features():
+    campaign = make_campaign()
+    url = f"{BASE}/api/campaigns/42/export-annotations-geojson"
+    responses.get(url, json=geojson(point_feature(1), point_feature(2), point_feature(3)))
+    train = campaign.get_samples().assign(feature=[10, 20, 30])
+    responses.get(url, json=geojson(point_feature(3, lon=9), point_feature(1, label_id=2)))
+
+    updated = campaign.update_samples(train)
+
+    assert updated["annotation_id"].tolist() == [3, 1]
+    assert updated["label_id"].tolist() == [1, 2]
+    assert updated["lon"].tolist() == [9, 13.4]
+    assert updated["feature"].isna().all()
+
+
+@responses.activate
+def test_refresh_excludes_other_answers_to_held_out_tasks_but_not_unrelated_shapes():
+    campaign = make_campaign()
+    url = f"{BASE}/api/campaigns/42/export-annotations-geojson"
+    first, second, drawn = (point_feature(i) for i in (1, 2, 3))
+    first["properties"]["stacnotator_task_id"] = 10
+    second["properties"]["stacnotator_task_id"] = 10
+    drawn["properties"]["stacnotator_output_of_task_id"] = 10
+    responses.get(url, json=geojson(first, point_feature(4)))
+    test = campaign.get_samples()
+    responses.get(url, json=geojson(second, drawn, point_feature(4), point_feature(5)))
+
+    updated = campaign.update_samples(pd.DataFrame(), exclude=test)
+
+    assert updated["annotation_id"].tolist() == [5]
+
+
+@responses.activate
+def test_refresh_recovers_draw_task_from_current_export_and_drops_unverifiable_features():
+    campaign = make_campaign()
+    url = f"{BASE}/api/campaigns/42/export-annotations-geojson"
+    first, second = point_feature(1), point_feature(2)
+    for feature in (first, second):
+        feature["properties"]["stacnotator_output_of_task_id"] = 10
+    responses.get(url, json=geojson(first, second, point_feature(3)))
+    held_out = pd.DataFrame({"annotation_id": [1], "task_id": [None]})
+    train = pd.DataFrame({"annotation_id": [3], "embedding": [0.5]})
+
+    updated = campaign.update_samples(train, exclude=held_out)
+
+    assert updated["annotation_id"].tolist() == [3]
+    assert updated["embedding"].isna().all()
+
+
+@responses.activate
 def test_update_samples_without_new_rows_returns_equal_frame():
     campaign = make_campaign()
     responses.get(

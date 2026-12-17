@@ -49,7 +49,7 @@ export const buildStacAutoQuery = (
         ...(itemId ? [{ op: 'in', args: [{ property: 'id' }, [itemId]] }] : []),
       ],
     },
-    filterLang: 'cql2-json',
+    'filter-lang': 'cql2-json',
     sortby: SORTBY[itemSort ?? 'date_desc'],
   };
 };

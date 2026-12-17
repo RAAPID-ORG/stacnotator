@@ -543,7 +543,8 @@ async def register_agent(
     takes in without downscaling it, from what that model knows about itself. Every image is
     fitted to them, so no detail is lost to downscaling.
     takes_over_work: when this agent runs out of tasks, next_task moves a task over from
-    your other agents on the campaign that still have work queued.
+    your other agents on the campaign that still have work queued. Cannot be combined
+    with task_set_id because take-over spans the campaign.
     default_views: up to 4 views next_task returns for every task, drawn ahead for the
     tasks after it. Plan them from the guide and labels: the dates and visualizations that
     tell the labels apart, only the time series that help, and a basemap only as a small
@@ -559,6 +560,8 @@ async def register_agent(
     When the render browser cannot start,
     render_browser says why instead: follow it, and never register again.
     """
+    if task_set_id is not None and takes_over_work:
+        raise ToolError("Task-set registration cannot use campaign-wide take-over.")
     limits = _limits(max_image_edge_px, max_image_megapixels)
     if default_views is not None:
         _check_defaults(default_views)

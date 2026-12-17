@@ -723,8 +723,8 @@ export type AnnotationOut = {
 /**
  * AnnotationUpdate
  *
- * Fields left out stay as they are. The imagery viewed only changes
- * together with the geometry.
+ * Shape imagery changes with geometry. Changing a task classification
+ * or its geometry clears any previous imagery attribution.
  */
 export type AnnotationUpdate = {
     /**
@@ -927,6 +927,10 @@ export type AssignTasksToUsersRequest = {
         [key: string]: Array<string>;
     } | null;
     /**
+     * Assigned Tasks Role
+     */
+    assigned_tasks_role?: 'reviewer' | 'assignee';
+    /**
      * Task Set Id
      */
     task_set_id?: number | null;
@@ -940,6 +944,10 @@ export type AssignTasksToUsersResult = {
      * Total Assigned
      */
     total_assigned: number;
+    /**
+     * Reviewers Assigned
+     */
+    reviewers_assigned?: number;
 };
 
 /**
@@ -1350,10 +1358,6 @@ export type CampaignOut = {
         [key: string]: unknown;
     }> | null;
     /**
-     * Annotations Version
-     */
-    annotations_version?: number;
-    /**
      * Viewer Is Admin
      */
     viewer_is_admin?: boolean;
@@ -1439,10 +1443,6 @@ export type CampaignOutFull = {
     embedding_errors?: Array<{
         [key: string]: unknown;
     }> | null;
-    /**
-     * Annotations Version
-     */
-    annotations_version?: number;
     /**
      * Viewer Is Admin
      */
@@ -1735,10 +1735,6 @@ export type CampaignSummaryOut = {
     embedding_errors?: Array<{
         [key: string]: unknown;
     }> | null;
-    /**
-     * Annotations Version
-     */
-    annotations_version?: number;
     /**
      * Viewer Is Admin
      */
@@ -2400,6 +2396,30 @@ export type DeleteTasksRequest = {
      * Delete Annotations
      */
     delete_annotations?: boolean;
+};
+
+/**
+ * DuplicateTasksToSetRequest
+ */
+export type DuplicateTasksToSetRequest = {
+    /**
+     * Task Ids
+     */
+    task_ids: Array<number>;
+    /**
+     * With Assignments
+     */
+    with_assignments?: boolean;
+};
+
+/**
+ * DuplicateTasksToSetResult
+ */
+export type DuplicateTasksToSetResult = {
+    /**
+     * Num Created
+     */
+    num_created: number;
 };
 
 /**
@@ -4724,6 +4744,20 @@ export type TaskSetOut = {
 };
 
 /**
+ * TaskSetRef
+ */
+export type TaskSetRef = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * TaskSetRename
  */
 export type TaskSetRename = {
@@ -4864,6 +4898,12 @@ export type TaskSummaryOut = {
      * Server Time
      */
     server_time: string;
+    /**
+     * Task Sets
+     *
+     * Full summaries only.
+     */
+    task_sets?: Array<TaskSetRef>;
     users: TaskSummaryUsers;
     tasks: TaskSummaryTasks;
     assignments: TaskSummaryAssignments;
@@ -7943,7 +7983,12 @@ export type IngestAnnotationsFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotations-geojson';
 };
 
@@ -8810,7 +8855,12 @@ export type ImportTasksFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotation-task-geojson';
 };
 
@@ -9162,6 +9212,40 @@ export type MoveTasksToSetResponses = {
 
 export type MoveTasksToSetResponse = MoveTasksToSetResponses[keyof MoveTasksToSetResponses];
 
+export type DuplicateTasksToSetData = {
+    body: DuplicateTasksToSetRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: number;
+        /**
+         * Task Set Id
+         */
+        task_set_id: number;
+    };
+    query?: never;
+    url: '/api/campaigns/{campaign_id}/task-sets/{task_set_id}/duplicate-tasks';
+};
+
+export type DuplicateTasksToSetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DuplicateTasksToSetError = DuplicateTasksToSetErrors[keyof DuplicateTasksToSetErrors];
+
+export type DuplicateTasksToSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: DuplicateTasksToSetResult;
+};
+
+export type DuplicateTasksToSetResponse = DuplicateTasksToSetResponses[keyof DuplicateTasksToSetResponses];
+
 export type ExportTaskAssignmentsData = {
     body?: never;
     path: {
@@ -9449,7 +9533,12 @@ export type GenerateTasksFromSamplingData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/sampling/generate-tasks';
 };
 

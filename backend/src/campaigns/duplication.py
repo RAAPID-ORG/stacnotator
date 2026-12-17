@@ -81,10 +81,10 @@ def plan_copy(
     in-project duplicate. Assignments only ever ride along with the tasks they
     are on."""
     if target_project is None or target_project.id == campaign.project_id:
+        suffix = " (copy)"
         return CopyPlan(
             project_id=campaign.project_id,
-            # Only a same-project copy needs to be told apart from its original.
-            name=f"{campaign.name} (copy)",
+            name=campaign.name[: 255 - len(suffix)] + suffix,
             tasks=include_tasks,
             annotations=include_annotations,
             assignments=include_tasks and include_assignments,
@@ -184,6 +184,15 @@ def clone_row(obj, **overrides):
 def _copied_task(task_map: dict[int, int], task_id: int | None) -> int | None:
     """The copy of a task an annotation links to, or None when it was not copied."""
     return task_map.get(task_id) if task_id is not None else None
+
+
+def _copied_notes(notes: list[dict] | None, slice_map: dict[int, int]) -> list[dict] | None:
+    if not notes:
+        return None
+    # A removed slice has no replacement. Keep its dated snapshot readable.
+    return [
+        {**note, "slice_id": slice_map.get(note["slice_id"], note["slice_id"])} for note in notes
+    ]
 
 
 def insert_all[Row](db: Session, rows: list[Row]) -> list[Row]:
@@ -349,7 +358,6 @@ def duplicate_campaign(
         embedding_status=campaign.embedding_status if plan.tasks else "ready",
         registration_heartbeat_at=None,
         embedding_heartbeat_at=None,
-        annotations_version=0,
     )
     db.add(dup)
     db.flush()
@@ -486,6 +494,7 @@ def duplicate_campaign(
                 task_id=(task_map[annotation.task_id] if annotation.task_id is not None else None),
                 origin_task_id=_copied_task(task_map, annotation.origin_task_id),
                 output_of_task_id=_copied_task(task_map, annotation.output_of_task_id),
+                slice_comments=_copied_notes(annotation.slice_comments, slice_map),
                 imagery_slice_id=(
                     slice_map.get(annotation.imagery_slice_id)
                     if annotation.imagery_slice_id is not None

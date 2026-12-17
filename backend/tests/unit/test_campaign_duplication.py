@@ -2,9 +2,19 @@
 
 from types import SimpleNamespace
 
-from src.campaigns.duplication import clone_row, plan_copy
+from src.campaigns.duplication import _copied_notes, clone_row, plan_copy
 from src.imagery.models import ImagerySlice, SliceMosaic
 from src.tasks.models import TaskSet
+
+
+def test_slice_notes_follow_each_copy_without_changing_the_original_or_losing_old_notes():
+    original = {"slice_id": 5, "text": "Harvested", "start_date": "2024-01-01"}
+    removed = {"slice_id": 2, "text": "Cloudy", "source_name": "Old source"}
+    first = _copied_notes([original, removed], {5: 15})
+    second = _copied_notes(first, {15: 25})
+
+    assert second == [{**original, "slice_id": 25}, removed]
+    assert original["slice_id"] == 5
 
 
 class TestCloneRow:
@@ -48,9 +58,11 @@ class TestPlanCopy:
             project=SimpleNamespace(id=project_id, organization_id=organization_id),
         )
 
-    def _plan(self, target, **flags):
+    def _plan(self, target, *, name="Sahel 2024", **flags):
+        campaign = self._campaign()
+        campaign.name = name
         return plan_copy(
-            self._campaign(),
+            campaign,
             target,
             **{
                 "include_tasks": True,
@@ -71,6 +83,13 @@ class TestPlanCopy:
             True,
         )
         assert plan.shared_api_keys is True
+
+    def test_long_names_leave_room_for_the_copy_suffix_only_within_a_project(self):
+        name = "ñ" * 255
+        first = self._plan(None, name=name).name
+        assert first == "ñ" * 248 + " (copy)"
+        other = SimpleNamespace(id=2, organization_id=7)
+        assert self._plan(other, name=name).name == name
 
     def test_assignments_can_be_left_behind_while_the_tasks_come_along(self):
         plan = self._plan(None, include_assignments=False)

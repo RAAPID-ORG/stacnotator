@@ -40,7 +40,7 @@ const FUNCTIONS = new Set([
 export function expressionAssets(expression: string): { assets: string[]; assetAsBand: boolean } {
   const names = [
     ...new Set(
-      (expression.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []).filter((name) => !FUNCTIONS.has(name))
+      (expression.match(/\b[A-Za-z_][A-Za-z0-9_]*/g) ?? []).filter((name) => !FUNCTIONS.has(name))
     ),
   ];
   const byBand = names.length > 0 && names.every((name) => /_b\d+$/.test(name));
@@ -48,4 +48,8 @@ export function expressionAssets(expression: string): { assets: string[]; assetA
     assets: byBand ? [...new Set(names.map((name) => name.replace(/_b\d+$/, '')))] : names,
     assetAsBand: !byBand,
   };
+}
+
+export function expressionBandCount(expression: string): number {
+  return expression.split(';').filter(Boolean).length || 1;
 }

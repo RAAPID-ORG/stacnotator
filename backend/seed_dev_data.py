@@ -103,7 +103,7 @@ def _stac_search_query() -> dict:
                 },
             ],
         },
-        "filterLang": "cql2-json",
+        "filter-lang": "cql2-json",
         "sortby": [{"field": "datetime", "direction": "desc"}],
     }
 

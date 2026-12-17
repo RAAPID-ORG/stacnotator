@@ -8,6 +8,9 @@ interface UserFilterDropdownProps {
   setSelectedUserIds: (ids: string[]) => void;
   currentUserId: string | undefined;
   compact?: boolean;
+  /** Offers matching tasks assigned to all selected users instead of any of them. */
+  matchAll?: boolean;
+  setMatchAll?: (matchAll: boolean) => void;
 }
 
 export const UserFilterDropdown = ({
@@ -16,6 +19,8 @@ export const UserFilterDropdown = ({
   setSelectedUserIds,
   currentUserId,
   compact = false,
+  matchAll = false,
+  setMatchAll,
 }: UserFilterDropdownProps) => {
   const { t } = useTranslation('review');
   const [showDropdown, setShowDropdown] = useState(false);
@@ -77,6 +82,25 @@ export const UserFilterDropdown = ({
                   >
                     {t('userFilter.clearAll')}
                   </button>
+                  {setMatchAll && selectedUserIds.length > 1 && (
+                    <div
+                      className="mt-1.5 flex items-center gap-3 whitespace-nowrap text-[11px] text-neutral-600"
+                      data-testid="user-filter-match"
+                    >
+                      {t('userFilter.matchLabel')}
+                      {([false, true] as const).map((value) => (
+                        <label key={String(value)} className="flex items-center gap-1">
+                          <input
+                            type="radio"
+                            name="user-filter-match"
+                            checked={matchAll === value}
+                            onChange={() => setMatchAll(value)}
+                          />
+                          {value ? t('userFilter.matchAll') : t('userFilter.matchAny')}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               <div className={compact ? 'py-0.5' : 'py-1'}>

@@ -38,6 +38,74 @@ def test_the_second_tile_of_a_layer_makes_no_query():
     assert len(calls) == 1
 
 
+def test_cold_tiles_share_one_lookup_even_if_the_first_tile_is_cancelled(monkeypatch):
+    async def scenario():
+        started = asyncio.Event()
+        release = asyncio.Event()
+        calls = []
+        key = ("basemap", 1, 42)
+        target = TileTarget("https://one.example/{z}", None)
+
+        async def run(func, lookup):
+            calls.append(lookup)
+            started.set()
+            await release.wait()
+            return func(lookup)
+
+        monkeypatch.setattr(proxy_router, "run_in_threadpool", run)
+        first = asyncio.create_task(proxy_router._resolve(key, lambda _: target))
+        await started.wait()
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        others = asyncio.gather(*(proxy_router._resolve(key, lambda _: target) for _ in range(8)))
+        asyncio.get_running_loop().call_soon(release.set)
+        assert await others == [target] * 8
+        assert len(calls) == 1
+
+    asyncio.run(scenario())
+
+
+def test_concurrent_misses_for_different_scopes_run_independently(monkeypatch):
+    async def scenario():
+        both_started = asyncio.Barrier(2)
+
+        async def run(func, lookup):
+            await both_started.wait()
+            return func(lookup)
+
+        monkeypatch.setattr(proxy_router, "run_in_threadpool", run)
+        monkeypatch.setattr(tile_bulkhead, "_slots", asyncio.Semaphore(2))
+        async with asyncio.timeout(2):
+            targets = await asyncio.gather(
+                proxy_router._resolve(("basemap", 1, 42), lambda _: TileTarget("a", None)),
+                proxy_router._resolve(("basemap", 2, 42), lambda _: TileTarget("b", None)),
+            )
+        assert [target.url for target in targets] == ["a", "b"]
+
+    asyncio.run(scenario())
+
+
+def test_concurrent_missing_tiles_share_the_failure_but_retry_on_the_next_request():
+    calls = []
+
+    def missing(_db):
+        calls.append(1)
+        raise HTTPException(status_code=404)
+
+    async def scenario():
+        key = ("basemap", 1, 42)
+        errors = await asyncio.gather(
+            *(proxy_router._resolve(key, missing) for _ in range(8)), return_exceptions=True
+        )
+        assert all(isinstance(e, HTTPException) and e.status_code == 404 for e in errors)
+        assert len(calls) == 1
+        target = TileTarget("https://tiles.example/{z}", None)
+        assert await proxy_router._resolve(key, lambda _: target) == target
+
+    asyncio.run(scenario())
+
+
 def test_different_layers_do_not_share_an_entry():
     def lookup_for(url):
         return lambda _db: TileTarget(url, None)

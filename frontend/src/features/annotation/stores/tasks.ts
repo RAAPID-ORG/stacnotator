@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { getTaskDetails, getTaskSummary, type TaskOut, type TaskSetOut } from '~/api/client';
+import { getTaskDetails, getTaskSummary, type TaskOut, type TaskSetRef } from '~/api/client';
 import {
   decodeTaskSummary,
   taskRowFromTaskOut,
@@ -53,7 +53,7 @@ const EMPTY_FILTER: TaskFilter = {
 
 export interface TasksState {
   allTasks: TaskRow[];
-  taskSets: TaskSetOut[];
+  taskSets: TaskSetRef[];
   visibleTasks: TaskRow[];
   currentIndex: number;
   /** Everything about the current task the summary leaves out (geometry, form
@@ -71,6 +71,7 @@ export interface TasksState {
   /** Local "Validate" toggle for the KNN mismatch check, held here so the
    *  button and the hotkey read the same live value. */
   knnValidationEnabled: boolean;
+  authoritative: boolean;
   focus: MapFocus | null;
   /** Database clock the next task poll asks for changes since. */
   syncCursor: string | null;
@@ -87,7 +88,7 @@ export interface TasksState {
 
   initialize: (options: {
     tasks: TaskRow[];
-    taskSets: TaskSetOut[];
+    taskSets: TaskSetRef[];
     /** The summary's `server_time`, so the first poll picks up what was
      *  written since the tasks were read. */
     syncCursor: string | null;
@@ -124,7 +125,7 @@ export interface TasksState {
 
 const initialState = {
   allTasks: [] as TaskRow[],
-  taskSets: [] as TaskSetOut[],
+  taskSets: [] as TaskSetRef[],
   visibleTasks: [] as TaskRow[],
   currentIndex: 0,
   currentDetails: null as TaskOut | null,
@@ -134,6 +135,7 @@ const initialState = {
   isSubmitting: false,
   isStepping: false,
   knnValidationEnabled: false,
+  authoritative: false,
   focus: null as MapFocus | null,
   syncCursor: null as string | null,
   history: [] as number[],
@@ -502,6 +504,7 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   syncRemoteTasks: async () => {
     try {
       const { campaign, catalog } = campaignState();
+      const drawnAtStart = useWorkStore.getState().drawnShapes;
       const result = await getTaskSummary({
         path: { campaign_id: campaign.id },
         query: { since: get().syncCursor },
@@ -517,7 +520,10 @@ export const useTasksStore = create<TasksState>((set, get) => ({
         a.created_by_user_id !== currentUserId && !current?.annotations.some((b) => b.id === a.id);
       set({ syncCursor: data.server_time });
       if (fresh?.annotations.some(isNew)) set({ answeredElsewhereId: fresh.id });
-      if (tasks.length > 0) get().mergeTasks(tasks, catalog);
+      if (tasks.length > 0) {
+        get().mergeTasks(tasks, catalog);
+        useWorkStore.getState().reconcileDrawn(tasks, drawnAtStart);
+      }
       ensureDetails(catalog);
     } catch {
       // A missed poll is picked up by the next one.

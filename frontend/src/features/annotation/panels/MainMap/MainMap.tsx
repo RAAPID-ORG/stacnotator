@@ -1,5 +1,5 @@
 import { IconProbe, IconRedo, IconUndo } from '~/shared/ui/Icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { capitalizeFirst } from '~/shared/utils/utility';
 import { useShallow } from 'zustand/react/shallow';
@@ -13,7 +13,7 @@ import { computeTaskProgress } from '../../campaign/tasks';
 import { handleProbeClick, useDrawingInteractions, useEditDrawnId } from '../../drawing';
 import { extentOf, geometryTopRight, missingRequiredFields } from '../../campaign/annotation';
 import { useCameraZoom } from '~/shared/map/Camera';
-import { applyCameraTarget, fitAnnotations, focusCameraTarget, mainCamera } from '../../map/camera';
+import { fitAnnotations, mainCamera } from '../../map/camera';
 import {
   ANNOTATION_TILE_MIN_ZOOM,
   annotationsVisibleAt,
@@ -36,7 +36,6 @@ import {
   useCatalog,
   useDrawsShapes,
   useLabels,
-  type WorkMode,
 } from '../../stores/campaign';
 import { useImageryStore } from '../../stores/imagery';
 import { historyAvailable, replayLabelling, useHistoryStore } from '../../stores/history';
@@ -62,23 +61,6 @@ import { useIsMobile } from '~/shared/utils/useIsMobile';
 
 /** Stable empty array: a fresh [] each render would recompose the layers. */
 const EMPTY_PROBES: Probe[] = [];
-
-/** Keeps the leader camera on the shared focus. Working zoom is read at move
- *  time so cycling imagery never yanks a camera the user just positioned. */
-function useFocusCamera(mode: WorkMode, workingZoom: number | null): void {
-  const focus = useMapFocus();
-  const lon = focus?.center[0];
-  const lat = focus?.center[1];
-  const zoomRef = useRef(workingZoom);
-  zoomRef.current = workingZoom;
-
-  useEffect(() => {
-    if (lon === undefined || lat === undefined) return;
-    applyCameraTarget(
-      focusCameraTarget({ mode, center: [lon, lat], workingZoom: zoomRef.current })
-    );
-  }, [mode, lon, lat]);
-}
 
 /** Both modes can drop probes - Explore arms the tool from its palette - so
  *  the way back off the map lives in the header both share. */
@@ -289,7 +271,7 @@ function MainMapActions() {
   const catalog = useCatalog();
   const mode = useCampaignStore((s) => s.workMode);
   const view = useCampaignStore((s) => s.view);
-  const address = useImageryStore((s) => s.address);
+  const address = useImageryStore((s) => (s.showBasemap ? null : s.address));
   const isTaskMode = mode === 'tasks';
   const sourceIds = view?.source_ids ?? [];
   const hidden = useLayoutStore((s) => s.currentLayout.hidden);
@@ -572,13 +554,6 @@ export function MainMapBody() {
   const waitingForRegistration =
     !imagery.showBasemap &&
     awaitingImageryRegistration(campaign.registration_status, catalog, address);
-  const workingZoom = address
-    ? (catalog.sources.get(address.sourceId)?.default_zoom ?? null)
-    : null;
-
-  // Nothing else moves the leader camera off state: task navigation changes the
-  // focus, and this is what turns that into a camera move.
-  useFocusCamera(mode, workingZoom);
 
   // Same idea as the tile preloader below, one level up: the scenes each upcoming
   // task will need are searched for while this one is being worked on.
@@ -634,10 +609,8 @@ export function MainMapBody() {
         data-probe-lat={lastPoint?.[1]}
         data-probe-count={probes.length}
         data-map-loading={mapLoading}
-        // How many annotations this map is drawing itself because the tiles do
-        // not carry them yet, and the version of the tiles it is drawing.
         data-annotation-delta={annotations.delta?.ids.size ?? 0}
-        data-annotation-tiles-version={annotations.version}
+        data-annotation-tile-key={annotations.tileKey}
         className="relative h-full min-w-0 flex-1"
       >
         <MapView

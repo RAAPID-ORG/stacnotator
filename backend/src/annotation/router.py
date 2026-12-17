@@ -54,9 +54,12 @@ from src.tasks.schemas import TaskStatusOut, TaskSubmitResponse
 from src.tile_bulkhead import tile_slot
 
 bearer = HTTPBearer()  # Using only for adding bearer scheme to Swagger OpenAPI
-router = APIRouter(
+auth_dependencies = [Depends(bearer), Depends(require_authenticated_user)]
+router = APIRouter(tags=["Annotations"], dependencies=auth_dependencies)
+# Router dependencies run before route dependencies, including DB-backed auth.
+tile_router = APIRouter(
     tags=["Annotations"],
-    dependencies=[Depends(bearer), Depends(require_authenticated_user)],
+    dependencies=[Depends(tile_slot), *auth_dependencies],
 )
 
 logger = logging.getLogger(__name__)
@@ -124,6 +127,7 @@ def ingest_annotations_from_geojson(
     campaign: Campaign = Depends(require_campaign_admin),
     user: User = Depends(require_authenticated_user),
     file: UploadFile = File(...),
+    repair_invalid: bool = False,
 ):
     """
     Bulk-import existing features as standalone annotations (no task assignment).
@@ -137,7 +141,9 @@ def ingest_annotations_from_geojson(
         raise HTTPException(status_code=400, detail="File must be a .geojson or .json file")
 
     contents = file.file.read()
-    num_created = ingest.create_annotations_from_geojson(db, campaign, contents, user.id)
+    num_created = ingest.create_annotations_from_geojson(
+        db, campaign, contents, user.id, repair_invalid=repair_invalid
+    )
     return {"num_annotations_created": num_created}
 
 
@@ -180,7 +186,7 @@ def batch_create_annotations(
 ) -> BatchCreateAnnotationsResponse:
     """
     Create many standalone annotations in one call (e.g. labelling many vector
-    features at once), in a single transaction with one annotations-version bump.
+    features at once), in a single transaction.
     """
     created = service.create_annotations(
         db=db,
@@ -278,10 +284,10 @@ def export_annotations(
 ):
     """Export campaign annotations as CSV.
 
-    When ``merge_on_agreement`` is true, multi-annotator tasks whose
-    annotators all agreed on the same label are collapsed into a single
-    row. Tasks with disagreement (conflict) cause the request to fail
-    with HTTP 400 - resolve the conflicts first.
+    With ``merge_on_agreement``, the lowest-ID annotation supporting the
+    resolved answer supplies geometry, form fields and imagery. Comments
+    are combined. Tasks without counting answers keep separate rows.
+    Resolve conflicting tasks first or the request fails with HTTP 400.
     """
     annotations_df = export.build_annotations_export(
         db, campaign, merge_on_agreement=merge_on_agreement
@@ -410,10 +416,7 @@ def get_annotation_facets(
     return service.get_annotation_facets(db, campaign)
 
 
-@router.get(
-    "/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf",
-    dependencies=[Depends(tile_slot)],
-)
+@tile_router.get("/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf")
 def get_annotation_tile(
     campaign_id: int,
     z: int,

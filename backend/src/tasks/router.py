@@ -35,6 +35,8 @@ from src.tasks.schemas import (
     ClaimNextResponse,
     ClaimTaskResponse,
     DeleteTasksRequest,
+    DuplicateTasksToSetRequest,
+    DuplicateTasksToSetResult,
     ImportTaskAssignmentsResult,
     MoveTasksToSetRequest,
     MoveTasksToSetResult,
@@ -71,7 +73,13 @@ def get_task_summary(
     """Every task of the campaign as a columnar summary, or with ``since`` only the
     tasks changed since that cursor, so a page keeps one list current without
     reloading it. Built by Postgres and passed through as it comes."""
-    task_ids = None if since is None else service.get_changed_task_ids(db, campaign.id, since)
+    task_ids = None
+    if since is not None:
+        task_ids, cursor = service.get_changed_task_ids(db, campaign.id, since)
+        if not task_ids:
+            return Response(
+                content=summary.empty_delta(campaign.id, cursor), media_type="application/json"
+            )
     body = summary.task_summary_json(db, campaign, task_ids, with_email=user.is_platform_admin)
     return Response(content=body, media_type="application/json")
 
@@ -205,6 +213,7 @@ def import_tasks_from_geojson(
     campaign: Campaign = Depends(require_campaign_admin),
     file: UploadFile = File(...),
     task_set_id: int = Form(...),
+    repair_invalid: bool = False,
 ):
     """
     Ingest annotation tasks from a GeoJSON file.
@@ -219,7 +228,9 @@ def import_tasks_from_geojson(
 
     require_task_set(db, campaign.id, task_set_id, status_code=400)
     contents = file.file.read()
-    num_created = ingest.create_tasks_from_geojson(db, campaign, contents, task_set_id)
+    num_created = ingest.create_tasks_from_geojson(
+        db, campaign, contents, task_set_id, repair_invalid=repair_invalid
+    )
     return {"num_tasks_created": num_created}
 
 
@@ -392,6 +403,24 @@ def move_tasks_to_set(
     return MoveTasksToSetResult(num_moved=num_moved)
 
 
+@router.post(
+    "/task-sets/{task_set_id}/duplicate-tasks",
+    response_model=DuplicateTasksToSetResult,
+)
+def duplicate_tasks_to_set(
+    campaign_id: int,
+    task_set_id: int,
+    req: DuplicateTasksToSetRequest,
+    db: Session = Depends(get_db),
+    campaign: Campaign = Depends(require_campaign_admin),
+):
+    """Copy tasks into the given set as new tasks, optionally with their assignments."""
+    num_created = task_sets.duplicate_tasks_to_set(
+        db, campaign, task_set_id, req.task_ids, req.with_assignments
+    )
+    return DuplicateTasksToSetResult(num_created=num_created)
+
+
 @router.get("/tasks/assignments/export")
 def export_task_assignments(
     campaign_id: int,
@@ -416,8 +445,9 @@ def export_task_assignments(
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("assignments.csv", assignments_df.to_csv(index=False))
-        archive.writestr("users.csv", users_df.to_csv(index=False))
+        # The BOM makes Excel read the file as UTF-8 instead of mangling accents.
+        archive.writestr("assignments.csv", "\ufeff" + assignments_df.to_csv(index=False))
+        archive.writestr("users.csv", "\ufeff" + users_df.to_csv(index=False))
     buffer.seek(0)
 
     return StreamingResponse(
@@ -440,7 +470,7 @@ def import_task_assignments(
     """Import task assignments from a CSV (campaign admins only).
 
     Expects the `assignments.csv` layout from the export: `annotation_number`,
-    `assignees`, and `reviewers` columns (comma-separated usernames). Every username
+    `assignees`, and `reviewers` columns (usernames separated by commas or semicolons). Every username
     must belong to an existing member of this campaign or the whole import is
     rejected. Listed tasks have their assignments replaced; other tasks are
     left untouched.

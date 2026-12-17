@@ -62,7 +62,10 @@
     "selected_other": "{{count}} usuarios seleccionados",
     "allUsers": "Todos los usuarios",
     "clearAll": "Borrar todo",
-    "noUsers": "No se encontraron usuarios"
+    "noUsers": "No se encontraron usuarios",
+    "matchAny": "Cualquiera",
+    "matchAll": "Todos",
+    "matchLabel": "Asignadas a"
   },
   "export": {
     "title": "Exportar anotaciones",
@@ -74,7 +77,7 @@
     "merge": "Combinar si hay acuerdo",
     "mergeDisabledTip": "Deshabilitado: esta campaña tiene tareas en conflicto. Resuélvelas en el modo de revisión antes de combinar por acuerdo.",
     "mergeDisabled": "Deshabilitado: resuelve primero las tareas en conflicto.",
-    "mergeHint": "Agrupa en una sola fila las tareas con varios anotadores cuando todos coinciden.",
+    "mergeHint": "Agrupa las respuestas de cada tarea en una fila. Se combinan los comentarios. Solo las respuestas que determinan el resultado se usan para calcular la confianza media. La de menor ID aporta la geometría, los campos del formulario y las imágenes. Si ninguna respuesta cuenta, se mantienen las filas separadas.",
     "geojsonHint": "FeatureCollection (.geojson)",
     "csvHint": "Exportación tabular (.csv)"
   },
@@ -89,11 +92,7 @@
     "multiAnnotatedTasks": "Tareas con varias anotaciones",
     "agreement": "Acuerdo (α)",
     "agreementHint": "Se necesitan al menos dos anotadores en la misma tarea.",
-    "alphaSummary": {
-      "excellent": "El α de Krippendorff indica un acuerdo excelente entre los anotadores.",
-      "good": "El α de Krippendorff indica un buen acuerdo entre los anotadores.",
-      "poor": "El α de Krippendorff indica un acuerdo bajo entre los anotadores."
-    },
+    "alphaSummary": "El α de Krippendorff mide el acuerdo en las respuestas a las tareas, no la exactitud.",
     "hide": "Ocultar estadísticas",
     "more": "Más estadísticas",
     "pairwiseHeading": "Acuerdo por pares",
@@ -196,6 +195,7 @@
     "sortBy": "Ordenar por",
     "assignSelected": "Asignar selección",
     "moveToSet": "Mover a conjunto",
+    "duplicateToSet": "Duplicar en conjunto",
     "selectToUnassign": "Selecciona tareas para desasignar",
     "noAssignments": "Las tareas seleccionadas no tienen asignaciones",
     "unassigning": "Desasignando…",

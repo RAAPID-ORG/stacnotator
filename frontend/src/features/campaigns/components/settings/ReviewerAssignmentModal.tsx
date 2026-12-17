@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal } from '~/shared/ui/Modal';
+import { ProjectMembersHint } from './ProjectMembersHint';
 import { Trans, useTranslation } from 'react-i18next';
 import type { ProjectUserOut } from '~/api/client';
 import { handleError } from '~/shared/utils/errorHandler';
@@ -281,6 +282,7 @@ export function ReviewerAssignmentModal({
               </label>
             ))}
           </div>
+          <ProjectMembersHint />
           <div className="text-sm text-neutral-600 mt-2">
             {t('reviewerAssign.selected', { count: selectedReviewers.length })}
           </div>

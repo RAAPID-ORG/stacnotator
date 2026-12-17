@@ -18,6 +18,7 @@ import { useCampaignStore } from '../../stores/campaign';
 import { useWorkStore } from '../../stores/work';
 import { TaskControls } from './TaskControls';
 import { useTasksStore } from '../../stores/tasks';
+import { pageKeymap, resetNavMemory } from '../../keymap';
 
 vi.mock('~/api/client', async () => {
   const actual = await vi.importActual<typeof import('~/api/client')>('~/api/client');
@@ -25,10 +26,16 @@ vi.mock('~/api/client', async () => {
     ...actual,
     claimTask: vi.fn(),
     annotateTask: vi.fn(),
+    deleteAnnotation: vi.fn(),
     getTaskSummary: vi.fn(),
     getTaskDetails: vi.fn(),
   };
 });
+
+function press(key: string) {
+  const binding = pageKeymap().find((b) => b.key === key && (!b.when || b.when()));
+  binding!.run(new KeyboardEvent('keydown', { key }));
+}
 
 const FILTER = {
   assignedTo: [],
@@ -81,6 +88,97 @@ afterEach(() => {
   useTasksStore.getState().reset();
   useWorkStore.getState().resetForm();
   useCampaignStore.getState().setReviewMode(false);
+});
+
+describe('classify submission', () => {
+  beforeEach(() => {
+    const labels = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1,
+      name: `label ${i + 1}`,
+      geometry_type: 'polygon' as const,
+    }));
+    seed(
+      makeCampaign({ viewer_is_authoritative_reviewer: true, settings: makeSettings({ labels }) }),
+      [
+        makeTask({ annotations: [makeTaskAnnotation({ label_id: 5 })] }),
+        makeTask({
+          id: 2,
+          annotation_number: 2,
+          annotations: [makeTaskAnnotation({ id: 9, created_by_user_id: 'someone-else' })],
+        }),
+      ]
+    );
+    useWorkStore.setState({ selectedLabelId: 5 });
+    useLayoutStore.setState({ showConfirmDialog: vi.fn().mockResolvedValue(true) });
+    vi.mocked(api.annotateTask).mockResolvedValue(
+      apiSuccess({
+        annotation: makeTaskAnnotation(),
+        task_status: 'done',
+        assignment_status: 'done',
+      })
+    );
+  });
+
+  afterEach(() => {
+    resetNavMemory();
+    vi.useRealTimers();
+    vi.mocked(api.annotateTask).mockReset();
+    useLayoutStore.setState({
+      showConfirmDialog: useLayoutStore.getInitialState().showConfirmDialog,
+    });
+  });
+
+  it('drops the buffered digit on navigation', () => {
+    vi.useFakeTimers();
+    press('1');
+    useTasksStore.setState({ currentIndex: 1 });
+    useWorkStore.setState({ selectedLabelId: null });
+    vi.runOnlyPendingTimers();
+    expect(useWorkStore.getState().selectedLabelId).toBeNull();
+  });
+
+  it('submits a fast label correction before the second-digit timeout', async () => {
+    press('1');
+    await act(async () => press('enter'));
+    expect(vi.mocked(api.annotateTask).mock.calls[0]?.[0].body.label_id).toBe(1);
+  });
+
+  it('does not combine digits typed on different tasks before the page rerenders', () => {
+    press('1');
+    useTasksStore.setState({ currentIndex: 1 });
+    press('2');
+    expect(useWorkStore.getState().selectedLabelId).toBe(2);
+  });
+
+  it('keeps a click made after a partial numeric shortcut', async () => {
+    render(<TaskControls />);
+    press('1');
+    fireEvent.click(screen.getByText('Label 3'));
+    await act(async () => press('enter'));
+    expect(vi.mocked(api.annotateTask).mock.calls[0]?.[0].body.label_id).toBe(3);
+  });
+
+  it('never removes an existing answer in authoritative mode', async () => {
+    render(<TaskControls />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Submit as authoritative' }));
+    act(() => useWorkStore.getState().setSelectedLabelId(null));
+    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Submit authoritative' });
+    expect(button.disabled).toBe(true);
+    await act(async () => press('enter'));
+    expect(api.deleteAnnotation).not.toHaveBeenCalled();
+    expect(useLayoutStore.getState().showConfirmDialog).not.toHaveBeenCalled();
+  });
+
+  it('confirms and submits an authoritative answer with Enter', async () => {
+    render(<TaskControls />);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Submit as authoritative' }));
+    await act(async () => press('enter'));
+    expect(useLayoutStore.getState().showConfirmDialog).toHaveBeenCalledOnce();
+    expect(vi.mocked(api.annotateTask).mock.calls[0]?.[0].body).toMatchObject({
+      label_id: 5,
+      is_authoritative: true,
+    });
+  });
 });
 
 describe('TaskControls labelling policy', () => {
@@ -249,6 +347,47 @@ describe('TaskControls draw task', () => {
     act(() => useWorkStore.getState().recordDeletes([21]));
     expect(done).toHaveProperty('disabled', true);
     expect(nothingHere).toHaveProperty('disabled', false);
+  });
+
+  it('allows Nothing here after the server reports the last batch shape was removed', async () => {
+    seed(makeCampaign({ settings: { ...OPEN_POLICY.settings, task_output: 'draw' } }), [OPEN_TASK]);
+    useWorkStore.getState().noteDrawn({ output_of_task_id: OPEN_TASK.id }, []);
+    vi.mocked(api.getTaskSummary).mockResolvedValue(
+      apiSuccess(makeTaskSummary([taskRowFromTaskOut(OPEN_TASK)], '2024-01-01T00:00:05Z'))
+    );
+    render(<TaskControls />);
+    const nothingHere = await screen.findByRole('button', { name: 'Nothing here' });
+    expect(nothingHere).toHaveProperty('disabled', true);
+    await act(() => useTasksStore.getState().syncRemoteTasks());
+    expect(nothingHere).toHaveProperty('disabled', false);
+  });
+
+  it('only removes a submitted drawing answer after confirming Reopen', async () => {
+    const answer = makeTaskAnnotation({
+      id: 32,
+      label_id: null,
+      outcome: 'none_found',
+      created_by_user_id: 'u1',
+    });
+    seed(makeCampaign({ settings: { ...OPEN_POLICY.settings, task_output: 'draw' } }), [
+      { ...OPEN_TASK, annotations: [answer] },
+    ]);
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    useLayoutStore.setState({ showConfirmDialog: confirm });
+    vi.mocked(api.deleteAnnotation).mockResolvedValue(
+      apiSuccess({ task_status: 'pending', assignment_status: 'pending' })
+    );
+    render(<TaskControls />);
+    const reopen = await screen.findByRole('button', { name: 'Reopen' });
+    await act(async () => {
+      fireEvent.click(reopen);
+    });
+    expect(api.deleteAnnotation).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(reopen);
+    });
+    expect(vi.mocked(api.deleteAnnotation).mock.calls[0][0].path.annotation_id).toBe(32);
+    expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
   });
 });
 

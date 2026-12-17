@@ -18,6 +18,7 @@ Imagery registration runs per campaign but succeeds per source: each source repo
 
 - **Task Mode** - Predefined annotation locations (points/polygons). Tasks are assigned to annotators who visit each location and label it.
   - **Task output** (campaign setting, fixed once tasks are annotated): `classify` tasks are finished by picking a label for the task's own geometry; `draw` tasks by drawing shapes around it. In a draw campaign Task mode carries the drawing tools, every shape is saved against the current task (`output_of_task_id`), and the task is finished with **Done**, **Nothing here** or **Skip**.
+  - Choose **Reopen** before deleting your last task shape after **Done** or drawing after **Nothing here**. This removes your answer, notes, review flag and recorded time but keeps your shapes. Submit again when finished.
   - Each annotator's task row stores its outcome (`labelled`, `skipped`, `drawn`, `none_found`), which is what task status compares across annotators.
 - **Explore Mode** - Free-form annotation. Annotators navigate freely and create annotations anywhere within the campaign's bounding box.
 
@@ -210,10 +211,11 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 - Charts scale to the index rather than a fixed 0-1 axis, and give a differently scaled index (GCVI against NDVI, say) its own right-hand axis coloured to match its line; beyond two scales the ranges are grouped so only genuine outliers move across
 - Polygon and multipolygon tasks automatically load zonal time series over their actual geometry, including holes. Point tasks still sample a point, not the displayed sample-extent square. Task prefetching and headless task charts use the same geometry.
 - The time-series probe offers **Point**, **Draw polygon**, and **Select saved** modes. Drawing creates only a temporary probe, not an annotation; selecting reads a saved polygon annotation's full geometry from the server, not its clipped map tile. The two gestures never run together. A click replaces the active probe and Shift+click adds another, up to six (a drawn polygon is added when Shift is held as it is finished).
-- A polygon observation is the mean of the per-pixel index at the source's resolution and image projection. Clear, valid pixels contribute; if none are clear, the valid-pixel mean is flagged cloudy and hidden by **Remove cloudy**. Wholly masked observations are omitted. Each image is reduced separately, so partial scene coverage remains partial rather than being filled or mosaicked.
+- Each series returns one value per observed UTC day, dated at midnight UTC. Points use the median of the day's clear index readings. For polygons, Earth Engine computes that median at each pixel, then averages the pixels over the polygon at the source resolution. Overlapping scenes contribute only once per pixel. Missing areas are not filled. When no clear data exists anywhere in the requested location, the same calculation uses all valid readings and flags the day as cloudy. Days without valid readings are omitted. MODIS retains its 8-day composite cadence.
 - Polygon requests accept at most 50 km², 15,000 vertices and 10 parts. For more than 15,000 vertices, the chart samples an interior point of the largest polygon part and labels the result as a point sample. Area measurement follows straight longitude/latitude edges and subtracts holes independently of ring winding. Earth Engine reductions keep the source resolution (`bestEffort` is off); oversized or invalid zonal requests fail explicitly. The point GET remains available; polygons use POST on the same `/campaigns/{campaign_id}/timeseries/{timeseries_id}/data` path with a GeoJSON `geometry` body.
 - Requests spanning more than 180° of longitude are rejected to avoid ambiguous antimeridian geometry. Date windows include the entire selected final month.
-- Chart with Savitzky-Golay smoothing
+- Charts place observations and imagery slices by elapsed time. Clicking a point selects imagery for its observation time; clicking between points uses the date under the pointer and ignores hidden sensors.
+- **Remove cloudy** hides days flagged cloudy. Optional Savitzky-Golay smoothing fits a local polynomial to each line's own observation days after cloud filtering, without filling gaps with readings from other lines.
 - Configurable per campaign; series are grouped into named canvas windows, which can be renamed without moving them on anyone's canvas
 
 ## Embeddings & Similarity
@@ -227,8 +229,9 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 
 - **Task Mode Review** - per-task annotation overview, filtering, statistics. Multiple annotators per task possible.
 - **Explore Review** - annotation distribution map, location-based browsing
-- **Inter-Annotator Agreement** - Krippendorff's Alpha, pairwise agreement, per-user statistics
+- **Inter-Annotator Agreement** - Krippendorff's alpha and pairwise agreement compare classification labels only. Drawing campaigns show counts and timing, not agreement scores.
 - Authoritative reviewer role (project-scoped) for validation: disagreement can be resolved by an authoritative label (which alone completes the task) or by the users changing their labels to agreement.
+- **Merge on agreement** - CSV and GeoJSON combine comments from answered rows and average confidence only over the answers that determine the result. The lowest-ID annotation among those answers supplies geometry, form values and any saved imagery metadata. Tasks with no counting answer keep separate rows. Classification submissions do not attribute the decision to the last visible image; use slice notes for specific observations.
 
 ## User Management
 
@@ -270,7 +273,7 @@ Tasks (upload, generate, assign, move between sets, delete) live on the campaign
 
 - **Browser-based login** - `stacnotator.login(url)` opens the app's `/sdk-auth` page, which hands a refresh token to a loopback-only local callback; no passwords in code. Local-auth backends are detected and need no login.
 - **`campaign.get_samples()`** - all labeled annotations as a DataFrame (lat/lon for points, unchanged GeoJSON geometry for everything else, resolved label names).
-- **`campaign.update_samples(train)`** - appends newly annotated samples to an existing training set (deduped by `annotation_id`, user-added columns preserved).
+- **`campaign.update_samples(train, exclude=test)`** - refreshes training samples from the current export, excluding held-out annotations and tasks. User-added columns survive for unchanged geometry and label IDs.
 - **`campaign.register_overlay(cog_url, ...)`** - registers a COG (e.g. model predictions) as an overlay layer, with auto-numbered names and an optional `mlops_link` (e.g. MLflow experiment).
 - Also: `upload_tasks()`, `register_vector_overlay()`, `overlays`/`vector_overlays`/`task_sets` listings, and conversion helpers (`to_cog`, `array_to_cog`, `merge_to_cog`, `to_pmtiles`).
 

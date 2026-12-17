@@ -3,12 +3,13 @@
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.orm import Session
 
 from src.campaigns.models import Campaign
 from src.tasks import assignments
-from src.tasks.models import Task, TaskSet
+from src.tasks.embeddings import start_embedding_run
+from src.tasks.models import Task, TaskAssignment, TaskSet
 from src.tasks.schemas import TaskSetOut
 from src.tasks.service import delete_tasks
 from src.tasks.summary import task_set_progress
@@ -97,3 +98,56 @@ def move_tasks_to_set(db: Session, campaign_id: int, task_set_id: int, task_ids:
     )
     db.commit()
     return len(found)
+
+
+def duplicate_tasks_to_set(
+    db: Session, campaign: Campaign, task_set_id: int, task_ids: list[int], with_assignments: bool
+) -> int:
+    """Copy tasks into a set as new tasks, numbered after the campaign's highest, so
+    the same locations can be labelled again. Answers and claims stay behind."""
+    require_task_set(db, campaign.id, task_set_id)
+    if not task_ids:
+        return 0
+    assignments.verify_tasks_in_campaign(db, campaign.id, task_ids)
+    sources = db.execute(
+        select(Task.id, Task.geometry, Task.embedding, Task.raw_source_data)
+        .where(Task.id.in_(task_ids))
+        .order_by(Task.annotation_number)
+    ).all()
+    highest = db.scalar(
+        select(func.coalesce(func.max(Task.annotation_number), 0)).where(
+            Task.campaign_id == campaign.id
+        )
+    )
+    new_ids = db.scalars(
+        insert(Task).returning(Task.id, sort_by_parameter_order=True),
+        [
+            {
+                "annotation_number": (highest or 0) + i + 1,
+                "campaign_id": campaign.id,
+                "geometry": source.geometry,
+                "embedding": source.embedding,
+                "raw_source_data": source.raw_source_data,
+                "task_set_id": task_set_id,
+            }
+            for i, source in enumerate(sources)
+        ],
+    ).all()
+    if with_assignments:
+        new_id_by_source = {
+            source.id: new_id for source, new_id in zip(sources, new_ids, strict=True)
+        }
+        copies = [
+            {"task_id": new_id_by_source[task_id], "user_id": user_id, "is_review": is_review}
+            for task_id, user_id, is_review in db.execute(
+                select(
+                    TaskAssignment.task_id, TaskAssignment.user_id, TaskAssignment.is_review
+                ).where(TaskAssignment.task_id.in_(new_id_by_source))
+            )
+        ]
+        if copies:
+            db.execute(insert(TaskAssignment), copies)
+    db.commit()
+    if any(source.embedding is None for source in sources):
+        start_embedding_run(db, campaign)
+    return len(new_ids)

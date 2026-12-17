@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeCampaign, makeTaskRow } from './testing/fixtures';
 import { seedCampaign } from './testing/seed';
 import * as api from '~/api/client';
@@ -10,7 +10,10 @@ import type {
 } from '~/api/client';
 import { taskRowAnswer, type TaskRow } from '~/shared/utils/taskSummary';
 import type { FormField } from './campaign/annotation';
-import { submitCurrent, type SubmitParams } from './taskActions';
+import { useLayoutStore } from '~/shared/stores/layout.store';
+import { useTasksStore } from './stores/tasks';
+import { useWorkStore } from './stores/work';
+import { skipCurrent, submitAnnotation, submitCurrent, type SubmitParams } from './taskActions';
 
 vi.mock('~/api/client', async () => {
   const actual = await vi.importActual<typeof import('~/api/client')>('~/api/client');
@@ -78,6 +81,62 @@ beforeEach(() => {
   vi.mocked(api.annotateTask).mockReset();
   vi.mocked(api.deleteAnnotation).mockReset();
   vi.mocked(api.validateTaskLabel).mockReset();
+});
+
+describe('delayed task confirmations', () => {
+  beforeEach(() => {
+    useTasksStore.setState({
+      visibleTasks: [TASK, makeTaskRow({ id: TASK.id + 1 })],
+      currentIndex: 0,
+      knnValidationEnabled: true,
+    });
+    useWorkStore.setState({ selectedLabelId: 10, comment: 'first' });
+    vi.mocked(api.validateTaskLabel).mockResolvedValue(validated('mismatch'));
+    vi.mocked(api.annotateTask).mockResolvedValue(submitted());
+  });
+
+  afterEach(() => {
+    useTasksStore.getState().reset();
+    useLayoutStore.setState({
+      showConfirmDialog: useLayoutStore.getInitialState().showConfirmDialog,
+    });
+  });
+
+  it('drops a mismatch that arrives on a different task', async () => {
+    const confirm = vi.fn().mockResolvedValue(true);
+    useLayoutStore.setState({ showConfirmDialog: confirm });
+    const saving = submitAnnotation();
+    expect(api.validateTaskLabel).toHaveBeenCalledOnce();
+    useTasksStore.setState({ currentIndex: 1 });
+    await saving;
+    expect(confirm).not.toHaveBeenCalled();
+    expect(api.annotateTask).not.toHaveBeenCalled();
+  });
+
+  it.each([submitAnnotation, skipCurrent])(
+    'cancels %s if the task changes during confirmation',
+    async (submit) => {
+      const confirm = vi.fn(async () => {
+        useTasksStore.setState({ currentIndex: 1 });
+        return true;
+      });
+      useLayoutStore.setState({ showConfirmDialog: confirm });
+      await submit();
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(api.annotateTask).not.toHaveBeenCalled();
+    }
+  );
+
+  it('submits the original label and comment together on confirmation', async () => {
+    useLayoutStore.setState({ showConfirmDialog: async () => true });
+    const saving = submitAnnotation();
+    useWorkStore.setState({ selectedLabelId: 11, comment: 'second' });
+    await saving;
+    expect(vi.mocked(api.annotateTask).mock.calls[0][0]).toMatchObject({
+      path: { task_id: TASK.id },
+      body: { label_id: 10, comment: 'first' },
+    });
+  });
 });
 
 describe('submitCurrent', () => {
@@ -154,6 +213,21 @@ describe('submitCurrent', () => {
     expect(outcome).toEqual({ kind: 'blocked', missing: ['Condition'] });
     expect(api.annotateTask).not.toHaveBeenCalled();
   });
+
+  it.each([-1, 120, 1.5])(
+    'rejects an invalid optional count (%s) before sending it',
+    async (count) => {
+      const fields: FormField[] = [
+        { id: 1, title: 'Count', type: 'number', number_type: 'int', min: 0, max: 100 },
+      ];
+      seedCampaign(
+        makeCampaign({ id: 5, settings: { ...makeCampaign().settings, form_fields: fields } })
+      );
+      const outcome = await submitCurrent({ ...BASE_PARAMS, formValues: { '1': count } });
+      expect(outcome).toEqual({ kind: 'error', message: 'Check the number in Count.' });
+      expect(api.annotateTask).not.toHaveBeenCalled();
+    }
+  );
 
   it('removes the label via deleteAnnotation when clearing an existing label with no comment', async () => {
     const taskWithAnnotation: TaskRow = {

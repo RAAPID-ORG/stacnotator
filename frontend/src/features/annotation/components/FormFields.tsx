@@ -7,6 +7,7 @@ import type { FormField } from '../campaign/annotation';
 import {
   applyCategoryOption,
   isDateRangeValue,
+  numberError,
   setFieldValue,
   type FormValues,
 } from '../campaign/annotation';
@@ -172,20 +173,6 @@ function NumberField({
   const step = field.step ?? (field.number_type === 'int' ? 1 : undefined);
   const { t } = useTranslation('annotation');
 
-  const rangeError = (): string | null => {
-    if (numericValue === undefined) return null;
-    if (field.number_type === 'int' && !Number.isInteger(numericValue)) {
-      return t('formFields.wholeNumber');
-    }
-    if (field.min != null && numericValue < field.min) {
-      return t('formFields.atLeast', { value: field.min });
-    }
-    if (field.max != null && numericValue > field.max) {
-      return t('formFields.atMost', { value: field.max });
-    }
-    return null;
-  };
-
   const handleChange = (rawValue: string) => {
     const parsed = rawValue === '' ? NaN : Number(rawValue);
     onChange(setFieldValue(values, field.id, Number.isNaN(parsed) ? null : parsed));
@@ -202,6 +189,12 @@ function NumberField({
           step={step}
           value={sliderValue}
           onChange={(e) => handleChange(e.target.value)}
+          onClick={(e) => {
+            if (numericValue === undefined) handleChange(e.currentTarget.value);
+          }}
+          onKeyDown={(e) => {
+            if (numericValue === undefined && e.key === 'Home') handleChange(e.currentTarget.min);
+          }}
           disabled={disabled}
           className="w-full h-2 bg-neutral-200 rounded-full appearance-none cursor-pointer accent-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
         />
@@ -212,7 +205,7 @@ function NumberField({
     );
   }
 
-  const error = rangeError();
+  const error = numericValue === undefined ? null : numberError(field, numericValue);
   return (
     <div>
       <input
@@ -226,7 +219,11 @@ function NumberField({
         aria-invalid={error !== null}
         className={textInputClass}
       />
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && (
+        <p className="mt-1 text-xs text-red-600">
+          {t(`formFields.${error}`, { value: error === 'atLeast' ? field.min : field.max })}
+        </p>
+      )}
     </div>
   );
 }

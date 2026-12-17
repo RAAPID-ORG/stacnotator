@@ -25,8 +25,8 @@ query building and input validation are a DB-free functional core in
   nothing else. The frontend paints by label (label colors, per-user label style
   overrides) and fetches the full record by id when one is opened. Geometry
   detail, comments and form answers never ride in a tile.
-- **Below zoom 9 the endpoint returns an empty tile** without touching the
-  database (`MIN_TILE_ZOOM`, mirrored by `ANNOTATION_TILE_MIN_ZOOM` in
+- **Below zoom 9 the endpoint returns an empty tile** without running the
+  spatial query (`MIN_TILE_ZOOM`, mirrored by `ANNOTATION_TILE_MIN_ZOOM` in
   `map/compose.ts` - the two are one decision). A continental view of a dense
   campaign would otherwise be a multi-MB, CPU-heavy query.
 - **Rows are selected against a margin-expanded tile envelope but clipped to the
@@ -38,9 +38,11 @@ query building and input validation are a DB-free functional core in
   any point.
 - **`include_tasks` is spelled out in the URL**, so the filtered and unfiltered
   variants can never share a cache entry. Responses are `private, max-age=3600`.
-- Every request takes a slot from the tile bulkhead (`tile_bulkhead.py`) before
-  opening a session, so a burst of tile traffic degrades to empty tiles instead
-  of starving the API.
+- Each tile takes a slot from the tile bulkhead (`tile_bulkhead.py`) before
+  authentication opens a database session. If the wait times out, the API
+  returns 503 and the map shows an empty tile.
+- The MVT query disables PostgreSQL JIT for the rest of the request transaction
+  with `SET LOCAL`, avoiding compilation overhead without changing pool defaults.
 
 On the frontend the layer is an OpenLayers `VectorTileLayer` whose source is
 **pooled by URL** (`map/tileLoading.ts`): the main map and a hundred imagery
@@ -48,17 +50,16 @@ windows drawing the same annotations make one request per tile between them. Two
 lower-resolution levels are preloaded so zooming out lands on tiles that are
 already there.
 
-### Version: when tiles are refetched
+### When tiles are refetched
 
-The tile URL carries `?v=<version>`. Changing it is what fetches the tiles
-again, through both the browser cache and OL's; it also drops every loaded tile,
-which is why it is not done per write.
+The tile URL includes `?v=<cache-key>`. Changing the key drops all loaded
+annotation tiles and bypasses both the browser and OpenLayers caches.
 
-The version is the campaign's stored `annotations_version` plus the number of
-refreshes this session has asked for. The stored counter is incremented in the
-same transaction as every annotation write (`bump_campaign_annotations_version`),
-so a page that loads after a change gets fresh tiles. A page that is already open
-keeps its tiles and draws the difference itself.
+The browser generates a fresh cache key each time it opens the campaign or
+refreshes the tile layer. All maps on the page share the key. Reopening a
+campaign fetches fresh visible tiles even if nobody edited it. Ordinary edits
+keep the key and draw the difference over the tiles. The server always renders
+current data and checks campaign access independently of the cache key.
 
 ## The delta: what the tiles do not show yet
 

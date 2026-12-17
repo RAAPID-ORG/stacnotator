@@ -30,6 +30,7 @@ const CAMPAIGN: CampaignOutFull = makeCampaign({
     makeSource({
       id: 1,
       name: 'Sentinel',
+      default_zoom: 14,
       visualizations: [makeViz({ id: 10, name: 'rgb' }), makeViz({ id: 11, name: 'ndvi' })],
       collections: [
         makeCollection({
@@ -91,7 +92,7 @@ const args = {
   catalog: CATALOG,
   addresses: [NDVI],
   around: [5, 50] as [number, number],
-  fallbackZoom: 12,
+  zoom: 12,
   priority: 1,
   taskIndex: 0,
 };
@@ -125,13 +126,14 @@ describe('visibleSliceJobs', () => {
   });
 
   it('never expands the job set to hidden collections in the catalog', () => {
-    const addresses = visibleAddresses(CATALOG, NDVI, [], {}, true);
+    const addresses = visibleAddresses(CATALOG, NDVI, [], {});
     expect(addresses).toEqual([NDVI]);
     expect(visibleSliceJobs({ ...args, addresses })).toHaveLength(1);
   });
 
-  it('adds one exact address for each visible imagery window', () => {
-    expect(visibleAddresses(CATALOG, NDVI, [100, 200], {}, true)).toEqual([
+  it('protects every visible imagery window even with pan sync off', () => {
+    useImageryStore.setState({ viewSync: false });
+    expect(visibleAddresses(CATALOG, NDVI, [100, 200], {})).toEqual([
       NDVI,
       { sourceId: 1, collectionId: 200, sliceIndex: 0, vizId: '10' },
     ]);
@@ -144,8 +146,7 @@ describe('visibleSliceJobs', () => {
       CATALOG,
       NDVI,
       [200],
-      useImageryStore.getState().windowSlices,
-      true
+      useImageryStore.getState().windowSlices
     );
     expect(addresses).toEqual([
       NDVI,
@@ -155,10 +156,6 @@ describe('visibleSliceJobs', () => {
       'https://t.test/ndvi/{z}/{x}/{y}.png',
       'https://t.test/other-later/{z}/{x}/{y}.png',
     ]);
-  });
-
-  it('does not preload unsynchronised background windows at the next task', () => {
-    expect(visibleAddresses(CATALOG, NDVI, [100, 200], {}, false)).toEqual([NDVI]);
   });
 });
 
@@ -216,6 +213,7 @@ describe('usePreloading upcoming centres', () => {
         ...CAMPAIGN.imagery_sources,
         makeSource({
           id: 2,
+          default_zoom: 12,
           visualizations: [makeViz({ id: 20, name: 'rgb' })],
           collections: [
             makeCollection({
@@ -256,6 +254,7 @@ describe('usePreloading upcoming centres', () => {
       'preload-t0-c200-s0',
       'preload-t0-c300-s0',
     ]);
+    expect(enqueueMany.mock.lastCall?.[0].map((job) => job.zoom)).toEqual([14, 14, 14]);
 
     act(() =>
       useCampaignStore.getState().setCampaign({
@@ -269,6 +268,7 @@ describe('usePreloading upcoming centres', () => {
       'preload-t0-c100-s0',
       'preload-t0-c200-s0',
     ]);
+    expect(enqueueMany.mock.lastCall?.[0].map((job) => job.zoom)).toEqual([12, 12, 12]);
     unmount();
   });
 

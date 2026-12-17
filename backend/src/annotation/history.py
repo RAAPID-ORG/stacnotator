@@ -1,5 +1,6 @@
 import json
 from datetime import timedelta
+from typing import cast
 from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Response
@@ -9,14 +10,12 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from src.annotation.constants import TaskOutcome
 from src.annotation.models import Annotation, AnnotationAction, DeletedAnnotation
-from src.annotation.sync import (
-    bump_campaign_annotations_version,
-    record_annotation_deletions,
-    touch_tasks,
-)
+from src.annotation.sync import record_annotation_deletions
 from src.campaigns.models import Campaign
 from src.database import get_db
+from src.tasks.status import resolve_task_outcome
 
 HISTORY_HEADER = "X-Annotation-History"
 ACTION_HEADER = "X-Annotation-Action"
@@ -142,6 +141,12 @@ def replay(
     for row in restored:
         if row.task_id is not None:
             require_task_access(db, campaign, tasks[row.task_id], user_id)
+            try:
+                resolve_task_outcome(
+                    campaign.task_output, row.label_id, cast(TaskOutcome, row.outcome)
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
             service._require_drawing_access(db, campaign, user_id, {row.output_of_task_id})
         if row.label_id is not None:
@@ -172,12 +177,14 @@ def replay(
                 ),
                 {"snapshot": json.dumps(saved)},
             )
+        service._sync_task_answers(db, campaign, current + restored)
         record_annotation_deletions(db, campaign.id, deleted_ids)
-        touch_tasks(db, task_ids)
-        bump_campaign_annotations_version(db, campaign.id)
         action.undone = undo
         db.commit()
         db.expire_all()
+    except HTTPException:
+        db.rollback()
+        raise
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(

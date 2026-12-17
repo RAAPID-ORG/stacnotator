@@ -137,11 +137,25 @@ export interface FormValidation {
   ok: boolean;
   /** Titles of unanswered required fields, in field order. */
   missing: string[];
+  invalidNumber?: string;
 }
 
-export function validateForm(fields: FormField[], values: Record<string, unknown>): FormValidation {
-  const missing = missingRequiredFields(fields, values as FormValues);
-  return { ok: missing.length === 0, missing: missing.map((f) => f.title) };
+export function numberError(field: Extract<FormField, { type: 'number' }>, value: number) {
+  if (field.number_type === 'int' && !Number.isInteger(value)) return 'wholeNumber';
+  if (field.min != null && value < field.min) return 'atLeast';
+  if (field.max != null && value > field.max) return 'atMost';
+  return null;
+}
+
+export function validateForm(fields: FormField[], values: FormValues): FormValidation {
+  const missing = missingRequiredFields(fields, values).map((field) => field.title);
+  for (const field of fields) {
+    const value = values[String(field.id)];
+    if (field.type === 'number' && typeof value === 'number' && numberError(field, value)) {
+      return { ok: false, missing, invalidNumber: field.title };
+    }
+  }
+  return { ok: missing.length === 0, missing };
 }
 
 // ---------------------------------------------------------------------------
@@ -243,6 +257,7 @@ export function handleFormFieldKey(e: KeyboardEvent, ctx: FormKeyContext): FormK
 
 export interface SubmitReadiness {
   selectedLabelId: number | null;
+  isAuthoritative?: boolean;
   hasExistingLabel: boolean;
   mayLabel: boolean;
   isSubmitting: boolean;
@@ -261,7 +276,7 @@ export function isRemovingLabel(
  *  same permission check. */
 export function maySubmitTask(state: SubmitReadiness): boolean {
   if (state.isSubmitting || !state.mayLabel) return false;
-  return state.selectedLabelId !== null || isRemovingLabel(state);
+  return state.selectedLabelId !== null || (!state.isAuthoritative && isRemovingLabel(state));
 }
 
 // ---------------------------------------------------------------------------

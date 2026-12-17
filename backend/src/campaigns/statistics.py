@@ -1,13 +1,14 @@
 import logging
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from itertools import combinations
 from typing import Any, NamedTuple
 from uuid import UUID
 
 import krippendorff
 import numpy as np
-from sqlalchemy import Select, select
-from sqlalchemy.orm import Session, defer
+from sqlalchemy import CompoundSelect, Select, select
+from sqlalchemy.orm import Session
 
 from src.annotation.models import Annotation
 from src.auth.models import User
@@ -81,34 +82,32 @@ def _calculate_krippendorff_alpha(
 
 
 def _calculate_pairwise_agreement(
-    user1_id: UUID, user2_id: UUID, annotations_by_task: dict[int, list[tuple[UUID, Answer]]]
-) -> tuple[float | None, int]:
-    """Percentage (0-100) of the tasks both annotators answered on which they
-    agree, and how many such tasks there were. None when there were none."""
-    shared_annotations = []
+    user_ids: Iterable[UUID], annotations_by_task: dict[int, list[tuple[UUID, Answer]]]
+) -> list[PairwiseAgreement]:
+    shared: Counter[tuple[UUID, UUID]] = Counter()
+    agreements: Counter[tuple[UUID, UUID]] = Counter()
+    for annots in annotations_by_task.values():
+        if len(annots) < 2:
+            continue
+        answers = dict(annots)
+        answered = sorted(user for user, answer in answers.items() if answer is not None)
+        for pair in combinations(answered, 2):
+            shared[pair] += 1
+            if answers[pair[0]] == answers[pair[1]]:
+                agreements[pair] += 1
 
-    for _task_id, annots in annotations_by_task.items():
-        user1_label = None
-        user2_label = None
-
-        for user_id, label_id in annots:
-            if user_id == user1_id:
-                user1_label = label_id
-            elif user_id == user2_id:
-                user2_label = label_id
-
-        # Only count if both users annotated this task
-        if user1_label is not None and user2_label is not None:
-            shared_annotations.append((user1_label, user2_label))
-
-    if not shared_annotations:
-        return None, 0
-
-    # Calculate agreement
-    agreements = sum(1 for label1, label2 in shared_annotations if label1 == label2)
-    agreement_pct = (agreements / len(shared_annotations)) * 100.0
-
-    return agreement_pct, len(shared_annotations)
+    pairwise = []
+    for pair in combinations(sorted(user_ids), 2):
+        count = shared[pair]
+        pairwise.append(
+            PairwiseAgreement(
+                annotator1_id=str(pair[0]),
+                annotator2_id=str(pair[1]),
+                agreement_percentage=agreements[pair] / count * 100.0 if count else None,
+                shared_tasks=count,
+            )
+        )
+    return pairwise
 
 
 class AnnotatorDurations(NamedTuple):
@@ -142,17 +141,23 @@ def summarize_annotator_durations(
     }
 
 
-def _scoped_to_set(query: Select[Any], task_set_id: int | None) -> Select[Any]:
+def _scoped_to_set(
+    query: Select[Any], task_set_id: int | None
+) -> Select[Any] | CompoundSelect[Any]:
     """Narrow an annotation query to one task set.
 
     Agreement is only meaningful within a set: two sets are two different
     samples, and pooling them mixes tasks nobody was asked to label twice into
-    the denominator. The inner join also drops standalone annotations, which
-    belong to no set and no task.
+    the denominator. Include shapes drawn as task outputs, but not Explore
+    shapes that only remember where the annotator started.
     """
     if task_set_id is None:
         return query
-    return query.join(Task, Annotation.task_id == Task.id).where(Task.task_set_id == task_set_id)
+    # Separate joins use both indexes. A row can have only one task link.
+    scoped = query.where(Task.task_set_id == task_set_id)
+    answers = scoped.join(Task, Annotation.task_id == Task.id)
+    outputs = scoped.join(Task, Annotation.output_of_task_id == Task.id)
+    return answers.union_all(outputs)
 
 
 def get_campaign_statistics(
@@ -162,32 +167,34 @@ def get_campaign_statistics(
 ) -> CampaignStatistics:
     """Per-annotator counts, label distributions, timing and agreement for a
     campaign, or one of its task sets."""
-    annotations = db.scalars(
-        _scoped_to_set(
-            select(Annotation)
-            .where(Annotation.campaign_id == campaign.id)
-            .options(defer(Annotation.geometry)),
-            task_set_id,
-        )
-    ).all()
+    query = select(
+        Annotation.id,
+        Annotation.created_by_user_id,
+        Annotation.task_id,
+        Annotation.outcome,
+        Annotation.label_id,
+        Annotation.active_seconds,
+    ).where(Annotation.campaign_id == campaign.id)
+    statement = select(Annotation).from_statement(_scoped_to_set(query, task_set_id))
+    annotations = db.scalars(statement).all()
 
     label_names = campaign.label_names
-
-    def label_distribution(anns: Iterable[Annotation]) -> dict[str, int]:
-        return dict(
-            Counter(
-                label_names.get(a.label_id, f"Unknown ({a.label_id})")
-                for a in anns
-                if a.label_id is not None
-            )
-        )
-
     annotations_by_user: dict[UUID, list[Annotation]] = defaultdict(list)
     annotations_by_task: dict[int, list[tuple[UUID, Answer]]] = defaultdict(list)
     for ann in annotations:
         annotations_by_user[ann.created_by_user_id].append(ann)
         if ann.task_id:
             annotations_by_task[ann.task_id].append((ann.created_by_user_id, task_answer(ann)))
+        if ann.label_id is not None and ann.label_id not in label_names:
+            label_names[ann.label_id] = f"Unknown ({ann.label_id})"
+    # The API uses display names as keys. Use the same unambiguous keys for
+    # every annotator, even if they used only one of two same-named labels.
+    if len(set(label_names.values())) != len(label_names):
+        label_names = {key: f"{key}: {name}" for key, name in label_names.items()}
+
+    def label_distribution(anns: Iterable[Annotation]) -> dict[str, int]:
+        counts = Counter(a.label_id for a in anns if a.label_id is not None)
+        return {label_names[label_id]: count for label_id, count in counts.items()}
 
     durations = summarize_annotator_durations(
         (a.created_by_user_id, a.active_seconds) for a in annotations if a.task_id
@@ -216,22 +223,7 @@ def get_campaign_statistics(
         )
     annotators.sort(key=lambda x: x.total_annotations, reverse=True)
 
-    user_ids = sorted(annotations_by_user)
-    pairwise = []
-    for i, user1_id in enumerate(user_ids):
-        for user2_id in user_ids[i + 1 :]:
-            agreement_pct, shared_tasks = _calculate_pairwise_agreement(
-                user1_id, user2_id, annotations_by_task
-            )
-            pairwise.append(
-                PairwiseAgreement(
-                    annotator1_id=str(user1_id),
-                    annotator2_id=str(user2_id),
-                    agreement_percentage=agreement_pct,
-                    shared_tasks=shared_tasks,
-                )
-            )
-
+    classify = campaign.task_output == "classify"
     return CampaignStatistics(
         campaign_id=campaign.id,
         campaign_name=campaign.name,
@@ -240,7 +232,11 @@ def get_campaign_statistics(
             1 for annots in annotations_by_task.values() if len(annots) >= 2
         ),
         overall_label_distribution=label_distribution(annotations),
-        krippendorff_alpha=_calculate_krippendorff_alpha(annotations_by_task),
+        krippendorff_alpha=_calculate_krippendorff_alpha(annotations_by_task) if classify else None,
         annotators=annotators,
-        pairwise_agreements=pairwise,
+        pairwise_agreements=(
+            _calculate_pairwise_agreement(annotations_by_user, annotations_by_task)
+            if classify
+            else []
+        ),
     )

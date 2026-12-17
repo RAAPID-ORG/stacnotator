@@ -11,6 +11,7 @@ import { useCampaign, useCampaignStore, useCatalog } from '../../stores/campaign
 import { useWorkStore } from '../../stores/work';
 import { activeGroupClass } from '../../components/FormFields';
 import { DEFAULT_CONFIDENCE } from '../../taskActions';
+import { clearDigitBuffer } from '../../taskLabelInput';
 import { ExploreControls } from '../ExploreControls/ExploreControls';
 import { LabelGrid } from './LabelGrid';
 import { ReviewList } from './ReviewList';
@@ -168,7 +169,10 @@ export function TaskControls() {
               <LabelGrid
                 labels={labels}
                 selectedId={selectedLabelId}
-                onSelect={setSelectedLabelId}
+                onSelect={(id) => {
+                  clearDigitBuffer();
+                  setSelectedLabelId(id);
+                }}
                 disabled={isSubmitting}
               />
             </div>

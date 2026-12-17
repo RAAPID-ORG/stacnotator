@@ -5,6 +5,7 @@
  * (id 101).
  */
 import { test, expect, waitForNavIdle, type CapturedRequest } from './fixtures/annotator-fixture';
+import { MOCK_CAMPAIGN } from './fixtures/mock-data';
 
 const JAN_2024_SLICE_ID = 101;
 
@@ -29,6 +30,30 @@ async function writeNote(page: import('@playwright/test').Page, text: string) {
 }
 
 test.describe('Imagery slice comments', () => {
+  test('the main map cannot attach notes to imagery hidden by a basemap', async ({
+    annotationPage: page,
+  }) => {
+    const basemaps = [
+      {
+        id: 98,
+        name: 'OSM',
+        url: 'https://tiles.example.com/osm/{z}/{x}/{y}.png',
+        max_native_zoom: 19,
+      },
+    ];
+    await page.route('**/api/campaigns/*/detailed', (route) =>
+      route.fulfill({ json: { ...MOCK_CAMPAIGN, basemaps } })
+    );
+    await page.reload();
+    const layer = page.locator('[data-tour="layer-selector"] button');
+    await layer.click();
+    await page.getByRole('button', { name: 'OSM', exact: true }).click();
+    await expect(layer).toContainText('OSM');
+    await expect(mainMapNoteButton(page)).toHaveCount(0);
+    await page.keyboard.press('Shift+C');
+    await expect(dialogInput(page)).toHaveCount(0);
+  });
+
   test('Shift+C opens a note for the imagery the main map is showing', async ({
     annotationPage,
   }) => {
@@ -67,6 +92,7 @@ test.describe('Imagery slice comments', () => {
 
     const req = lastAnnotateRequest(api.requests);
     expect(req).toBeDefined();
+    expect(req!.body.imagery_slice_id).toBeNull();
     expect(req!.body.slice_comments).toEqual([
       expect.objectContaining({
         slice_id: JAN_2024_SLICE_ID,

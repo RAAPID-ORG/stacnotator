@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 import shapely
-from sqlalchemy import Select, delete
+from sqlalchemy import Select, delete, event, func, select
 from sqlalchemy.orm import Session
 
 from src.annotation.models import Annotation
@@ -19,6 +19,7 @@ from src.projects.models import Project, ProjectUser
 from src.projects.service import list_project_campaigns_progress
 from src.tasks import service
 from src.tasks.models import Task, TaskAssignment, TaskSet
+from src.tasks.router import get_task_summary
 from src.tasks.schemas import TaskProgressOut, TaskSummaryOut
 from src.tasks.summary import task_set_progress, task_summary_json
 
@@ -226,10 +227,17 @@ def expected(task) -> dict:
 
 def test_the_summary_says_what_the_full_read_says(varied_campaign):
     db, campaign = varied_campaign
+    empty = TaskSet(campaign_id=campaign.id, name="Empty")
+    db.add(empty)
+    db.flush()
 
     summary = TaskSummaryOut.model_validate_json(task_summary_json(db, campaign, with_email=False))
     full = service.read_tasks(db, campaign, with_email=False)
 
+    assert [(s.id, s.name) for s in summary.task_sets] == [
+        (full[0].task_set_id, "Test"),
+        (empty.id, "Empty"),
+    ]
     assert summary.tasks.id == [task.id for task in full]
     got = rows(summary)
     for record in got.values():
@@ -237,6 +245,27 @@ def test_the_summary_says_what_the_full_read_says(varied_campaign):
     assert got == {task.id: expected(task) for task in full}
     statuses = set(summary.tasks.task_status)
     assert {"pending", "done", "partial", "skipped", "conflicting"} <= statuses
+
+
+def test_idle_poll_returns_the_same_empty_columns_and_cursor_in_one_query(varied_campaign):
+    db, campaign = varied_campaign
+    user = db.scalars(select(User).where(User.issuer == "summary-test")).first()
+    expected = TaskSummaryOut.model_validate_json(
+        task_summary_json(db, campaign, [], with_email=False)
+    )
+    now = db.scalar(select(func.now()))
+    assert service.get_changed_task_ids(db, campaign.id, now)[0]
+    statements = []
+
+    @event.listens_for(db, "do_orm_execute")
+    def count_queries(state):
+        statements.append(state.statement)
+
+    response = get_task_summary(campaign.id, now + timedelta(minutes=1), db, user, campaign)
+    assert len(statements) == 1
+    delta = TaskSummaryOut.model_validate_json(response.body)
+    assert delta == expected
+    assert "task_sets" not in delta.model_fields_set
 
 
 def test_only_the_asked_tasks_and_no_emails_unless_admin(varied_campaign):
@@ -251,6 +280,7 @@ def test_only_the_asked_tasks_and_no_emails_unless_admin(varied_campaign):
     )
 
     assert member_view.tasks.id == some
+    assert "task_sets" not in member_view.model_fields_set
     assert set(member_view.users.email) == {None}
     assert all(admin_view.users.email)
     assert all(member_view.users.display_name)

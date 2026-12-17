@@ -1,11 +1,8 @@
 /**
  * What the annotation tiles do not show yet.
  *
- * Tiles are rendered by PostGIS and cached for an hour, so a write only reaches
- * them when the tile URL's version changes and the whole viewport is
- * refreshed - which drops every loaded tile. So a write is kept here and drawn
- * over the tiles, and the tiles are only refreshed once the delta has grown
- * past `TILE_REFRESH_AFTER`.
+ * Changing the cache key drops every loaded tile. Draw edits over the cached
+ * tiles until the pending changes reach `TILE_REFRESH_AFTER`.
  *
  * `settled` is the generation the last refresh covered. It keeps being drawn
  * until the generation after it retires it: the tiles carrying those shapes are

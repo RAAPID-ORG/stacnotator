@@ -58,7 +58,10 @@
     "selected_other": "{{count}} users selected",
     "allUsers": "All users",
     "clearAll": "Clear all",
-    "noUsers": "No users found"
+    "noUsers": "No users found",
+    "matchAny": "Any",
+    "matchAll": "All",
+    "matchLabel": "Assigned to"
   },
   "export": {
     "title": "Export annotations",
@@ -70,7 +73,7 @@
     "merge": "Merge on agreement",
     "mergeDisabledTip": "Disabled: this campaign has conflicting tasks. Resolve them in review mode before merging on agreement.",
     "mergeDisabled": "Disabled - resolve conflicting tasks first.",
-    "mergeHint": "Collapse multi-annotator tasks into one row when all agree.",
+    "mergeHint": "Merge task answers into one row. Comments are combined. Only answers that determine the result contribute to average confidence. The one with the lowest ID supplies geometry, form fields and imagery. If no answer counts, rows stay separate.",
     "geojsonHint": "FeatureCollection (.geojson)",
     "csvHint": "Tabular export (.csv)"
   },
@@ -84,11 +87,7 @@
     "multiAnnotatedTasks": "Multi-annotated tasks",
     "agreement": "Agreement (α)",
     "agreementHint": "Needs at least two annotators on the same task.",
-    "alphaSummary": {
-      "excellent": "Krippendorff's α indicates excellent agreement between annotators.",
-      "good": "Krippendorff's α indicates good agreement between annotators.",
-      "poor": "Krippendorff's α indicates poor agreement between annotators."
-    },
+    "alphaSummary": "Krippendorff’s α measures agreement on task answers, not accuracy.",
     "hide": "Hide statistics",
     "more": "More statistics",
     "pairwiseHeading": "Pairwise agreement",
@@ -182,6 +181,7 @@
     "sortBy": "Sort by",
     "assignSelected": "Assign selected",
     "moveToSet": "Move to set",
+    "duplicateToSet": "Duplicate to set",
     "selectToUnassign": "Select tasks to unassign",
     "noAssignments": "Selected tasks have no assignments",
     "unassigning": "Unassigning…",

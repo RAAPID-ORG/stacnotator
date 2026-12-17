@@ -194,6 +194,14 @@
     "moving": "Moving…",
     "move": "Move"
   },
+  "duplicateTasks": {
+    "title_one": "Duplicate {{count}} task into a set",
+    "title_other": "Duplicate {{count}} tasks into a set",
+    "description": "Copies the selected locations as new, unlabelled tasks, so they can be annotated again. The originals and their answers stay where they are.",
+    "withAssignments": "Copy assignments and reviewers",
+    "duplicating": "Duplicating…",
+    "duplicate": "Duplicate"
+  },
   "taskLocations": {
     "title_one": "Task Locations ({{count}} total)",
     "title_other": "Task Locations ({{count}} total)"
@@ -221,6 +229,11 @@
     "removeLabel": "Remove label",
     "addClass": "+ Add class"
   },
+  "polygonRepair": {
+    "title": "Repair invalid polygons?",
+    "description": "Features with invalid polygons: {{total}}. The first is feature {{first}}. Repair can change boundaries, split polygons into parts or change their area. Nothing has been imported yet. Cancel to correct the file yourself.",
+    "confirm": "Repair and continue"
+  },
   "importFeatures": {
     "wrongFileType": "Please upload a .geojson or .json file",
     "failed": "Failed to import features",
@@ -245,7 +258,11 @@
     "searchPlaceholder": "Search by name or email…",
     "noMatches": "No users match your search",
     "assigning": "Assigning…",
-    "assign": "Assign"
+    "assign": "Assign",
+    "alreadyAssigned_one": "{{count}} of these tasks already has an assignee. Add the selected people to it as:",
+    "alreadyAssigned_other": "{{count}} of these tasks already have an assignee. Add the selected people to them as:",
+    "asReviewer": "Reviewers, who give a second answer to compare",
+    "asAssignee": "Additional assignees, who must all answer before the task is done"
   },
   "taskScope": {
     "allTasks": "All tasks",
@@ -342,7 +359,8 @@
     "previewFixed_other": "<strong>Preview:</strong> Will assign {{count}} tasks to the selected users ({{users}})",
     "assigning": "Assigning...",
     "submit_one": "Assign {{count}} Tasks",
-    "submit_other": "Assign {{count}} Tasks"
+    "submit_other": "Assign {{count}} Tasks",
+    "membersHint": "Only members of this project are listed. To add someone from your organization, add them to the <link>project's members</link> first."
   },
   "policy": {
     "example": "<label>Example:</label> {{example}}",
@@ -581,6 +599,7 @@
       "renameSet": "Failed to rename task set",
       "deleteSet": "Failed to delete task set",
       "move": "Failed to move tasks",
+      "duplicate": "Failed to duplicate tasks",
       "assign": "Failed to assign tasks",
       "unassign": "Failed to unassign tasks",
       "delete": "Failed to delete tasks"
@@ -589,6 +608,8 @@
       "uploaded": "Annotation tasks uploaded successfully",
       "moved_one": "Moved {{count}} task",
       "moved_other": "Moved {{count}} tasks",
+      "duplicated_one": "Duplicated {{count}} task",
+      "duplicated_other": "Duplicated {{count}} tasks",
       "generated_one": "{{count}} tasks generated successfully",
       "generated_other": "{{count}} tasks generated successfully",
       "assignedBulk_one": "{{count}} task assigned successfully",
@@ -603,7 +624,8 @@
       "unassigned_one": "Unassigned all users from {{count}} task",
       "unassigned_other": "Unassigned all users from {{count}} tasks",
       "deleted_one": "{{count}} task deleted successfully",
-      "deleted_other": "{{count}} tasks deleted successfully"
+      "deleted_other": "{{count}} tasks deleted successfully",
+      "assignedWithReviewers": "Assignees added: {{assignees}}. Reviewers added: {{reviewers}}."
     }
   },
   "overview": {
@@ -818,6 +840,7 @@
     "rescaleMin": "Rescale min",
     "rescaleMax": "Rescale max",
     "classEntries": "Class entries",
+    "invalidClasses": "Enter a different whole number for each class.",
     "value": "Value",
     "color": "Color",
     "labelPlaceholder": "Label (optional)",

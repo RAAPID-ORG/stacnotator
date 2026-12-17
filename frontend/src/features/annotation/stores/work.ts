@@ -124,24 +124,19 @@ interface WorkState {
   draft: Draft;
   /** The task the shape being drawn is saved against. */
   draftLink: TaskLink;
-  /** Draw tasks this user saved shapes for in this session, with the ids of
-   *  those shapes where the save reported them; the server's
-   *  `drawn_by_user_ids` covers the ones from before it. */
+  /** Local saves not yet covered by the task summary, with IDs when available. */
   drawnShapes: ReadonlyMap<number, number[]>;
   selection: number[];
+  pendingSelection: object | null;
   /** Where the selection's on-map controls sit: the top-right of the geometry
    *  being edited, or of the box that selected many. */
   selectionAnchor: LonLat | null;
   edit: EditSession | null;
 
-  /** Tile refreshes this session, added to the campaign's stored version to
-   *  make the tile URL: changing that URL is what a refresh is. */
-  tileRefreshes: number;
+  tileKey: string;
   /** Bumped on every annotation write and delete this page learns about, its
    *  own and the poll's. What the map draws from the delta directly, aggregate
-   *  views have to re-ask the server for; this is the signal that they should.
-   *  The campaign's own annotations_version cannot serve: it is read once at
-   *  load and never refreshed. */
+   *  views have to re-ask the server for; this is the signal that they should. */
   annotationRevision: number;
   /** Writes the tiles do not show yet: this session's, and other annotators'
    *  as the poll picks them up. */
@@ -177,6 +172,7 @@ interface WorkState {
    *  for editing - it has nothing else pending to ride along with - and drafts
    *  it onto the next save otherwise. */
   saveSliceComment: (comment: SliceComment) => Promise<void>;
+  beginSelection: () => object;
   setSelection: (ids: number[], anchor: LonLat | null) => void;
   /** Move the active probe here, or drop a new one when `add` is set or there
    *  is no active probe yet. */
@@ -219,6 +215,7 @@ interface WorkState {
 
   beginDraft: (labelId: number, link?: TaskLink) => void;
   noteDrawn: (link: TaskLink, ids: number[]) => void;
+  reconcileDrawn: (tasks: TaskRow[], atStart: ReadonlyMap<number, number[]>) => void;
   /** A shape finished drawing. Only an unanswered required question holds it
    *  back as a draft; otherwise it is stored right away, with its optional
    *  questions still open for answers. */
@@ -268,8 +265,11 @@ const alert = (message: string, kind: 'error' | 'success') =>
  */
 const REMOTE_POLL_MS = 5_000;
 
+// Shared by all maps until the campaign is reopened or the overlay needs fresh tiles.
+const newTileKey = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
+
 /** Forget deleted shapes. A task whose last known shape went is no longer
- *  drawn; one saved in a batch, whose ids never came back, stays drawn. */
+ *  drawn; a batch without IDs is reconciled by the next task summary. */
 function withoutShapes(
   drawn: ReadonlyMap<number, number[]>,
   deleted: number[]
@@ -301,7 +301,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
       const delta = change(s.delta);
       const annotationRevision = s.annotationRevision + 1;
       return pendingCount(delta) >= TILE_REFRESH_AFTER
-        ? { delta: rotate(delta), tileRefreshes: s.tileRefreshes + 1, annotationRevision }
+        ? { delta: rotate(delta), tileKey: newTileKey(), annotationRevision }
         : { delta, annotationRevision };
     });
 
@@ -409,9 +409,10 @@ export const useWorkStore = create<WorkState>((set, get) => {
     draftLink: {},
     drawnShapes: new Map(),
     selection: [],
+    pendingSelection: null,
     selectionAnchor: null,
     edit: null,
-    tileRefreshes: 0,
+    tileKey: newTileKey(),
     annotationRevision: 0,
     delta: emptyDelta(),
     syncCursor: null,
@@ -432,7 +433,18 @@ export const useWorkStore = create<WorkState>((set, get) => {
     setSliceNotes: (sliceNotes) => set({ sliceNotes }),
     openSliceComment: (commenting) => set({ commenting }),
     closeSliceComment: () => set({ commenting: null }),
-    setSelection: (selection, selectionAnchor) => set({ selection, selectionAnchor }),
+    beginSelection: () => {
+      const pendingSelection = {};
+      set((s) => ({
+        pendingSelection,
+        edit: null,
+        selection: s.selection.length ? [] : s.selection,
+        selectionAnchor: null,
+      }));
+      return pendingSelection;
+    },
+    setSelection: (selection, selectionAnchor) =>
+      set({ selection, selectionAnchor, edit: null, pendingSelection: null }),
     // At the cap the oldest probe gives way, so the tool keeps working rather
     // than silently doing nothing.
     probeAt: (point, add = false) =>
@@ -508,10 +520,11 @@ export const useWorkStore = create<WorkState>((set, get) => {
           : {}
       ),
     setEditAnnotation: (annotation) =>
-      set((s) => (s.edit ? { edit: { ...s.edit, annotation } } : {})),
+      set((s) =>
+        s.edit?.annotation.id === annotation.id ? { edit: { ...s.edit, annotation } } : {}
+      ),
     setEditBusy: (busy) => set((s) => (s.edit ? { edit: { ...s.edit, busy } } : {})),
-    refreshTiles: () =>
-      set((s) => ({ tileRefreshes: s.tileRefreshes + 1, delta: rotate(s.delta) })),
+    refreshTiles: () => set((s) => ({ tileKey: newTileKey(), delta: rotate(s.delta) })),
     recordWrites: (writes, restoreDeleted) =>
       applyDelta((d) => withWrites(d, writes, restoreDeleted)),
     // A deleted annotation leaves nothing to edit: its handles and confirm go too.
@@ -582,9 +595,10 @@ export const useWorkStore = create<WorkState>((set, get) => {
         draftLink: {},
         drawnShapes: new Map(),
         selection: [],
+        pendingSelection: null,
         selectionAnchor: null,
         edit: null,
-        tileRefreshes: 0,
+        tileKey: newTileKey(),
         delta: emptyDelta(),
         syncCursor: null,
         probes: [],
@@ -637,6 +651,16 @@ export const useWorkStore = create<WorkState>((set, get) => {
           ...ids,
         ]),
       }));
+    },
+
+    reconcileDrawn: (tasks, atStart) => {
+      if (!atStart.size) return;
+      // The summary covers prior saves, not shapes saved while the poll was in flight.
+      const drawnShapes = new Map(get().drawnShapes);
+      for (const { id } of tasks) {
+        if (drawnShapes.get(id) === atStart.get(id)) drawnShapes.delete(id);
+      }
+      set({ drawnShapes });
     },
 
     beginDraft: (labelId, link = {}) =>
@@ -692,32 +716,34 @@ export const useWorkStore = create<WorkState>((set, get) => {
     closeDraft: async () => {
       const { draft, formValues, sliceNotes } = get();
       if (draft.phase !== 'draft') return 'nothing';
+      const validation = validateForm(formFields(), formValues);
+      if (draft.savedId === null && validation.missing.length) {
+        set({ draft: { phase: 'idle' }, formValues: {}, activeFieldIndex: null });
+        return 'discarded';
+      }
+      if (validation.invalidNumber !== undefined) return 'save-failed';
       if (draft.savedId !== null) {
         // Already stored; only what was answered since is still outstanding.
         if (!Object.keys(formValues).length && !listNotes(sliceNotes).length) {
           set({ draft: { phase: 'idle' }, activeFieldIndex: null });
           return 'saved';
         }
-        return (await commit(draft)) ? 'saved' : 'save-failed';
       }
-      // An Explore annotation cannot be stored incomplete, so an unanswered
-      // draft is thrown away rather than left half-filled.
-      if (!validateForm(formFields(), formValues).ok) {
-        set({ draft: { phase: 'idle' }, formValues: {}, activeFieldIndex: null });
-        return 'discarded';
-      }
-      return (await commit({ ...draft, savedId: null })) ? 'saved' : 'save-failed';
+      return (await commit(draft)) ? 'saved' : 'save-failed';
     },
 
     openEdit: async (annotationId) => {
+      const request = get().beginSelection();
       try {
         const result = await getAnnotation({
           path: { campaign_id: campaignState().campaign.id, annotation_id: annotationId },
           throwOnError: false,
         });
+        if (get().pendingSelection !== request) return;
         // Someone deleted it between our last poll and this click. The click
         // is how we found out, so it is also where we stop drawing it.
         if (result.response?.status === 404) {
+          get().clearEdit();
           get().recordDeletes([annotationId]);
           return;
         }
@@ -725,11 +751,14 @@ export const useWorkStore = create<WorkState>((set, get) => {
         if (!annotation) throw result.error;
         const geometry = wktToGeometry(annotation.geometry_wkt);
         set({
+          pendingSelection: null,
           edit: { annotation, geometry, pending: null, busy: false },
           selection: [annotationId],
           selectionAnchor: geometryTopRight(geometry),
         });
       } catch (error) {
+        if (get().pendingSelection !== request) return;
+        get().clearEdit();
         handleError(error, t('work.openFailed'));
       }
     },
@@ -739,7 +768,9 @@ export const useWorkStore = create<WorkState>((set, get) => {
     // subscriber a fresh empty selection.
     clearEdit: () =>
       set((s) =>
-        s.edit || s.selection.length > 0 ? { edit: null, selection: [], selectionAnchor: null } : {}
+        s.pendingSelection || s.edit || s.selection.length > 0
+          ? { pendingSelection: null, edit: null, selection: [], selectionAnchor: null }
+          : s
       ),
 
     saveSliceComment: async (comment) => {
@@ -798,7 +829,7 @@ export function useSliceNotes(): SliceNotes {
 }
 
 /**
- * Everything the annotation layers draw: the tiles' version and paint, and the
+ * Everything the annotation layers draw: the tile cache key, styles, and the
  * overlay of what those tiles do not carry yet. Both the main map and the
  * imagery windows draw the same annotations, so they assemble them here rather
  * than each building their own.
@@ -813,12 +844,12 @@ export function useSavedAnnotations(
 ): SavedAnnotations {
   const campaign = useCampaignStore((s) => s.campaign);
   const labelStyles = usePrefsStore((s) => s.labelStyles);
-  const tileRefreshes = useWorkStore((s) => s.tileRefreshes);
+  const tileKey = useWorkStore((s) => s.tileKey);
   const delta = useWorkStore((s) => s.delta);
 
   return useMemo(
     () => ({
-      version: (campaign?.annotations_version ?? 0) + tileRefreshes,
+      tileKey,
       labels: extendedLabels(campaign),
       labelStyles,
       hiddenIds,
@@ -839,7 +870,7 @@ export function useSavedAnnotations(
         ids: deltaIds(delta),
       },
     }),
-    [campaign, labelStyles, tileRefreshes, delta, hiddenIds, highlightIds]
+    [campaign, labelStyles, tileKey, delta, hiddenIds, highlightIds]
   );
 }
 

@@ -505,7 +505,10 @@ export const test = base.extend<AnnotatorFixtures>({
     const page = appPage;
 
     // Track ongoing task list data (mutable so tests can change it mid-flight)
-    const taskListData = { ...MOCK_TASK_LIST };
+    const taskListData = {
+      ...MOCK_TASK_LIST,
+      task_sets: MOCK_TASK_SETS.map(({ id, name }) => ({ id, name })),
+    };
 
     // Explore annotation list (mutable so create/delete reflect within a test).
     // Reset per page setup so each test starts from the same baseline.

@@ -33,6 +33,13 @@ def _get_user_by_external_id(
     return db.scalar(stmt)
 
 
+def _email_conflict() -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail="An account with this email already exists under a different login method.",
+    )
+
+
 def _get_user_by_email(db: Session, email: str) -> User | None:
     stmt = select(User).where(User.email == email)
     return db.scalar(stmt)
@@ -78,11 +85,11 @@ def register_user(
     if not email:
         raise ValueError("Cannot register user without email from authentication provider")
 
-    if _get_user_by_email(db, email):
-        raise HTTPException(
-            status_code=409,
-            detail="An account with this email already exists under a different login method.",
-        )
+    existing = _get_user_by_email(db, email)
+    if existing:
+        if existing.issuer == issuer and existing.external_uid == token["uid"]:
+            return existing
+        raise _email_conflict()
 
     # No name is derived here: a username has to be unique, and the one the
     # provider hands over (a Google display name, an email local part) is not.
@@ -96,7 +103,17 @@ def register_user(
     )
 
     db.add(user)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        # A concurrent first request may have registered this identity.
+        db.rollback()
+        existing = _get_user_by_external_id(db, issuer, token["uid"])
+        if existing is not None:
+            return existing
+        if _get_user_by_email(db, email):
+            raise _email_conflict() from None
+        raise
 
     consume_invites_for_new_user(db, user)
 

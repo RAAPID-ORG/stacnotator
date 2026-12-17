@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { formatTick, gradientFor } from '~/shared/colormaps/colormaps';
+import { formatRange, gradientFor } from '~/shared/colormaps/colormaps';
 import type { ImageryCatalog } from '../campaign/imagery';
 import type { SliceAddress } from '../campaign/imageryNav';
 import { sliceLegend } from '../campaign/tileUrls';
@@ -18,8 +18,11 @@ export function ImageryLegend({
   const { t } = useTranslation('annotation');
   const legend = sliceLegend(catalog, address);
   if (!legend) return null;
-  const min = legend.range ? formatTick(legend.range[0]) : t('legend.minAuto');
-  const max = legend.range ? formatTick(legend.range[1]) : t('legend.maxAuto');
+  const background = gradientFor(legend.colormap);
+  if (!background) return null;
+  const [min, max] = legend.range
+    ? formatRange(legend.range[0], legend.range[1])
+    : [t('legend.minAuto'), t('legend.maxAuto')];
 
   if (compact) {
     return (
@@ -29,10 +32,7 @@ export function ImageryLegend({
         aria-label={t('legend.scale', { name: legend.name })}
       >
         <span>{min}</span>
-        <div
-          className="h-1.5 flex-1 rounded-sm"
-          style={{ background: gradientFor(legend.colormap) }}
-        />
+        <div className="h-1.5 flex-1 rounded-sm" style={{ background }} />
         <span>{max}</span>
       </div>
     );
@@ -45,7 +45,7 @@ export function ImageryLegend({
       aria-label={t('legend.scale', { name: legend.name })}
     >
       <div className="mb-0.5 max-w-20 truncate font-medium">{legend.name}</div>
-      <div className="h-1.5 w-20 rounded-sm" style={{ background: gradientFor(legend.colormap) }} />
+      <div className="h-1.5 w-20 rounded-sm" style={{ background }} />
       <div className="mt-px flex justify-between gap-2">
         <span>{min}</span>
         <span>{max}</span>

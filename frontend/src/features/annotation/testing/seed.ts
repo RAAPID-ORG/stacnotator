@@ -6,7 +6,7 @@ import { useLayoutStore } from '../stores/layout';
 import { useTasksStore } from '../stores/tasks';
 import { taskRowFromTaskOut } from '~/shared/utils/taskSummary';
 import { useWorkStore } from '../stores/work';
-import type { TaskOut, CampaignOutFull, TaskSetOut } from '~/api/client';
+import type { TaskOut, CampaignOutFull, TaskSetRef } from '~/api/client';
 import type { TaskFilter } from '../campaign/tasks';
 import type { ImageryCatalog } from '../campaign/imagery';
 
@@ -23,7 +23,7 @@ export interface SeedOptions {
   mode?: WorkMode;
   currentUserId?: string | null;
   tasks?: TaskOut[];
-  taskSets?: TaskSetOut[];
+  taskSets?: TaskSetRef[];
   filter?: TaskFilter;
   now?: number;
 }

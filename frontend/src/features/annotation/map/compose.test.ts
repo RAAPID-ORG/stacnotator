@@ -107,7 +107,7 @@ function stateWith(overrides: Partial<ComposeState> = {}): ComposeState {
     showAnnotations: true,
     showTaskAnnotations: false,
     viewSync: true,
-    annotations: { version: 1, labels: LABELS },
+    annotations: { tileKey: 'a', labels: LABELS },
     ...overrides,
   };
 }
@@ -213,7 +213,7 @@ describe('composeLayers - explore mode', () => {
       ctxFor('explore'),
       stateWith({
         annotations: {
-          version: 3,
+          tileKey: 'page-key',
           labels: LABELS,
           hiddenIds: new Set([7]),
           highlightIds: new Set([8, 9]),
@@ -224,7 +224,7 @@ describe('composeLayers - explore mode', () => {
     expect(annotations.hiddenFeatureIds).toEqual(new Set([7]));
     expect(annotations.highlightFeatureIds).toEqual(new Set([8, 9]));
     expect(annotations.idProperty).toBe('annotation_id');
-    expect(annotations.url).toContain('v=3');
+    expect(annotations.url).toContain('v=page-key');
   });
 
   // The same override the label chips and the drawing tool paint with, so a
@@ -234,7 +234,7 @@ describe('composeLayers - explore mode', () => {
       ctxFor('explore'),
       stateWith({
         annotations: {
-          version: 1,
+          tileKey: 'a',
           labels: LABELS,
           labelStyles: { 1: { fillColor: '#ff0000', strokeColor: '#ff0000' } },
         },
@@ -452,7 +452,7 @@ describe('composeLayers - the annotation delta', () => {
       ctxFor('explore'),
       stateWith({
         annotations: {
-          version: 1,
+          tileKey: 'a',
           labels: LABELS,
           hiddenIds: extra.hiddenIds,
           delta: { features, markers: extra.markers ?? [], ids: new Set(ids) },

@@ -442,15 +442,15 @@ test.describe('Creating annotations', () => {
   test('a saved shape is drawn without refetching the annotation tiles', async ({
     annotationPage,
   }) => {
-    const map = annotationPage.locator('[data-annotation-tiles-version]');
-    const version = await map.getAttribute('data-annotation-tiles-version');
+    const map = annotationPage.locator('[data-annotation-tile-key]');
+    const tileKey = await map.getAttribute('data-annotation-tile-key');
     await expect(map).toHaveAttribute('data-annotation-delta', '0');
 
     await annotationPage.keyboard.press('1');
     await Promise.all([waitForCreate(annotationPage), clickMapCenter(annotationPage)]);
 
     await expect(map).toHaveAttribute('data-annotation-delta', '1');
-    await expect(map).toHaveAttribute('data-annotation-tiles-version', version ?? '');
+    await expect(map).toHaveAttribute('data-annotation-tile-key', tileKey ?? '');
   });
 
   test('drawing does not change the active imagery', async ({ annotationPage }) => {

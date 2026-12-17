@@ -43,6 +43,19 @@ class RenderConfig(BaseModel):
 class CustomMapAccess(BaseModel):
     storage_access: StorageAccessCreate | None = None
 
+    # Validate writes only so older maps with duplicate classes can still be opened.
+    @field_validator("render_config", check_fields=False)
+    @classmethod
+    def unique_classes(cls, config: RenderConfig | None) -> RenderConfig | None:
+        if (
+            config
+            and config.mode == "categorical"
+            and config.entries
+            and len({entry.value for entry in config.entries}) != len(config.entries)
+        ):
+            raise ValueError("Categorical class values must be unique")
+        return config
+
     @field_validator("cog_url", check_fields=False)
     @classmethod
     def no_inline_sas(cls, value: str | None) -> str | None:

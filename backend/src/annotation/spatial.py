@@ -37,7 +37,9 @@ def render_annotation_tile(
     sql, params = build_mvt_query(
         z=z, x=x, y=y, campaign_id=campaign_id, include_tasks=include_tasks
     )
-    tile = db.execute(text(sql), params).scalar_one()
+    # Avoid JIT startup per tile. psycopg2 sends both statements together and
+    # returns the SELECT result; SET LOCAL expires with the request transaction.
+    tile = db.execute(text("SET LOCAL jit = off; " + sql), params).scalar_one()
     return bytes(tile) if tile is not None else b""
 
 

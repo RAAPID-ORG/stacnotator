@@ -116,6 +116,45 @@ test.describe('Annotation Submission', () => {
     expect(lastAnnotateRequest(api.requests)).toBeUndefined();
   });
 
+  test('a required slider accepts an explicit minimum without moving away first', async ({
+    annotationPage: page,
+    api,
+  }) => {
+    const field = {
+      id: 7,
+      title: 'Cover',
+      type: 'number',
+      min: 0,
+      max: 100,
+      slider: true,
+      required: true,
+    };
+    await page.route('**/api/campaigns/*/detailed', (route) =>
+      route.fulfill({
+        json: { ...MOCK_CAMPAIGN, settings: { ...MOCK_CAMPAIGN.settings, form_fields: [field] } },
+      })
+    );
+    await page.reload();
+    const slider = page.locator('[data-form-field-id="7"] input');
+    const submit = page.getByRole('button', { name: 'Submit', exact: true });
+    for (const action of ['Home', 'click']) {
+      await page.locator('[data-label-id="1"]').first().click();
+      if (action === 'Home') {
+        await slider.focus();
+        await submit.click();
+        await expect(page.getByText('Missing required: Cover')).toBeVisible();
+        expect(lastAnnotateRequest(api.requests)).toBeUndefined();
+        await slider.press('Home');
+      } else {
+        await slider.click({ position: { x: 1, y: 3 } });
+      }
+      const saved = page.waitForRequest(/\/annotate$/);
+      await submit.click();
+      expect((await saved).postDataJSON().form_values).toEqual({ '7': 0 });
+      if (action === 'Home') await expect(page.getByTestId('goto-point')).toHaveValue('2');
+    }
+  });
+
   test('form hotkeys reveal fields, comment, and confidence inside task controls', async ({
     annotationPage,
   }) => {

@@ -60,25 +60,20 @@ def build_viz_query_string(viz_params: dict | None, for_mpc: bool = False) -> st
     if viz_params.get("asset_as_band"):
         parts.append(("asset_as_band", "true"))
 
-    extra_params = viz_params.get("extra_params")
-    if extra_params:
-        for k, v in extra_params.items():
-            parts.append((k, str(v)))
+    bidx = [int(b) for b in (viz_params.get("bidx") or [])]
+    extra_params = dict(viz_params.get("extra_params") or {})
+    if for_mpc and bidx and len(assets) == 1:
+        extra_params["asset_bidx"] = f"{assets[0]}|{','.join(map(str, bidx))}"
+    for k, v in extra_params.items():
+        parts.append((k, str(v)))
 
     expression = viz_params.get("expression")
     if expression:
         parts.append(("expression", expression))
 
-    # bidx selects output bands from a single multiband asset (our tiler slices the
-    # composited result to these 1-based indexes - see the tiler's CompositingBackend).
-    bidx = [int(b) for b in (viz_params.get("bidx") or [])]
-
-    # Number of output bands. An expression is a comma-separated list of band
-    # expressions - one output band per term (e.g. "(B08-B04)/(B08+B04)" -> 1,
-    # "B04,B03,B02" -> 3) - which is independent of how many assets it reads.
-    # With bidx it's the number of selected bands. Otherwise each asset is one band.
+    # rio-tiler separates output bands with semicolons, not function argument commas.
     if expression:
-        output_bands = len([term for term in expression.split(",") if term.strip()]) or 1
+        output_bands = sum(bool(term) for term in expression.split(";")) or 1
     elif bidx:
         output_bands = len(bidx)
     else:

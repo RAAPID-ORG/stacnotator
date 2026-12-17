@@ -9,6 +9,7 @@ import {
 import { FileInput } from '~/shared/ui/FileInput';
 import { Field, Input } from '~/shared/ui/forms';
 import { extractErrorMessage } from '~/shared/utils/errorHandler';
+import { withPolygonRepair } from '../../utils/polygonRepair';
 
 interface TaskGenerationSectionProps {
   campaignId: number;
@@ -102,33 +103,24 @@ export const TaskGenerationSection: React.FC<TaskGenerationSectionProps> = ({
           ? { strategy_type: 'grid', spacing_km: spacing, seed }
           : { strategy_type: 'random', num_samples: numSamples, seed };
 
-      // Build the request body
-      const requestBody: Record<string, unknown> = {
+      const requestBody = {
         strategy: JSON.stringify(strategy),
         task_set_id: taskSetId,
         use_campaign_bbox: useCampaignBbox,
+        ...(!useCampaignBbox && regionFile ? { region_file: regionFile } : {}),
       };
 
-      // Only include region_file if not using campaign bbox
-      if (!useCampaignBbox && regionFile) {
-        requestBody.region_file = regionFile;
-      }
-
-      const { data, error } = await generateTasksFromSampling({
-        path: { campaign_id: campaignId },
-        body: requestBody as never,
-      });
-
-      if (error) {
-        throw new Error(extractErrorMessage(error, t('sampling.errors.failed')));
-      }
-
-      if (data) {
-        onTasksGenerated(data);
-      }
+      const response = await withPolygonRepair((repair) =>
+        generateTasksFromSampling({
+          path: { campaign_id: campaignId },
+          body: requestBody,
+          query: { repair_invalid: repair },
+          throwOnError: true,
+        })
+      );
+      if (response) onTasksGenerated(response.data);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('sampling.errors.failed');
-      onError(message);
+      onError(extractErrorMessage(err, t('sampling.errors.failed')));
     } finally {
       setGenerating(false);
     }

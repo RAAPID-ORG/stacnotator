@@ -1,9 +1,10 @@
 import logging
+from collections.abc import Sequence
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import String, exists, func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import String, exists, func, select, tuple_
+from sqlalchemy.orm import Session, aliased, joinedload
 
 from src.annotation import history
 from src.annotation.forms import (
@@ -26,11 +27,7 @@ from src.annotation.schemas import (
     TaskAnswerCreate,
     normalize_slice_comments,
 )
-from src.annotation.sync import (
-    bump_campaign_annotations_version,
-    record_annotation_deletions,
-    touch_tasks,
-)
+from src.annotation.sync import record_annotation_deletions, touch_tasks
 from src.auth.models import User
 from src.campaigns.models import Campaign
 from src.campaigns.policy import (
@@ -270,6 +267,48 @@ def _standalone_annotation(
     )
 
 
+def _sync_task_answers(db: Session, campaign: Campaign, rows: Sequence[Annotation]) -> None:
+    # The timestamp UPDATE also serializes shape changes with submissions, even
+    # when there is no answer row yet. Read the resulting state after that lock.
+    touch_tasks(
+        db,
+        (
+            task_id
+            for row in rows
+            if (task_id := row.task_id or row.output_of_task_id or row.origin_task_id) is not None
+        ),
+    )
+    if campaign.task_output != "draw":
+        return
+    pairs = {
+        (task_id, row.created_by_user_id)
+        for row in rows
+        if (task_id := row.output_of_task_id or row.task_id) is not None
+    }
+    if not pairs:
+        return
+    db.flush()
+    shape = aliased(Annotation)
+    has_shapes = exists().where(
+        shape.output_of_task_id == Annotation.task_id,
+        shape.created_by_user_id == Annotation.created_by_user_id,
+    )
+    inconsistent = db.scalar(
+        select(Annotation.id)
+        .where(
+            tuple_(Annotation.task_id, Annotation.created_by_user_id).in_(pairs),
+            Annotation.outcome.in_(("drawn", "none_found")),
+            (Annotation.outcome == "drawn") != has_shapes,
+        )
+        .limit(1)
+    )
+    if inconsistent is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="This change conflicts with a submitted drawing answer. Reopen the task first.",
+        )
+
+
 def add_annotation_for_task(
     db: Session,
     task: Task,
@@ -312,7 +351,17 @@ def add_annotation_for_task(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    existing = select(Annotation).where(
+        Annotation.task_id == task.id,
+        Annotation.created_by_user_id == user_id,
+    )
+    # Take the answer lock before the task lock, as deletion and replay do.
+    if campaign.task_output == "draw":
+        existing = existing.with_for_update()
+    existing_annotation = db.execute(existing).scalar_one_or_none()
+
     if outcome in ("drawn", "none_found"):
+        db.execute(select(Task.id).where(Task.id == task.id).with_for_update(key_share=True))
         has_shapes = db.scalar(
             select(
                 exists().where(
@@ -341,14 +390,6 @@ def add_annotation_for_task(
         enforce_required=outcome == "labelled",
     )
 
-    # Check if annotation already exists for this task
-    existing_annotation = db.execute(
-        select(Annotation).where(
-            Annotation.task_id == task.id,
-            Annotation.created_by_user_id == user_id,
-        )
-    ).scalar_one_or_none()
-
     values = annotation_values(
         label_id=annotation_create.label_id,
         comment=annotation_create.comment,
@@ -360,11 +401,12 @@ def add_annotation_for_task(
         is_authoritative=annotation_create.is_authoritative,
     )
     values["outcome"] = outcome
-    values.update(
-        viewed_imagery(db, campaign, {annotation_create.imagery_slice_id})[
-            annotation_create.imagery_slice_id
-        ]
-    )
+    # A classification may use many views; the last visible slice is not its evidence.
+    if campaign.task_output == "draw":
+        slice_id = annotation_create.imagery_slice_id
+        values.update(viewed_imagery(db, campaign, {slice_id})[slice_id])
+    elif existing_annotation and existing_annotation.label_id != annotation_create.label_id:
+        values.update(_NOTHING_VIEWED)
 
     # A skip takes the same path: its row is the only record that this user
     # acted on the task.
@@ -387,8 +429,6 @@ def add_annotation_for_task(
             annotation_create.active_ms / 1000
         )
 
-    # A task's answer is drawn in the annotation tiles too, coloured by its label.
-    bump_campaign_annotations_version(db, campaign.id)
     db.commit()
     db.refresh(annotation)
     annotation.counts_toward_completion = counts_toward_completion(policy, has_assignments, ctx)
@@ -451,11 +491,6 @@ def create_annotations(
     annotations_create: list[AnnotationCreate],
     user_id: UUID,
 ) -> list[Annotation]:
-    """
-    Create standalone annotations in one transaction with one annotations-version
-    bump. Labelling many vector features at once goes through here as a single
-    request rather than a round trip per feature.
-    """
     if not annotations_create:
         return []
 
@@ -483,11 +518,14 @@ def create_annotations(
             for a, form_values in zip(annotations_create, normalized_form_values, strict=True)
         ]
         db.add_all(annotations)
+        _sync_task_answers(db, campaign, annotations)
         history.record(db, campaign.id, user_id, before, annotations)
-        bump_campaign_annotations_version(db, campaign.id)
         db.commit()
         return annotations
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         logger.exception("Failed to create annotations")
@@ -534,10 +572,14 @@ def update_annotation(
         if annotation_update.geometry_wkt is not None:
             annotation.geometry = ewkt(annotation_update.geometry_wkt)
 
-            # What was viewed during this geometry edit, so it only changes
-            # alongside the geometry.
-            viewed = viewed_imagery(db, campaign, {annotation_update.imagery_slice_id})
-            for column, value in viewed[annotation_update.imagery_slice_id].items():
+        relabelled_task = (
+            annotation.task_id is not None
+            and annotation_update.label_id is not None
+            and annotation_update.label_id != annotation.label_id
+        )
+        if annotation_update.geometry_wkt is not None or relabelled_task:
+            slice_id = annotation_update.imagery_slice_id if annotation.task_id is None else None
+            for column, value in viewed_imagery(db, campaign, {slice_id})[slice_id].items():
                 setattr(annotation, column, value)
 
         # Update label if provided
@@ -589,7 +631,6 @@ def update_annotation(
             annotation.flag_comment = annotation_update.flag_comment
 
         history.record(db, campaign.id, user_id, before, [annotation])
-        bump_campaign_annotations_version(db, annotation.campaign_id)
         db.commit()
         db.refresh(annotation)
 
@@ -855,17 +896,18 @@ def delete_annotations(
 
     _require_own_annotations(db, list(annotations), campaign, user_id, "delete")
     before = history.capture(db, list(annotations))
-
     try:
         for annotation in annotations:
             db.delete(annotation)
+        _sync_task_answers(db, campaign, annotations)
         history.record(db, campaign.id, user_id, before, [])
         record_annotation_deletions(db, campaign.id, sorted(found_ids))
-        touch_tasks(db, (a.task_id for a in annotations if a.task_id is not None))
-        bump_campaign_annotations_version(db, campaign.id)
         db.commit()
         return len(annotations)
 
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         logger.exception("Failed to delete annotations")

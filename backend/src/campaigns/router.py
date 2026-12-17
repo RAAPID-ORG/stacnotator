@@ -212,9 +212,6 @@ def get_campaign_with_imagery_windows(
     db: Session = Depends(get_db),
 ):
     """Get campaign with detailed imagery views and layouts (both default and personal)"""
-    # The annotation map busts its tile cache on this response's
-    # annotations_version, so a heuristically cached copy would leave every
-    # annotator looking at a stale map with nothing to show for it.
     response.headers["Cache-Control"] = "no-store"
     _recover_stale_registration(db, campaign)
     renew_at = renew_expiring_mpc_mosaics(db, campaign)

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Modal } from '~/shared/ui/Modal';
+import { ProjectMembersHint } from './ProjectMembersHint';
 import { Trans, useTranslation } from 'react-i18next';
 import type { ProjectUserOut } from '~/api/client';
 import type { TaskRow } from '~/shared/utils/taskSummary';
@@ -242,6 +243,7 @@ export const TaskAssignmentModal = ({
                 </div>
               ))}
             </div>
+            <ProjectMembersHint />
           </div>
         )}
 

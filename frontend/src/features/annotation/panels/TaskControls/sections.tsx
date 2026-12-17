@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconChevronLeft, IconChevronRight, IconFlag } from '~/shared/ui/Icons';
 import { useLayoutStore as useAppLayoutStore } from '~/shared/stores/layout.store';
@@ -13,9 +12,9 @@ import {
   DEFAULT_CONFIDENCE,
   finishDrawTask,
   goToNextTask,
+  reopenDrawTask,
   skipCurrent,
   submitAnnotation,
-  submitAuthoritative,
   taskLabellingPolicy,
 } from '../../taskActions';
 import { PointJumper } from './PointJumper';
@@ -156,18 +155,19 @@ export function ActionBar({ task }: { task: TaskRow }) {
   const selectedLabelId = useWorkStore((s) => s.selectedLabelId);
   const showAlert = useAppLayoutStore((s) => s.showAlert);
   // Kept across tasks: a reviewer settling a batch of tasks settles them all.
-  const [authoritative, setAuthoritative] = useState(false);
-  const asAuthoritative = authoritative && campaign.viewer_is_authoritative_reviewer === true;
+  const asAuthoritative =
+    useTasksStore((s) => s.authoritative) && campaign.viewer_is_authoritative_reviewer === true;
   // A draw task is answered by its shapes: Done replaces Submit.
   const drawTask = campaign.settings.task_output === 'draw';
 
-  const hasExistingLabel =
-    task.annotations.find((a) => a.created_by_user_id === currentUserId)?.label_id != null;
+  const mine = task.annotations.find((a) => a.created_by_user_id === currentUserId);
+  const hasExistingLabel = mine?.label_id != null;
   const { mayLabel, countsTowardCompletion, isAssignedToTask } = taskLabellingPolicy(task);
   const taskHasAssignments = task.assignments.length > 0;
   const answerPending = awaitingOwnAnswer(task, useCurrentTaskDetails(), currentUserId);
   const readiness = {
     selectedLabelId,
+    isAuthoritative: asAuthoritative,
     hasExistingLabel,
     mayLabel,
     isSubmitting: isBusy || answerPending,
@@ -203,6 +203,21 @@ export function ActionBar({ task }: { task: TaskRow }) {
         >
           {t('task.notAllowed')}
         </p>
+      )}
+      {drawTask && (mine?.outcome === 'drawn' || mine?.outcome === 'none_found') && (
+        <div className="flex items-center gap-2 text-xs text-neutral-600">
+          <span className="flex-1">
+            {t(mine.outcome === 'drawn' ? 'task.reopenDrawn' : 'task.reopenEmpty')}
+          </span>
+          <button
+            type="button"
+            className={navButtonClass}
+            disabled={isSkipDisabled}
+            onClick={() => void reopenDrawTask()}
+          >
+            {t('annotation:taskActions.reopen.confirm')}
+          </button>
+        </div>
       )}
       {answeredElsewhere && (
         <p
@@ -249,8 +264,8 @@ export function ActionBar({ task }: { task: TaskRow }) {
                 <input
                   type="checkbox"
                   aria-label={t('task.authoritativeToggle')}
-                  checked={authoritative}
-                  onChange={(e) => setAuthoritative(e.target.checked)}
+                  checked={asAuthoritative}
+                  onChange={(e) => useTasksStore.setState({ authoritative: e.target.checked })}
                   className="sr-only peer"
                 />
                 <span className="block w-6 h-3 bg-neutral-300 rounded-full peer-checked:bg-amber-500 transition-colors" />
@@ -264,22 +279,18 @@ export function ActionBar({ task }: { task: TaskRow }) {
           <button
             type="button"
             disabled={drawTask ? isSkipDisabled || !drewHere : isSubmitDisabled}
-            onClick={() =>
-              void (drawTask
-                ? finishDrawTask('drawn')
-                : asAuthoritative
-                  ? submitAuthoritative()
-                  : submitAnnotation())
-            }
+            onClick={() => void (drawTask ? finishDrawTask('drawn') : submitAnnotation())}
             title={
               drawTask
                 ? drewHere
                   ? t('task.doneTitle')
                   : t('annotation:taskActions.drawFirst')
                 : asAuthoritative
-                  ? isAssignedToTask
-                    ? t('task.authoritativeAssignedTitle')
-                    : t('task.authoritativeUnassignedTitle')
+                  ? selectedLabelId === null
+                    ? t('annotation:taskActions.labelRequired')
+                    : isAssignedToTask
+                      ? t('task.authoritativeAssignedTitle')
+                      : t('task.authoritativeUnassignedTitle')
                   : undefined
             }
             className={`flex-1 min-w-[5rem] inline-flex items-center justify-center h-7 px-3 text-xs font-medium text-white rounded-md shadow-sm transition-colors whitespace-nowrap disabled:bg-neutral-300 disabled:text-neutral-500 disabled:shadow-none disabled:cursor-not-allowed ${

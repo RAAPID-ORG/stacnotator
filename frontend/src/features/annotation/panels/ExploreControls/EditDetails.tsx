@@ -12,7 +12,7 @@ import {
   validateForm,
   wktToGeometry,
 } from '../../campaign/annotation';
-import { useCampaign, useCanModifyAnnotation } from '../../stores/campaign';
+import { useCampaign, useCampaignStore, useCanModifyAnnotation } from '../../stores/campaign';
 import { usePrefsStore } from '../../stores/prefs';
 import { useWorkStore } from '../../stores/work';
 import { labelSwatch } from '../../campaign/labelStyle';
@@ -21,7 +21,7 @@ import { LabelChips } from '../../components/LabelChips';
 import { CHIP_MIN_WIDTH } from '../../components/chipGrid';
 
 function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
-  const { t } = useTranslation('panels');
+  const { t } = useTranslation(['panels', 'annotation']);
   const campaign = useCampaign();
   const [labelId, setLabelId] = useState<number | null>(annotation.label_id);
   const [values, setValues] = useState<FormValues>(annotation.form_values ?? {});
@@ -52,7 +52,11 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
     if (labelId === null) return false;
     const answersChanged = labelId !== annotation.label_id || answersDirty;
     if (answersChanged) {
-      const { ok, missing } = validateForm(fields, values);
+      const { ok, missing, invalidNumber } = validateForm(fields, values);
+      if (invalidNumber !== undefined) {
+        showAlert(t('annotation:formFields.invalidNumber', { field: invalidNumber }), 'error');
+        return false;
+      }
       if (!ok) {
         showAlert(t('editDetails.missingRequired', { fields: missing.join(', ') }), 'error');
         return false;
@@ -69,15 +73,14 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
         body,
         throwOnError: true,
       });
+      if (useCampaignStore.getState().campaign?.id !== campaign.id) return false;
       useWorkStore.getState().setEditAnnotation(result.data);
       // The label decides how the map paints it, so the overlay has to learn
       // about the new one; the geometry is the session's, untouched here.
-      const geometry = useWorkStore.getState().edit?.geometry;
-      if (geometry) {
-        useWorkStore
-          .getState()
-          .recordWrites([{ id: annotation.id, labelId, geometry, origin: 'local' }]);
-      }
+      const geometry = wktToGeometry(result.data.geometry_wkt);
+      useWorkStore
+        .getState()
+        .recordWrites([{ id: annotation.id, labelId, geometry, origin: 'local' }]);
       showAlert(t('editDetails.updated'), 'success');
       return true;
     } catch (error) {

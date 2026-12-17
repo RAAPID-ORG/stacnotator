@@ -3,7 +3,7 @@
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -20,9 +20,11 @@ from src.campaigns.service import (
     update_campaign,
 )
 from src.campaigns.statistics import (
+    Answer,
     _calculate_krippendorff_alpha,
     _calculate_pairwise_agreement,
     _scoped_to_set,
+    get_campaign_statistics,
 )
 from src.layers import LayerOwner
 from src.tasks import service as tasks_service
@@ -90,6 +92,22 @@ class TestScopedToSet:
         sql = _compile(_scoped_to_set(self._statement(), 7))
         assert "JOIN data.tasks" in sql
         assert "data.tasks.task_set_id = 7" in sql
+
+
+def test_draw_campaign_does_not_score_matching_outcomes_as_agreement():
+    db = _mock_db()
+    users = [uuid4(), uuid4()]
+    db.scalars.return_value.all.return_value = [
+        Annotation(task_id=task_id, created_by_user_id=user, outcome=outcome)
+        for task_id, outcome in [(1, "drawn"), (2, "none_found")]
+        for user in users
+    ]
+    stats = get_campaign_statistics(
+        db, Campaign(id=1, name="Fields", task_output="draw", labels=[])
+    )
+    assert stats.tasks_with_multiple_annotations == 2
+    assert stats.krippendorff_alpha is None
+    assert stats.pairwise_agreements == []
 
 
 class TestKrippendorffAlpha:
@@ -161,55 +179,78 @@ class TestKrippendorffAlpha:
         assert _calculate_krippendorff_alpha(data) == pytest.approx(1.0)
 
 
+type TaskAnswers = dict[int, list[tuple[UUID, Answer]]]
+
+
 class TestPairwiseAgreement:
     """Pure-logic: no DB needed."""
 
     def test_no_shared_tasks(self):
         u1, u2 = uuid4(), uuid4()
-        data = {1: [(u1, 1)], 2: [(u2, 2)]}
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct is None
-        assert shared == 0
+        data: TaskAnswers = {1: [(u1, 1)], 2: [(u2, 2)]}
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage is None
+        assert pair.shared_tasks == 0
 
     def test_perfect_agreement(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, 1)],
             2: [(u1, 2), (u2, 2)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct == 100.0
-        assert shared == 2
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage == 100.0
+        assert pair.shared_tasks == 2
 
     def test_zero_agreement(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, 2)],
             2: [(u1, 2), (u2, 1)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct == 0.0
-        assert shared == 2
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage == 0.0
+        assert pair.shared_tasks == 2
 
     def test_partial_agreement(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, 1)],
             2: [(u1, 1), (u2, 2)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert pct == 50.0
-        assert shared == 2
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.agreement_percentage == 50.0
+        assert pair.shared_tasks == 2
 
     def test_ignores_none_labels(self):
         u1, u2 = uuid4(), uuid4()
-        data = {
+        data: TaskAnswers = {
             1: [(u1, 1), (u2, None)],
             2: [(u1, 1), (u2, 1)],
         }
-        pct, shared = _calculate_pairwise_agreement(u1, u2, data)
-        assert shared == 1
-        assert pct == 100.0
+        (pair,) = _calculate_pairwise_agreement([u1, u2], data)
+        assert pair.shared_tasks == 1
+        assert pair.agreement_percentage == 100.0
+
+    def test_sorted_pairs_include_annotators_without_task_answers(self):
+        a, b, c, d = sorted(uuid4() for _ in range(4))
+        data: TaskAnswers = {
+            1: [(c, "none_found"), (b, "drawn"), (a, "drawn")],
+            2: [(a, 0), (c, 0), (b, None)],
+            3: [(b, "none_found"), (a, "drawn")],
+        }
+        pairs = _calculate_pairwise_agreement([d, b, a, c], data)
+        assert [
+            (p.annotator1_id, p.annotator2_id, p.shared_tasks, p.agreement_percentage)
+            for p in pairs
+        ] == [
+            (str(a), str(b), 2, 50.0),
+            (str(a), str(c), 2, 50.0),
+            (str(a), str(d), 0, None),
+            (str(b), str(c), 1, 0.0),
+            (str(b), str(d), 0, None),
+            (str(c), str(d), 0, None),
+        ]
 
 
 class TestUpdateCampaign:
@@ -1032,9 +1073,8 @@ class TestDeleteTasks:
         db.scalars.return_value.all.side_effect = list(selects)
         return db
 
-    @patch("src.tasks.service.bump_campaign_annotations_version")
     @patch("src.tasks.service.record_annotation_deletions")
-    def test_labelled_answers_become_shapes(self, record_deletions, _bump):
+    def test_labelled_answers_become_shapes(self, record_deletions):
         task = MagicMock(id=1)
         labelled = MagicMock(id=7, outcome="labelled", task_id=1)
         skipped = MagicMock(id=8, outcome="skipped", task_id=1)
@@ -1046,9 +1086,8 @@ class TestDeleteTasks:
         assert [c.args[0] for c in db.delete.call_args_list] == [skipped, task]
         record_deletions.assert_called_once_with(db, 1, [8])
 
-    @patch("src.tasks.service.bump_campaign_annotations_version")
     @patch("src.tasks.service.record_annotation_deletions")
-    def test_deletes_answers_and_drawn_shapes_when_asked(self, record_deletions, _bump):
+    def test_deletes_answers_and_drawn_shapes_when_asked(self, record_deletions):
         task = MagicMock(id=1)
         answer = MagicMock(id=7, outcome="drawn")
         shape = MagicMock(id=9, outcome=None)

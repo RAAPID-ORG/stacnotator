@@ -1,6 +1,8 @@
 """A slice's tiles are derived from its mosaics and the visualizations' parameters, so a
 parameter edit shows on the next read without registering anything again."""
 
+from urllib.parse import parse_qs
+
 import pytest
 
 from src.config import TilerCfg
@@ -69,6 +71,29 @@ def test_each_rendering_is_drawn_from_the_mosaic_of_the_provider_it_routes_to():
         t for t in tiles.slice_tiles(collection, cover, "7") if t.visualization_id == 5
     )
     assert "assets=visual" in cover_rgb.url
+
+
+def test_single_asset_band_selection_uses_the_provider_syntax():
+    params = {"assets": ["image"], "bidx": [4, 3, 2]}
+    hosted = parse_qs(providers.build_viz_query_string(params))
+    assert hosted["bidx"] == ["4,3,2"]
+    assert "asset_bidx" not in hosted
+    params["extra_params"] = {"asset_bidx": "image|1,2,3"}
+    mpc = parse_qs(providers.build_viz_query_string(params, for_mpc=True))
+    assert mpc["asset_bidx"] == ["image|4,3,2"]
+    assert "bidx" not in mpc
+
+
+def test_function_arguments_are_not_output_bands():
+    expression = "where(nir>0,(nir-red)/maximum(nir+red,1e-6),0)"
+    params = {"expression": expression, "rescale": "-1,1", "colormap_name": "rdylgn"}
+    single = parse_qs(providers.build_viz_query_string(params))
+    assert single["colormap_name"] == ["rdylgn"]
+    assert single["rescale"] == ["-1,1"]
+    params["expression"] = f"{expression};red;green"
+    rgb = parse_qs(providers.build_viz_query_string(params))
+    assert "colormap_name" not in rgb
+    assert len(rgb["rescale"]) == 3
 
 
 def test_a_parameter_edit_changes_the_url_and_needs_no_new_mosaic():

@@ -52,7 +52,6 @@ def _campaign_orm_stub(project_id: int = 7) -> SimpleNamespace:
         name="Campaign",
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
         is_public=False,
-        annotations_version=0,
         settings=SimpleNamespace(
             **{
                 **_minimal_settings(),

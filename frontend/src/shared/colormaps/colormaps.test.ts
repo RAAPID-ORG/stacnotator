@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { gradientFor, formatTick, nextCategoricalColor, CATEGORICAL_PALETTE } from './colormaps';
+import {
+  gradientFor,
+  formatTick,
+  formatRange,
+  nextCategoricalColor,
+  CATEGORICAL_PALETTE,
+} from './colormaps';
 
 describe('gradientFor', () => {
   it('viridis gradient contains first and last stops', () => {
@@ -14,10 +20,17 @@ describe('gradientFor', () => {
     expect(gradientFor('PLASMA')).toBe(gradientFor('plasma'));
   });
 
-  it('unknown name falls back to grayscale', () => {
-    const g = gradientFor('unknown_colormap_xyz');
-    expect(g).toContain('#000000');
-    expect(g).toContain('#ffffff');
+  it.each([
+    ['spectral', '#9e0142', '#5e4fa2'],
+    ['blues', '#f7fbff', '#08306b'],
+    ['ylgnbu', '#ffffd9', '#081d58'],
+    ['coolwarm', '#3a4cc0', '#b30326'],
+  ])('shows %s in the same direction as the raster', (name, low, high) => {
+    expect(gradientFor(name)).toMatch(new RegExp(`${low}.*${high}`));
+  });
+
+  it('does not invent a grayscale ramp for an unknown palette', () => {
+    expect(gradientFor('unknown_colormap_xyz')).toBeUndefined();
   });
 
   it('empty string falls back to grayscale', () => {
@@ -28,6 +41,11 @@ describe('gradientFor', () => {
 });
 
 describe('formatTick', () => {
+  it('distinguishes narrow legend ranges around zero and at a nonzero offset', () => {
+    expect(formatRange(0.001, 0.004)).toEqual(['0.001', '0.004']);
+    expect(formatRange(1.001, 1.004)).toEqual(['1.001', '1.004']);
+  });
+
   it('integer stays integer', () => {
     expect(formatTick(0)).toBe('0');
     expect(formatTick(1)).toBe('1');

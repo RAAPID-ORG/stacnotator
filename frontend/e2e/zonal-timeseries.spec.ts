@@ -84,7 +84,7 @@ test('polygon tasks and prefetch use full geometry rather than a centroid or sam
     ],
   }));
   await page.reload();
-  await expect(page.getByText('Polygons: mean index of clear pixels')).toBeVisible();
+  await expect(page.getByText('Polygons: daily mean of pixel medians')).toBeVisible();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests.map((r) => r.postDataJSON())).toEqual(
     expect.arrayContaining([
