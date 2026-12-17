@@ -229,6 +229,11 @@
     "removeLabel": "Remove label",
     "addClass": "+ Add class"
   },
+  "polygonRepair": {
+    "title": "Repair invalid polygons?",
+    "description": "Features with invalid polygons: {{total}}. The first is feature {{first}}. Repair can change boundaries, split polygons into parts or change their area. Nothing has been imported yet. Cancel to correct the file yourself.",
+    "confirm": "Repair and continue"
+  },
   "importFeatures": {
     "wrongFileType": "Please upload a .geojson or .json file",
     "failed": "Failed to import features",

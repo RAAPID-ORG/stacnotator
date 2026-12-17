@@ -57,6 +57,60 @@ def _point(**extra) -> dict:
     return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [1, 2]}, **extra}
 
 
+@pytest.mark.parametrize("xy", [[12, 95], [-181, 0], [float("nan"), 1], [1, float("inf")]])
+def test_invalid_coordinates_cannot_be_repaired(xy):
+    contents = json.dumps({"type": "Point", "coordinates": xy}).encode()
+    with pytest.raises(GeoJSONParseError, match="WGS84"):
+        parse_geojson_features(contents, 10_000, repair_invalid=True)
+
+
+def test_malformed_properties_are_not_coerced_to_a_mapping():
+    with pytest.raises(GeoJSONParseError, match="properties object"):
+        parse_geojson_features(_collection(_point(properties="invalid")), 10_000)
+
+
+def test_invalid_vertex_in_a_later_polygon_rejects_the_whole_file():
+    geometry = {
+        "type": "MultiPolygon",
+        "coordinates": [
+            [[[0, 0], [1, 0], [1, 1], [0, 0]]],
+            [[[2, 2], [3, 2], [3, 91], [2, 2]]],
+        ],
+    }
+    with pytest.raises(GeoJSONParseError, match="Feature 1: expected finite WGS84"):
+        parse_geojson_features(_collection(_point(), {"geometry": geometry}), 10_000)
+
+
+def test_bowtie_needs_consent_and_keeps_both_lobes_as_one_feature():
+    ring = [[0, 0], [2, 2], [0, 2], [2, 0], [0, 0]]
+    feature = {"geometry": {"type": "Polygon", "coordinates": [ring]}, "id": 42}
+    contents = _collection(_point(), feature)
+    with pytest.raises(HTTPException) as exc:
+        parse_geojson_features(contents, 10_000)
+    assert exc.value.status_code == 409
+    assert exc.value.detail == {"code": "polygon_repair_required", "count": 1, "first_feature": 1}
+
+    (_, _), (geom, props) = parse_geojson_features(contents, 10_000, repair_invalid=True)
+    assert geom.geom_type == "MultiPolygon"
+    assert geom.area == pytest.approx(2)
+    assert props == {"id": 42}
+
+
+def test_unclosed_ring_needs_consent_even_when_shapely_closes_it():
+    contents = b'{"type":"Polygon","coordinates":[[[0,0],[1,0],[0,1]]]}'
+    with pytest.raises(HTTPException) as exc:
+        parse_geojson_features(contents, 10_000)
+    assert exc.value.status_code == 409
+    assert parse_geojson_features(contents, 10_000, repair_invalid=True)[0][0].area == 0.5
+
+
+def test_collapsed_polygon_is_not_imported_as_a_line_even_with_consent():
+    ring = [[0, 0], [1, 0], [2, 0], [0, 0]]
+    contents = json.dumps({"type": "Polygon", "coordinates": [ring]}).encode()
+    with pytest.raises(GeoJSONParseError, match="cannot repair"):
+        parse_geojson_features(contents, 10_000, repair_invalid=True)
+
+
 def test_a_feature_id_is_read_as_the_id_property():
     contents = _collection(_point(id=7, properties={"a": 1}), _point(properties={"id": 8}))
     assert [props["id"] for _, props in parse_geojson_features(contents, 10_000)] == [7, 8]

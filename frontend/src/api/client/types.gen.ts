@@ -7983,7 +7983,12 @@ export type IngestAnnotationsFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotations-geojson';
 };
 
@@ -8850,7 +8855,12 @@ export type ImportTasksFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotation-task-geojson';
 };
 
@@ -9523,7 +9533,12 @@ export type GenerateTasksFromSamplingData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/sampling/generate-tasks';
 };
 

@@ -127,6 +127,7 @@ def ingest_annotations_from_geojson(
     campaign: Campaign = Depends(require_campaign_admin),
     user: User = Depends(require_authenticated_user),
     file: UploadFile = File(...),
+    repair_invalid: bool = False,
 ):
     """
     Bulk-import existing features as standalone annotations (no task assignment).
@@ -140,7 +141,9 @@ def ingest_annotations_from_geojson(
         raise HTTPException(status_code=400, detail="File must be a .geojson or .json file")
 
     contents = file.file.read()
-    num_created = ingest.create_annotations_from_geojson(db, campaign, contents, user.id)
+    num_created = ingest.create_annotations_from_geojson(
+        db, campaign, contents, user.id, repair_invalid=repair_invalid
+    )
     return {"num_annotations_created": num_created}
 
 
