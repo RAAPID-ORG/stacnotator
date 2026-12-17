@@ -271,7 +271,7 @@ Tasks (upload, generate, assign, move between sets, delete) live on the campaign
 
 - **Browser-based login** - `stacnotator.login(url)` opens the app's `/sdk-auth` page, which hands a refresh token to a loopback-only local callback; no passwords in code. Local-auth backends are detected and need no login.
 - **`campaign.get_samples()`** - all labeled annotations as a DataFrame (lat/lon for points, unchanged GeoJSON geometry for everything else, resolved label names).
-- **`campaign.update_samples(train)`** - appends newly annotated samples to an existing training set (deduped by `annotation_id`, user-added columns preserved).
+- **`campaign.update_samples(train, exclude=test)`** - refreshes training samples from the current export, excluding held-out annotations and tasks. User-added columns survive for unchanged geometry and label IDs.
 - **`campaign.register_overlay(cog_url, ...)`** - registers a COG (e.g. model predictions) as an overlay layer, with auto-numbered names and an optional `mlops_link` (e.g. MLflow experiment).
 - Also: `upload_tasks()`, `register_vector_overlay()`, `overlays`/`vector_overlays`/`task_sets` listings, and conversion helpers (`to_cog`, `array_to_cog`, `merge_to_cog`, `to_pmtiles`).
 

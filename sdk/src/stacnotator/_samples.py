@@ -36,7 +36,8 @@ def samples_frame(feature_collection: dict[str, Any]) -> pd.DataFrame:
         rows.append(
             {
                 "annotation_id": properties.get("stacnotator_annotation_id"),
-                "task_id": properties.get("stacnotator_task_id"),
+                "task_id": properties.get("stacnotator_task_id")
+                or properties.get("stacnotator_output_of_task_id"),
                 "lat": lat,
                 "lon": lon,
                 "label_id": properties.get("stacnotator_label_id"),
