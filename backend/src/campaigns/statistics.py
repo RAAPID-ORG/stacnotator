@@ -7,8 +7,8 @@ from uuid import UUID
 
 import krippendorff
 import numpy as np
-from sqlalchemy import Select, func, select
-from sqlalchemy.orm import Session, defer
+from sqlalchemy import CompoundSelect, Select, select
+from sqlalchemy.orm import Session
 
 from src.annotation.models import Annotation
 from src.auth.models import User
@@ -141,7 +141,9 @@ def summarize_annotator_durations(
     }
 
 
-def _scoped_to_set(query: Select[Any], task_set_id: int | None) -> Select[Any]:
+def _scoped_to_set(
+    query: Select[Any], task_set_id: int | None
+) -> Select[Any] | CompoundSelect[Any]:
     """Narrow an annotation query to one task set.
 
     Agreement is only meaningful within a set: two sets are two different
@@ -151,8 +153,11 @@ def _scoped_to_set(query: Select[Any], task_set_id: int | None) -> Select[Any]:
     """
     if task_set_id is None:
         return query
-    task_id = func.coalesce(Annotation.task_id, Annotation.output_of_task_id)
-    return query.join(Task, task_id == Task.id).where(Task.task_set_id == task_set_id)
+    # Separate joins use both indexes. A row can have only one task link.
+    scoped = query.where(Task.task_set_id == task_set_id)
+    answers = scoped.join(Task, Annotation.task_id == Task.id)
+    outputs = scoped.join(Task, Annotation.output_of_task_id == Task.id)
+    return answers.union_all(outputs)
 
 
 def get_campaign_statistics(
@@ -162,19 +167,26 @@ def get_campaign_statistics(
 ) -> CampaignStatistics:
     """Per-annotator counts, label distributions, timing and agreement for a
     campaign, or one of its task sets."""
-    annotations = db.scalars(
-        _scoped_to_set(
-            select(Annotation)
-            .where(Annotation.campaign_id == campaign.id)
-            .options(defer(Annotation.geometry)),
-            task_set_id,
-        )
-    ).all()
+    query = select(
+        Annotation.id,
+        Annotation.created_by_user_id,
+        Annotation.task_id,
+        Annotation.outcome,
+        Annotation.label_id,
+        Annotation.active_seconds,
+    ).where(Annotation.campaign_id == campaign.id)
+    statement = select(Annotation).from_statement(_scoped_to_set(query, task_set_id))
+    annotations = db.scalars(statement).all()
 
     label_names = campaign.label_names
-    for annotation in annotations:
-        if annotation.label_id is not None:
-            label_names.setdefault(annotation.label_id, f"Unknown ({annotation.label_id})")
+    annotations_by_user: dict[UUID, list[Annotation]] = defaultdict(list)
+    annotations_by_task: dict[int, list[tuple[UUID, Answer]]] = defaultdict(list)
+    for ann in annotations:
+        annotations_by_user[ann.created_by_user_id].append(ann)
+        if ann.task_id:
+            annotations_by_task[ann.task_id].append((ann.created_by_user_id, task_answer(ann)))
+        if ann.label_id is not None and ann.label_id not in label_names:
+            label_names[ann.label_id] = f"Unknown ({ann.label_id})"
     # The API uses display names as keys. Use the same unambiguous keys for
     # every annotator, even if they used only one of two same-named labels.
     if len(set(label_names.values())) != len(label_names):
@@ -183,13 +195,6 @@ def get_campaign_statistics(
     def label_distribution(anns: Iterable[Annotation]) -> dict[str, int]:
         counts = Counter(a.label_id for a in anns if a.label_id is not None)
         return {label_names[label_id]: count for label_id, count in counts.items()}
-
-    annotations_by_user: dict[UUID, list[Annotation]] = defaultdict(list)
-    annotations_by_task: dict[int, list[tuple[UUID, Answer]]] = defaultdict(list)
-    for ann in annotations:
-        annotations_by_user[ann.created_by_user_id].append(ann)
-        if ann.task_id:
-            annotations_by_task[ann.task_id].append((ann.created_by_user_id, task_answer(ann)))
 
     durations = summarize_annotator_durations(
         (a.created_by_user_id, a.active_seconds) for a in annotations if a.task_id
