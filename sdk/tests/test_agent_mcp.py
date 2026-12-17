@@ -199,7 +199,7 @@ def test_exploration_rejects_an_old_task_and_records_the_failure(browsers):
 @responses.activate
 def test_successful_answer_is_recorded_after_submission(browsers):
     _start_task([TASK])
-    agent_mcp._label_names[AGENT] = {1: "Forest"}
+    asyncio.run(agent_mcp.campaign_context(AGENT))
     responses.post(f"{BASE}/api/agents/{AGENT}/tasks/5/annotate", json={"status": "saved"})
     asyncio.run(agent_mcp.submit_label(AGENT, 5, 1, 4, "Dense canopy"))
     event = browsers.recorded[-1]

@@ -110,7 +110,7 @@ chart takes a full row; cell_px shrinks to fit the image limits.
 
 IMAGES_WITHHELD = (
     "The model API's content filter refused the images of this message, so they are left "
-    "out: use the metadata and time series values above."
+    "out. Request another view or skip if you have not seen any images."
 )
 
 WITHHELD_FLAG = "decided without images the content filter refused"
@@ -135,13 +135,18 @@ def _split(output: list[str | Image]) -> tuple[dict[str, Any], list[bytes]]:
     return payload, [cast(bytes, image.data) for image in output[1:] if isinstance(image, Image)]
 
 
-def _missing_tiles(payload: dict[str, Any]) -> list[str]:
-    return [
+def _view_flags(payload: dict[str, Any]) -> list[str]:
+    views = payload.get("views", [])
+    flags = ["one or more views failed"] if any("error" in view for view in views) else []
+    missing = [
         cell.get("label", f"#{cell.get('i')}")
-        for view in payload.get("views", [])
+        for view in views
         for cell in view.get("meta", {}).get("cells", [])
-        if cell.get("tiles_missing")
+        if cell.get("tiles_missing") or cell.get("warning")
     ]
+    if missing:
+        flags.append("imagery missing for: " + ", ".join(missing))
+    return flags
 
 
 def tool_specs(server_tools: list[Any]) -> list[ToolSpec]:
@@ -209,15 +214,9 @@ class Labeller:
             f"Task {task['task_id']} (sample {task.get('annotation_number')}), "
             f"lat {task['lat']}, lon {task['lon']}. First look:\n{json.dumps(payload)}"
         )
-        flags = []
-        missing = _missing_tiles(payload)
-        if missing:
-            text += (
-                "\n\nSome tiles of these cells could not be loaded and are hatched: "
-                + ", ".join(missing)
-                + ". Ask for them again with get_views if you need them."
-            )
-            flags.append("imagery missing for: " + ", ".join(missing))
+        flags = _view_flags(payload)
+        if flags:
+            text += "\n\n" + "; ".join(flags) + ". Request another view if needed."
         try:
             return await self._session(agent_id, task["task_id"], UserTurn(text, images), flags)
         except ContentBlockedError as exc:
@@ -231,9 +230,12 @@ class Labeller:
         session = self._model.session(self._instructions, self._tools)
         items: list[UserTurn | ToolResult] = [opening]
         tokens = [0, 0]
+        saw_images = False
         for turn in range(1, self._max_turns + 1):
             last = turn == self._max_turns
             reply, withheld = await _send(session, items, FINISH_TOOLS if last else None)
+            if not withheld and any(item.images for item in items):
+                saw_images = True
             if withheld and WITHHELD_FLAG not in flags:
                 flags.append(WITHHELD_FLAG)
             tokens = [tokens[0] + reply.input_tokens, tokens[1] + reply.output_tokens]
@@ -242,6 +244,10 @@ class Labeller:
                 continue
             results: list[UserTurn | ToolResult] = []
             for call in reply.tool_calls:
+                if call.name == "submit_label" and not saw_images:
+                    comment = "Skipped: no images were delivered to the model."
+                    await agent_mcp.skip_task(agent_id, task_id, comment)
+                    return Answer({"label_id": None, "comment": comment}, turn, *tokens)
                 result, answer = await self._run_tool(agent_id, task_id, call, flags)
                 if answer is not None:
                     return replace(
@@ -264,16 +270,19 @@ class Labeller:
                 arguments.get("flag_comment") if arguments.get("flagged_for_review") else None
             ]
             arguments["flagged_for_review"] = True
-            arguments["flag_comment"] = "; ".join(filter(None, [*comments, *flags]))
+            arguments["flag_comment"] = "; ".join(filter(None, [*comments, *dict.fromkeys(flags)]))
         try:
             output = await TOOLS[call.name](agent_id, task_id, **arguments)
         except (ToolError, TypeError) as exc:
+            if call.name not in FINISH_TOOLS:
+                flags.append(f"{call.name} failed")
             return ToolResult(call.call_id, f"Error: {exc}"), None
         if call.name in FINISH_TOOLS:
             if call.name == "skip_task":
                 arguments["label_id"] = None
             return ToolResult(call.call_id, output), Answer(arguments)
         payload, images = _split(output)
+        flags.extend(_view_flags(payload))
         return ToolResult(call.call_id, json.dumps(payload), images), None
 
     def _name(self, label_id: int | None) -> str:
@@ -343,6 +352,8 @@ class RunOptions:
 
 
 async def run(options: RunOptions, model: OpenAIResponses) -> int:
+    if options.agent_ids and options.task_set_id is not None:
+        raise LabellingError("--task-set-id only applies when registering new agents.")
     try:
         await model.check()
     except Exception as exc:
@@ -351,15 +362,20 @@ async def run(options: RunOptions, model: OpenAIResponses) -> int:
     agents: list[tuple[str, str]] = []
     context: dict[str, Any] | None = None
     if options.agent_ids:
-        for agent_id in options.agent_ids:
+        resumed = [await agent_mcp._agent(agent_id) for agent_id in options.agent_ids]
+        if len({agent["campaign_id"] for agent in resumed}) != 1:
+            raise LabellingError("All resumed agents must belong to the same campaign.")
+        for agent_id, agent in zip(options.agent_ids, resumed, strict=True):
             await agent_mcp.set_image_limits(
                 agent_id, options.max_image_edge_px, options.max_image_megapixels
             )
             if options.first_look:
                 await agent_mcp.set_default_views(agent_id, cast(Any, options.first_look))
-            agent = await agent_mcp._agent(agent_id)
+            current = json.loads(await agent_mcp.campaign_context(agent_id))
+            if context is not None and current != context:
+                raise LabellingError("Campaign context changed during startup. Restart the run.")
+            context = current
             agents.append((agent_id, agent["name"]))
-        context = json.loads(await agent_mcp.campaign_context(options.agent_ids[0]))
     elif options.campaign_id is not None:
         for i in range(1, options.agents + 1):
             registered = json.loads(
@@ -371,7 +387,7 @@ async def run(options: RunOptions, model: OpenAIResponses) -> int:
                     description="Labelled through a model API with stacnotator-label",
                     task_count=options.tasks_per_agent,
                     task_set_id=options.task_set_id,
-                    takes_over_work=True,
+                    takes_over_work=options.task_set_id is None,
                     default_views=cast(Any, options.first_look),
                     watch_window=options.watch and i == 1,
                 )
@@ -380,7 +396,9 @@ async def run(options: RunOptions, model: OpenAIResponses) -> int:
             if "render_browser" in registered:
                 raise LabellingError(registered["render_browser"])
             agents.append((agent["agent_id"], agent["name"]))
-            context = context or registered["context"]
+            if context is not None and registered["context"] != context:
+                raise LabellingError("Campaign context changed during startup. Restart the run.")
+            context = registered["context"]
             log.info("registered %s (%s)", agent["name"], agent["agent_id"])
         log.info("progress: %s", registered["agents_page"])
     if context is None:
@@ -400,7 +418,7 @@ async def run(options: RunOptions, model: OpenAIResponses) -> int:
     if failed:
         log.error(
             "Resume with --agent-id for the stopped agents, or free their tasks with "
-            "`stacnotator-label release`."
+            "`stacnotator-label release --url ... --campaign ... --agent-id <id>`."
         )
     return 1 if failed else 0
 
@@ -513,7 +531,7 @@ def main(argv: list[str] | None = None) -> None:
     except KeyboardInterrupt:
         raise SystemExit(
             "Stopped. The agents keep their unfinished tasks: resume with --agent-id, or free "
-            "them with `stacnotator-label release`."
+            "them with `stacnotator-label release --url ... --campaign ... --agent-id <id>`."
         ) from None
 
 
