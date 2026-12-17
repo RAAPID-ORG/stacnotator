@@ -210,9 +210,10 @@ uvx --from "stacnotator-sdk[api] @ git+https://github.com/RAAPID-ORG/stacnotator
   (2048 px and 4 MP by default); set them to what your model takes in without downscaling.
 - **Task scope.** `--task-set-id` restricts initial assignments and disables campaign-wide
   take-over for the new agents. It cannot be used to change a resumed agent's assignments.
-- **Stopping and resuming.** Before submitting, the SDK compares the labels, form fields
-  and guide with the current campaign summary. If they changed, the worker stops. Check
-  your instructions before restarting. Agents keep their unfinished tasks. Resume with
+- **Stopping and resuming.** The runner loads campaign settings when starting or resuming,
+  not before each task. Coordinate changes with your team: stop the run before editing
+  labels or form fields, and check the instructions file before resuming.
+  Agents keep their unfinished tasks. Resume with
   `run --agent-id <id>` (repeatable within one campaign) or free them with
   `stacnotator-label release --url ... --campaign <id> --agent-id <agent-id>` per agent.
   Omitting `--agent-id` releases work from all your agents in that campaign.

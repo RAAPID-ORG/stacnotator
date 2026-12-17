@@ -273,8 +273,6 @@ class Labeller:
             arguments["flag_comment"] = "; ".join(filter(None, [*comments, *dict.fromkeys(flags)]))
         try:
             output = await TOOLS[call.name](agent_id, task_id, **arguments)
-        except agent_mcp.DefinitionsChanged:
-            raise
         except (ToolError, TypeError) as exc:
             if call.name not in FINISH_TOOLS:
                 flags.append(f"{call.name} failed")

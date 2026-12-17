@@ -213,7 +213,7 @@ _agents: dict[str, dict[str, Any]] = {}
 _default_views: dict[str, list[ViewSpec]] = {}
 _current_tasks: dict[str, dict[str, Any]] = {}
 _image_limits: dict[str, dict[str, float]] = {}
-_definitions: dict[str, dict[str, Any]] = {}
+_label_names: dict[str, dict[int, str]] = {}
 # The views behind the images of each agent's recent replies, by reply number, at the size
 # they were drawn and with the task they are centred on, so a probe's pixel can be turned
 # back into a place.
@@ -467,10 +467,9 @@ async def _record_step(
     if error:
         event["error"] = error
     label_id = request.get("label_id")
-    for label in _definitions.get(agent_id, {}).get("labels", []):
-        if label["id"] == label_id:
-            event["label_name"] = label["name"]
-            break
+    label = _label_names.get(agent_id, {}).get(label_id) if isinstance(label_id, int) else None
+    if label is not None:
+        event["label_name"] = label
     recording = _recording()
     async with recording.lock:
         try:
@@ -501,7 +500,7 @@ async def login(url: str) -> str:
             _current_tasks,
             _image_limits,
             _replies,
-            _definitions,
+            _label_names,
         ):
             state.clear()
     _session_url = url
@@ -587,7 +586,8 @@ async def register_agent(
     _image_limits[agent_id] = limits
     page = _agents_page(agent)
     try:
-        context = await _read_context(agent_id)
+        context = await _on_page(agent_id, "context")
+        _label_names[agent_id] = {label["id"]: label["name"] for label in context["labels"]}
         views = await _views_of(agent_id)
     except ToolError as exc:
         # The agent exists either way: registering again would make a second one.
@@ -619,26 +619,14 @@ async def register_agent(
     )
 
 
-class DefinitionsChanged(ToolError):
-    pass
-
-
-def _definitions_of(settings: dict[str, Any]) -> dict[str, Any]:
-    return {key: settings.get(key) for key in ("labels", "form_fields", "guide_markdown")}
-
-
-async def _read_context(agent_id: str) -> dict[str, Any]:
-    context: dict[str, Any] = await _on_page(agent_id, "context")
-    _definitions[agent_id] = _definitions_of(context)
-    return context
-
-
 @server.tool(structured_output=False)
 async def campaign_context(agent_id: str) -> str:
     """The agent's campaign: guide_markdown, labels (use their ids), form_fields, imagery
     sources with collections and slices (slice ids, dates, visualizations, max_native_zoom),
     basemaps and time series. Read it before labelling."""
-    return _json(await _read_context(agent_id))
+    context = await _on_page(agent_id, "context")
+    _label_names[agent_id] = {label["id"]: label["name"] for label in context["labels"]}
+    return _json(context)
 
 
 @server.tool(structured_output=False)
@@ -646,8 +634,8 @@ async def set_campaign_guide(campaign_id: int, guide_markdown: str) -> str:
     """Replace a campaign's labelling guide, which people and agents read before labelling.
     Only with a guide the user gave you (pasted, or a file they named) or approved after
     you showed it to them: show the current guide from get_campaign first, and never write
-    or rewrite one unasked. Campaign admins only. Running agents must reload their
-    campaign context and reconsider the task after a change."""
+    or rewrite one unasked. Campaign admins only. Agents registered before keep the guide
+    they read, so brief running workers about the change."""
     if not guide_markdown.strip():
         raise ToolError("The guide is empty: pass the text the user gave you.")
     await _api(_http().patch, f"/campaigns/{campaign_id}", {"guide_markdown": guide_markdown})
@@ -833,16 +821,6 @@ async def _annotate(agent_id: str, task_id: int, body: dict[str, Any]) -> str:
     task = current if current and current["task_id"] == task_id else {"task_id": task_id}
     action = "skip_task" if body["label_id"] is None else "submit_label"
     try:
-        if agent_id not in _definitions:
-            raise ToolError("Read campaign_context before answering a task.")
-        campaign_id = (await _agent(agent_id))["campaign_id"]
-        summary = await _api(_http().get, f"/campaigns/{campaign_id}/summary")
-        if _definitions_of(summary["settings"]) != _definitions[agent_id]:
-            await _browsers().close(agent_id)
-            raise DefinitionsChanged(
-                "Campaign labels, form fields or guide changed. Read campaign_context "
-                "and reconsider this task before answering."
-            )
         result = await _api(_http().post, f"/agents/{agent_id}/tasks/{task_id}/annotate", body)
     except ToolError as exc:
         await _record_step(agent_id, task, action, body, {}, error=str(exc))
@@ -871,7 +849,7 @@ async def remove_agent(agent_id: str) -> str:
     toward the limit of agents per campaign. What it labelled or skipped is kept. Use it for
     agents from a test run or a crashed one; never for an agent another worker still uses."""
     await _api(_http().delete, f"/agents/{agent_id}")
-    for cache in (_agents, _default_views, _current_tasks, _image_limits, _replies, _definitions):
+    for cache in (_agents, _default_views, _current_tasks, _image_limits, _replies, _label_names):
         cache.pop(agent_id, None)
     await _browsers().close(agent_id)
     return _json({"removed": agent_id})
