@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import Depends, Header, HTTPException, Response
 from fastapi.encoders import jsonable_encoder
 from geoalchemy2.shape import to_shape
+from shapely import from_wkb
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -138,8 +139,10 @@ def replay(
     }
     if tasks.keys() != task_ids:
         raise HTTPException(status_code=409, detail="A task used by this action no longer exists")
-    for row in restored:
+    for row, saved in zip(restored, desired, strict=True):
         if row.task_id is not None:
+            if row.label_id is not None:
+                service.validate_label_id(campaign, row.label_id)
             require_task_access(db, campaign, tasks[row.task_id], user_id)
             try:
                 resolve_task_outcome(
@@ -149,8 +152,10 @@ def replay(
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
             service._require_drawing_access(db, campaign, user_id, {row.output_of_task_id})
-        if row.label_id is not None:
-            service.validate_label_id(campaign, row.label_id)
+            if row.label_id is not None:
+                service.validate_shape_label(
+                    campaign, row.label_id, from_wkb(saved["geometry"]).geom_type, status_code=409
+                )
         service.validate_annotation_form_values(
             campaign, row.form_values, enforce_required=row.label_id is not None
         )

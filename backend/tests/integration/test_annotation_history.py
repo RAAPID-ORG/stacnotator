@@ -75,6 +75,20 @@ def create(db, campaign, user, **kwargs):
     )
 
 
+def test_redo_cannot_restore_a_shape_incompatible_with_its_label(history_db):
+    db, campaign, user = history_db
+    shape_id = create(db, campaign, user).id
+    action = action_id(db)
+    history.replay(db, campaign, user.id, action, undo=True)
+    campaign.labels = [{"id": 1, "name": "Forest", "geometry_type": "polygon"}]
+    db.flush()
+    with pytest.raises(HTTPException) as exc:
+        history.replay(db, campaign, user.id, action, undo=False)
+    assert exc.value.status_code == 409
+    assert "requires polygon" in exc.value.detail
+    assert db.get(Annotation, shape_id) is None
+
+
 def test_create_delete_and_repeated_replay_keep_identity_and_metadata(history_db):
     db, campaign, user = history_db
     annotation = create(

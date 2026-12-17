@@ -19,7 +19,7 @@ from src.annotation.forms import (
     validate_form_values,
 )
 from src.annotation.models import Annotation
-from src.annotation.service import validate_label_id
+from src.annotation.service import validate_shape_label
 from src.campaigns.models import Campaign
 from src.geometry import ewkt
 from src.tasks.ingest import MAX_FILE_SIZE, GeoJSONParseError, parse_geojson_features
@@ -77,13 +77,13 @@ def create_annotations_from_geojson(
                 detail=f"Feature {idx}: label id '{raw_label}' is not a valid integer",
             ) from exc
         try:
-            validate_label_id(campaign, label_id)
+            validate_shape_label(campaign, label_id, geom.geom_type)
         except HTTPException as exc:
             if exc.status_code != 400:
                 raise
             raise HTTPException(
                 status_code=400,
-                detail=f"Feature {idx}: label id {label_id} is not a label of this campaign",
+                detail=f"Feature {idx}: {exc.detail}",
             ) from None
 
         raw_form_values = properties.get("stacnotator_form_values")

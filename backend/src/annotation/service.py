@@ -4,6 +4,8 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException
+from geoalchemy2.shape import to_shape
+from shapely import from_wkt
 from sqlalchemy import String, exists, func, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased, joinedload
@@ -101,6 +103,30 @@ def validate_label_id(campaign: Campaign, label_id: int) -> None:
         raise HTTPException(
             status_code=400,
             detail=f"label_id {label_id} is not a label of this campaign",
+        )
+
+
+_SHAPE_TYPES = {
+    "Point": "point",
+    "LineString": "line",
+    "Polygon": "polygon",
+    "MultiPolygon": "polygon",
+}
+
+
+def validate_shape_label(
+    campaign: Campaign, label_id: int, geometry_type: str, *, status_code: int = 400
+) -> None:
+    label = next((label for label in campaign.labels if label["id"] == label_id), None)
+    if label is None:
+        raise HTTPException(
+            status_code=status_code, detail=f"label_id {label_id} is not a label of this campaign"
+        )
+    expected = label.get("geometry_type", "polygon")
+    if _SHAPE_TYPES.get(geometry_type) != expected:
+        raise HTTPException(
+            status_code=status_code,
+            detail=f"Label {label_id} requires {expected} geometry, got {geometry_type}",
         )
 
 
@@ -533,8 +559,8 @@ def create_annotations(
         db, campaign, user_id, {a.output_of_task_id for a in annotations_create}
     )
     _validate_origin_tasks(db, campaign, annotations_create)
-    for label_id in {a.label_id for a in annotations_create}:
-        validate_label_id(campaign, label_id)
+    for item in annotations_create:
+        validate_shape_label(campaign, item.label_id, from_wkt(item.geometry_wkt).geom_type)
 
     fields = campaign_form_fields(campaign)
     try:
@@ -623,8 +649,8 @@ def update_annotation(
 
         # Update label if provided
         if annotation_update.label_id is not None:
-            validate_label_id(campaign, annotation_update.label_id)
             if annotation.task_id is not None:
+                validate_label_id(campaign, annotation_update.label_id)
                 if campaign.task_output != "classify":
                     raise HTTPException(
                         status_code=400,
@@ -633,6 +659,17 @@ def update_annotation(
                 # Labelling a skipped task turns the skip into an answer.
                 annotation.outcome = "labelled"
             annotation.label_id = annotation_update.label_id
+
+        if (
+            annotation.task_id is None
+            and annotation.label_id is not None
+            and (
+                annotation_update.label_id is not None or annotation_update.geometry_wkt is not None
+            )
+        ):
+            validate_shape_label(
+                campaign, annotation.label_id, to_shape(annotation.geometry).geom_type
+            )
 
         # Patch semantics like every other field: omitting form_values keeps
         # the stored answers, sending {} clears them (normalizes to None).

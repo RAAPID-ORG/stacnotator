@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeCampaign, makeTaskRow } from './testing/fixtures';
+import { makeCampaign, makeTask, makeTaskRow } from './testing/fixtures';
 import { seedCampaign } from './testing/seed';
 import * as api from '~/api/client';
 import type {
@@ -11,6 +11,7 @@ import type {
 import { taskRowAnswer, type TaskRow } from '~/shared/utils/taskSummary';
 import type { FormField } from './campaign/annotation';
 import { useLayoutStore } from '~/shared/stores/layout.store';
+import { useCampaignStore } from './stores/campaign';
 import { useTasksStore } from './stores/tasks';
 import { useWorkStore } from './stores/work';
 import { skipCurrent, submitAnnotation, submitCurrent, type SubmitParams } from './taskActions';
@@ -99,6 +100,57 @@ describe('delayed task confirmations', () => {
     useTasksStore.getState().reset();
     useLayoutStore.setState({
       showConfirmDialog: useLayoutStore.getInitialState().showConfirmDialog,
+    });
+  });
+
+  function prepareRemoval() {
+    useCampaignStore.setState({ workMode: 'tasks' });
+    const mine = annotation();
+    const task = { ...TASK, annotations: [taskRowAnswer(mine)] };
+    useTasksStore.setState({
+      allTasks: [task],
+      visibleTasks: [task],
+      currentDetails: makeTask({ id: task.id, annotations: [mine] }),
+      knnValidationEnabled: false,
+    });
+    useWorkStore.setState({
+      selectedLabelId: null,
+      taskAnswer: { taskId: task.id, updatedAt: mine.updated_at },
+      confidence: 8,
+      flagged: true,
+      flagComment: 'check',
+      formValues: { '1': 'previous' },
+      sliceNotes: { 1: { slice_id: 1, text: 'previous' } },
+    });
+  }
+
+  it('keeps a new Explore draft when the task deletion finishes', async () => {
+    prepareRemoval();
+    vi.mocked(api.deleteAnnotation).mockImplementationOnce(async () => {
+      useCampaignStore.setState({ workMode: 'explore' });
+      useWorkStore.setState({ comment: 'new draft' });
+      return deleted();
+    });
+    await submitAnnotation();
+    expect(useWorkStore.getState().comment).toBe('new draft');
+  });
+
+  it('clears the removed answer before another label is submitted on the same task', async () => {
+    prepareRemoval();
+    vi.mocked(api.deleteAnnotation).mockResolvedValue(deleted());
+    await submitAnnotation();
+    expect(api.deleteAnnotation).toHaveBeenCalledOnce();
+    useWorkStore.getState().setSelectedLabelId(11);
+    await submitAnnotation();
+    expect(vi.mocked(api.annotateTask).mock.calls[0][0].body).toMatchObject({
+      expected_updated_at: null,
+      label_id: 11,
+      comment: null,
+      confidence: 5,
+      flagged_for_review: false,
+      flag_comment: null,
+      form_values: null,
+      slice_comments: [],
     });
   });
 

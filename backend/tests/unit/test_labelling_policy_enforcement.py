@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from geoalchemy2.elements import WKTElement
 
 from src.annotation.schemas import AnnotationCreate, AnnotationUpdate, TaskAnswerCreate
 from src.annotation.service import (
@@ -34,6 +35,7 @@ def _campaign(policy: LabellingPolicy, *, campaign_id=1, is_public=False):
     campaign.id = campaign_id
     campaign.is_public = is_public
     campaign.label_names = {1: "Forest"}
+    campaign.labels = [{"id": 1, "geometry_type": "point"}]
     campaign.labelling_policy = policy.model_dump(mode="json")
     return campaign
 
@@ -134,6 +136,7 @@ class TestExploreAxisEnforcement:
         existing = MagicMock()
         existing.output_of_task_id = None
         existing.task_id = None
+        existing.geometry = WKTElement("POINT(1 2)", srid=4326)
         existing.created_by_user_id = user_id
         existing.form_values = None
         db.execute.return_value.scalar_one_or_none.return_value = existing
