@@ -24,6 +24,7 @@ from src.campaigns.statistics import (
     _calculate_krippendorff_alpha,
     _calculate_pairwise_agreement,
     _scoped_to_set,
+    get_campaign_statistics,
 )
 from src.layers import LayerOwner
 from src.tasks import service as tasks_service
@@ -91,6 +92,22 @@ class TestScopedToSet:
         sql = _compile(_scoped_to_set(self._statement(), 7))
         assert "JOIN data.tasks" in sql
         assert "data.tasks.task_set_id = 7" in sql
+
+
+def test_draw_campaign_does_not_score_matching_outcomes_as_agreement():
+    db = _mock_db()
+    users = [uuid4(), uuid4()]
+    db.scalars.return_value.all.return_value = [
+        Annotation(task_id=task_id, created_by_user_id=user, outcome=outcome)
+        for task_id, outcome in [(1, "drawn"), (2, "none_found")]
+        for user in users
+    ]
+    stats = get_campaign_statistics(
+        db, Campaign(id=1, name="Fields", task_output="draw", labels=[])
+    )
+    assert stats.tasks_with_multiple_annotations == 2
+    assert stats.krippendorff_alpha is None
+    assert stats.pairwise_agreements == []
 
 
 class TestKrippendorffAlpha:

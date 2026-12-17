@@ -355,6 +355,7 @@ export const TasksTab: React.FC<Props> = ({
           <section className={sectionCls}>
             <Statistics
               campaignId={campaignId}
+              showAgreement={campaign.settings.task_output === 'classify'}
               taskSetId={taskScope === 'all' ? undefined : taskScope}
             />
           </section>

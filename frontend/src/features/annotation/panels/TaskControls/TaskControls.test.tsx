@@ -25,6 +25,7 @@ vi.mock('~/api/client', async () => {
     ...actual,
     claimTask: vi.fn(),
     annotateTask: vi.fn(),
+    deleteAnnotation: vi.fn(),
     getTaskSummary: vi.fn(),
     getTaskDetails: vi.fn(),
   };
@@ -249,6 +250,47 @@ describe('TaskControls draw task', () => {
     act(() => useWorkStore.getState().recordDeletes([21]));
     expect(done).toHaveProperty('disabled', true);
     expect(nothingHere).toHaveProperty('disabled', false);
+  });
+
+  it('allows Nothing here after the server reports the last batch shape was removed', async () => {
+    seed(makeCampaign({ settings: { ...OPEN_POLICY.settings, task_output: 'draw' } }), [OPEN_TASK]);
+    useWorkStore.getState().noteDrawn({ output_of_task_id: OPEN_TASK.id }, []);
+    vi.mocked(api.getTaskSummary).mockResolvedValue(
+      apiSuccess(makeTaskSummary([taskRowFromTaskOut(OPEN_TASK)], '2024-01-01T00:00:05Z'))
+    );
+    render(<TaskControls />);
+    const nothingHere = await screen.findByRole('button', { name: 'Nothing here' });
+    expect(nothingHere).toHaveProperty('disabled', true);
+    await act(() => useTasksStore.getState().syncRemoteTasks());
+    expect(nothingHere).toHaveProperty('disabled', false);
+  });
+
+  it('only removes a submitted drawing answer after confirming Reopen', async () => {
+    const answer = makeTaskAnnotation({
+      id: 32,
+      label_id: null,
+      outcome: 'none_found',
+      created_by_user_id: 'u1',
+    });
+    seed(makeCampaign({ settings: { ...OPEN_POLICY.settings, task_output: 'draw' } }), [
+      { ...OPEN_TASK, annotations: [answer] },
+    ]);
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    useLayoutStore.setState({ showConfirmDialog: confirm });
+    vi.mocked(api.deleteAnnotation).mockResolvedValue(
+      apiSuccess({ task_status: 'pending', assignment_status: 'pending' })
+    );
+    render(<TaskControls />);
+    const reopen = await screen.findByRole('button', { name: 'Reopen' });
+    await act(async () => {
+      fireEvent.click(reopen);
+    });
+    expect(api.deleteAnnotation).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(reopen);
+    });
+    expect(vi.mocked(api.deleteAnnotation).mock.calls[0][0].path.annotation_id).toBe(32);
+    expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
   });
 });
 

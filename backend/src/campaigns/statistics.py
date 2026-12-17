@@ -215,6 +215,7 @@ def get_campaign_statistics(
         )
     annotators.sort(key=lambda x: x.total_annotations, reverse=True)
 
+    classify = campaign.task_output == "classify"
     return CampaignStatistics(
         campaign_id=campaign.id,
         campaign_name=campaign.name,
@@ -223,7 +224,11 @@ def get_campaign_statistics(
             1 for annots in annotations_by_task.values() if len(annots) >= 2
         ),
         overall_label_distribution=label_distribution(annotations),
-        krippendorff_alpha=_calculate_krippendorff_alpha(annotations_by_task),
+        krippendorff_alpha=_calculate_krippendorff_alpha(annotations_by_task) if classify else None,
         annotators=annotators,
-        pairwise_agreements=_calculate_pairwise_agreement(annotations_by_user, annotations_by_task),
+        pairwise_agreements=(
+            _calculate_pairwise_agreement(annotations_by_user, annotations_by_task)
+            if classify
+            else []
+        ),
     )
