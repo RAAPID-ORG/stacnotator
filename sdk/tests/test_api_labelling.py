@@ -113,10 +113,40 @@ def test_a_session_runs_the_tools_and_feeds_back_rejected_labels(server):
     tool_result = model.sent[1][0]
     assert tool_result.call_id == "c-get_views" and tool_result.images == [JPEG]
     assert "Label 7 is not one of" in model.sent[2][0].text
-    assert server[-1][1]["flagged_for_review"]
-    assert "imagery missing for: #0 May 2026" in server[-1][1]["flag_comment"]
+    assert not server[-1][1].get("flagged_for_review")
     assert "Rules: crops are green." in model.instructions[0]
     assert "the campaign's own guide" not in model.instructions[0]
+
+
+def test_a_different_view_does_not_clear_missing_imagery(server):
+    opening = bundle(missing=True)
+    payload = json.loads(str(opening[0]))
+    payload["views"][0]["view"] = {"cells": [{"slice_id": 12}]}
+    opening[0] = json.dumps(payload)
+    model = ScriptedModel(
+        [
+            call("get_views", views=[{"cells": []}]),
+            call("submit_label", label_id=1, confidence=3, comment="x"),
+        ]
+    )
+    asyncio.run(labeller(model).label(AGENT, TASK, opening))
+    assert server[-1][1]["flagged_for_review"]
+    assert "imagery missing for: #0 May 2026" in server[-1][1]["flag_comment"]
+
+
+def test_probe_retries_must_cover_the_same_points():
+    flags = {}
+
+    def probe(lon, missing):
+        meta = {"probes": [{"lat": 2, "lon": lon}], "cells": [{"i": 0, "tiles_missing": missing}]}
+        view = {"view": {"cells": [{"timeseries_ids": [1]}]}, "image": 1, "meta": meta}
+        api_labelling._update_view_flags(flags, {"views": [view]})
+
+    probe(30, True)
+    probe(31, False)
+    assert flags
+    probe(30, False)
+    assert not flags
 
 
 def test_the_last_turn_may_only_finish(server):
