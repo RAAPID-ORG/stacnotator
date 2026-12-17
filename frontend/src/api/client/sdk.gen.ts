@@ -1445,8 +1445,7 @@ export const saveCanvasLayout = <ThrowOnError extends boolean = false>(options: 
 /**
  * Refresh Source Imagery
  *
- * Re-run every STAC search this source was built from and re-ingest what
- * comes back, so a season that has moved on picks up its newer imagery.
+ * Re-register Planetary Computer searches and refresh ingest-enabled hosted imagery.
  *
  * Validated synchronously, then the slow per-slice tiler calls run in the
  * background.

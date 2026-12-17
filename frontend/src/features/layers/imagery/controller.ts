@@ -68,7 +68,7 @@ export interface ImageryController {
     patch: Partial<CollectionItem>
   ): Promise<void>;
   removeCollection(sourceId: string, collectionId: string): Promise<void>;
-  /** Re-run every STAC search behind a source and re-ingest what comes back. */
+  /** Check for newer imagery on hosted tilers that support ingest. */
   refreshSource(sourceId: string): Promise<void>;
 
   setBasemaps(basemaps: Basemap[]): Promise<void>;
@@ -578,9 +578,10 @@ export function usePersistedController({
         try {
           await apiRefreshSource({
             path: { campaign_id: campaignId, source_id: Number(sourceId) },
+            throwOnError: true,
           });
           refetch?.();
-          useLayoutStore.getState().showAlert(t('controller.reregisterStarted'), 'success');
+          useLayoutStore.getState().showAlert(t('controller.reregisterStarted'), 'info');
         } catch (e) {
           handleError(e, t('controller.reregisterFailed'));
         } finally {

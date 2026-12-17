@@ -65,6 +65,7 @@ class StatusField:
     heartbeat_column: str
     errors_column: str
     interrupted_error: str
+    active_status: str = "registering"
 
     def __post_init__(self) -> None:
         columns = self.model.__table__.columns.keys()
@@ -84,7 +85,7 @@ def begin_status_run(row, field: StatusField) -> None:
     Must happen in the caller's transaction, committed before spawn_status_run,
     so no observer can ever see "registering" without a heartbeat to judge it by.
     """
-    setattr(row, field.status_column, "registering")
+    setattr(row, field.status_column, field.active_status)
     setattr(row, field.heartbeat_column, func.now())
 
 
@@ -157,7 +158,9 @@ def finish_status_run(
             f"UPDATE {field.table} "
             f"SET {field.errors_column} = coalesce({field.errors_column}, '[]'::jsonb) "
             "        || cast(:new_errors AS jsonb), "
-            f"    {field.status_column} = :status "
+            # A retry may cover only one source and leave other errors unresolved.
+            f"    {field.status_column} = CASE WHEN {field.errors_column} -> 0 IS NOT NULL "
+            "        THEN 'failed' ELSE :status END "
             "WHERE id = :row_id"
         ),
         {
@@ -261,7 +264,7 @@ def claim_pending_runs(db: Session, field: StatusField) -> list[int]:
 
 def _stale(field: StatusField) -> str:
     return (
-        f"{field.status_column} = 'registering' "
+        f"{field.status_column} = :active_status "
         f"AND ({field.heartbeat_column} IS NULL "
         f"     OR {field.heartbeat_column} < now() - make_interval(secs => :stale))"
     )
@@ -280,7 +283,7 @@ def requeue_stale_runs(db: Session, fields: Iterable[StatusField]) -> int:
                     f"UPDATE {field.table} SET {field.status_column} = 'pending' "  # noqa: S608
                     f"WHERE {_stale(field)} RETURNING id"
                 ),
-                {"stale": STALE_AFTER_SECONDS},
+                {"stale": STALE_AFTER_SECONDS, "active_status": field.active_status},
             )
             .scalars()
             .all()
@@ -317,6 +320,7 @@ def fail_stale_status_runs(
         )
         params: dict = {
             "interrupted": json.dumps([{"error": field.interrupted_error}]),
+            "active_status": field.active_status,
             "stale": STALE_AFTER_SECONDS,
         }
         if row_id is not None:

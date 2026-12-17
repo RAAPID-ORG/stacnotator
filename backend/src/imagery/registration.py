@@ -3,7 +3,7 @@
 What is missing is read off the rows (``tiles.missing_providers``): a save that changes
 a search drops the mosaics it made stale, and the next run registers whatever is
 missing, against MPC or a hosted tiler, in parallel and off the request path. A source
-refresh re-ingests what a hosted tiler already holds. MPC stamps a search with an
+refresh re-registers MPC searches and re-ingests hosted imagery. MPC stamps a search with an
 expiry a day out but can drop it well before then, so opening a map asks MPC whether it
 still holds the owner's oldest search, and registers all of them again when it does not
 or the stamp is about to run out (``renew_expiring_mpc_mosaics``).
@@ -20,7 +20,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 import httpx
@@ -106,6 +106,11 @@ class MosaicOrder:
 
 def missing_mosaics(sources: list[ImagerySource]) -> list[MosaicOrder]:
     """Every mosaic these sources' STAC slices need and do not have."""
+    return _mosaic_orders(sources, refresh=False)
+
+
+def _mosaic_orders(sources: list[ImagerySource], *, refresh: bool) -> list[MosaicOrder]:
+    providers_for = tiles.refresh_providers if refresh else tiles.missing_providers
     orders = []
     for source in sources:
         for collection in source.collections:
@@ -114,7 +119,7 @@ def missing_mosaics(sources: list[ImagerySource]) -> list[MosaicOrder]:
             assert collection.catalog_url and collection.stac_collection_id  # noqa: S101
             access = storage_access.stored(collection)
             for sl in collection.slices:
-                for provider in sorted(tiles.missing_providers(collection, sl), key=str):
+                for provider in sorted(providers_for(collection, sl), key=str):
                     orders.append(
                         MosaicOrder(
                             slice_id=sl.id,
@@ -144,14 +149,17 @@ def drop_mosaics(sources: list[ImagerySource], provider: str | None = None) -> N
                 sl.mosaics = [m for m in sl.mosaics if provider and m.provider != provider]
 
 
-def _owner_sources(db: Session, owner: LayerOwner) -> list[ImagerySource]:
+def _owner_sources(
+    db: Session, owner: LayerOwner, source_id: int | None = None
+) -> list[ImagerySource]:
     """The owner's sources with everything ``missing_mosaics`` reads, in a few queries
     rather than one per slice."""
+    query = select(ImagerySource).where(_owned_by(owner))
+    if source_id is not None:
+        query = query.where(ImagerySource.id == source_id)
     return list(
         db.scalars(
-            select(ImagerySource)
-            .where(_owned_by(owner))
-            .options(
+            query.options(
                 selectinload(ImagerySource.collections).options(
                     selectinload(ImageryCollection.visualizations),
                     selectinload(ImageryCollection.slices).selectinload(ImagerySlice.mosaics),
@@ -175,11 +183,24 @@ def register_missing(db: Session, owner: LayerOwner, bbox: list[float]) -> list[
     writes the results - otherwise it sits idle across the calls and Postgres reaps it
     at idle_in_transaction_session_timeout.
     """
+    return _run_mosaics(db, owner, bbox)
+
+
+def _run_mosaics(
+    db: Session, owner: LayerOwner, bbox: list[float], *, refresh_source_id: int | None = None
+) -> list[dict]:
     MAX_WORKERS = 16
     MAX_RETRIES = 2
 
-    orders = missing_mosaics(_owner_sources(db, owner))
+    def load_orders() -> list[MosaicOrder]:
+        if refresh_source_id is None:
+            return missing_mosaics(_owner_sources(db, owner))
+        return _mosaic_orders(_owner_sources(db, owner, refresh_source_id), refresh=True)
+
+    orders = load_orders()
     if not orders:
+        if refresh_source_id is not None:
+            return [{"error": "No slices support refresh for this source"}]
         return []
     errors: list[dict] = []
 
@@ -187,6 +208,8 @@ def register_missing(db: Session, owner: LayerOwner, bbox: list[float]) -> list[
         errors.append(
             {
                 "collection": order.collection_name,
+                "layer": order.layer,
+                "provider": order.provider,
                 "slice": order.slice_name,
                 "datetime": order.datetime_range,
                 "error": message,
@@ -218,6 +241,9 @@ def register_missing(db: Session, owner: LayerOwner, bbox: list[float]) -> list[
             try:
                 if tiler is None:
                     return _register_mpc(order, bbox)
+                if refresh_source_id is not None:
+                    _ingest(order, bbox, tiler)
+                    return None
                 return _register_hosted(order, bbox, owner.tile_scope, tiler)
             except Exception as e:
                 refused = (
@@ -225,7 +251,11 @@ def register_missing(db: Session, owner: LayerOwner, bbox: list[float]) -> list[
                     and e.response.status_code < 500
                     and e.response.status_code != 429
                 )
-                if attempt < MAX_RETRIES and not refused:
+                if (
+                    attempt < MAX_RETRIES
+                    and not refused
+                    and (tiler is None or refresh_source_id is None)
+                ):
                     time.sleep(1 * (attempt + 1))
                     continue
                 logger.warning(
@@ -247,15 +277,13 @@ def register_missing(db: Session, owner: LayerOwner, bbox: list[float]) -> list[
         mosaic_ids = list(pool.map(register, runnable))
 
     registered = [(o, m) for (o, _), m in zip(runnable, mosaic_ids, strict=True) if m is not None]
-    logger.info("Registered %d/%d mosaics", len(registered), len(orders))
-    # The slices may have changed while the searches were out: one deleted, a search
-    # edited (that save started a run of its own), or the mosaic registered by another
-    # run. A result is kept only where the same search is still missing.
-    still_missing = {
-        (o.slice_id, o.provider): o for o in missing_mosaics(_owner_sources(db, owner))
-    }
+    if not registered:
+        return errors
+    # Recheck the saved searches after the provider calls. Only a manual refresh
+    # can replace an MPC id that is still valid locally.
+    current_orders = {(o.slice_id, o.provider): o for o in load_orders()}
     for order, mosaic_id in registered:
-        current = still_missing.get((order.slice_id, order.provider))
+        current = current_orders.get((order.slice_id, order.provider))
         if current is not None and _same_search(current, order):
             db.merge(
                 SliceMosaic(slice_id=order.slice_id, provider=order.provider, mosaic_id=mosaic_id)
@@ -281,6 +309,14 @@ REGISTRATION_RUN = background.StatusField(
         "Imagery registration was interrupted by a server restart. "
         "Save the imagery again or refresh the affected source to retry."
     ),
+)
+
+# A refresh has no missing mosaics to register on restart. Report interruption
+# rather than letting registration recovery declare a no-op successful.
+REFRESH_RUN = replace(
+    REGISTRATION_RUN,
+    active_status="refreshing",
+    interrupted_error="Source refresh was interrupted. Refresh the affected source again.",
 )
 
 VISUALIZER_REGISTRATION_RUN = background.StatusField(
@@ -358,6 +394,25 @@ def _register_owner(db: Session, row_id: int, field: background.StatusField) -> 
     return register_missing(db, row.layer_owner, list(row.bbox))
 
 
+def require_idle_imagery(db: Session, campaign: Campaign) -> None:
+    db.refresh(
+        campaign,
+        [
+            "registration_status",
+            "registration_errors",
+            "bbox_west",
+            "bbox_south",
+            "bbox_east",
+            "bbox_north",
+        ],
+        with_for_update=True,
+    )
+    if campaign.registration_status in ("registering", "refreshing", "pending"):
+        raise HTTPException(
+            status_code=409, detail="Wait for the current imagery operation to finish"
+        )
+
+
 def commit_and_register(db: Session, owner: Campaign | Visualizer, bbox) -> None:
     """Commit the caller's writes and, when a mosaic is missing, start the run that
     registers it.
@@ -382,6 +437,8 @@ def renew_expiring_mpc_mosaics(db: Session, owner: Campaign | Visualizer) -> dat
     oldest or it is about to expire, and otherwise return when it will be, for an open
     map to read its tiles again then. This runs on every open, so it reads only the ids
     and asks MPC about one search: the oldest, which MPC drops first."""
+    if owner.registration_status == "refreshing":
+        return datetime.now(UTC) + timedelta(seconds=30)
     if owner.registration_status == "registering":
         return None
     mosaic_ids = db.scalars(
@@ -414,40 +471,32 @@ def _mpc_dropped(mosaic_id: str) -> bool:
     return response.status_code in (404, 410)
 
 
-def refreshable_collection_ids(db: Session, source_id: int, campaign_id: int) -> list[int]:
-    """Every collection of this campaign source whose STAC search can be re-run, in
-    display order. 404s for a source outside the campaign, 400s when the source holds
-    nothing re-searchable (a manual-URL source has no catalog to ask again)."""
+def require_refreshable_source(db: Session, source_id: int, campaign_id: int) -> ImagerySource:
     source = db.get(ImagerySource, source_id)
     if source is None or source.campaign_id != campaign_id:
         raise HTTPException(status_code=404, detail="Source not found")
-    ids = [c.id for c in source.collections if c.is_stac and c.slices]
-    if not ids:
+    if not source.refreshable:
         raise HTTPException(
-            status_code=400, detail="This source has no STAC collections to re-register"
+            status_code=400, detail="This source has no imagery that supports refresh"
         )
-    return ids
+    return source
 
 
 def spawn_background_source_refresh(
     campaign_id: int,
-    collection_ids: list[int],
+    source_id: int,
     bbox: list[float],
 ) -> None:
-    """Re-ingest a whole source in one background run, so the campaign's
-    registration status flips once for the source rather than racing between
-    one run per collection."""
-
-    def work(db: Session) -> None:
-        for collection_id in collection_ids:
-            collection = db.get(ImageryCollection, collection_id)
-            if collection is not None:
-                _reingest_collection(collection, bbox)
+    def work(db: Session) -> list[dict]:
+        errors = _run_mosaics(
+            db, LayerOwner(campaign_id=campaign_id), bbox, refresh_source_id=source_id
+        )
+        return [dict(error, refresh_source_id=source_id) for error in errors]
 
     background.spawn_status_run(
         campaign_id,
-        REGISTRATION_RUN,
-        name=f"source refresh ({len(collection_ids)} collections)",
+        REFRESH_RUN,
+        name=f"source refresh ({source_id})",
         work=work,
         sanitize_error=lambda exc: f"Source refresh: {_sanitize_stac_error(exc)}",
     )
@@ -492,17 +541,7 @@ def _register_hosted(
     if access is not None:
         if not tiler.allows_ingest:
             raise ValueError("A private catalog needs a tiler that can ingest it")
-        body["collections"] = [
-            providers.ingest_on_tiler(
-                tiler,
-                order.catalog_url,
-                order.stac_collection_id,
-                bbox,
-                order.datetime_range,
-                tiles.cloud_cover_ceiling(order.search_query),
-                storage_access=access.tiler_body(),
-            )
-        ]
+        body["collections"] = [_ingest(order, bbox, tiler)]
         return providers.register_on_tiler(
             tiler,
             body,
@@ -511,14 +550,7 @@ def _register_hosted(
             sealed_storage_access=storage_access.seal_for_tiler(access, order.catalog_url),
         )
     if tiler.allows_ingest:
-        providers.ingest_on_tiler(
-            tiler,
-            order.catalog_url,
-            order.stac_collection_id,
-            bbox,
-            order.datetime_range,
-            tiles.cloud_cover_ceiling(order.search_query),
-        )
+        _ingest(order, bbox, tiler)
     return providers.register_on_tiler(
         tiler, body, tile_scope, order.layer, internal_storage=order.internal_storage
     )
@@ -540,30 +572,13 @@ def _inject_datetime_into_query(body: dict, start: str, end: str) -> None:
         body["datetime"] = f"{start}/{end}"
 
 
-def _reingest_collection(collection: ImageryCollection, bbox: list[float]) -> None:
-    """Re-ingest each hosted slice's area so its registered search picks up newer items.
-
-    The tile URL stays the same. MPC manages its own catalog, and direct URLs and
-    ingest-incapable tilers (pre-loaded data) have nothing to re-ingest.
-    """
-    assert collection.catalog_url and collection.stac_collection_id  # noqa: S101
-    access = storage_access.stored(collection)
-    for sl in collection.slices:
-        hosted = next((m for m in sl.mosaics if m.provider != registry.MPC), None)
-        if hosted is None:
-            continue
-        tiler = providers.resolve_tiler(hosted.provider)
-        if not tiler.allows_ingest:
-            continue
-        try:
-            providers.ingest_on_tiler(
-                tiler,
-                collection.catalog_url,
-                collection.stac_collection_id,
-                bbox,
-                f"{sl.start_date}T00:00:00Z/{sl.end_date}T23:59:59Z",
-                tiles.cloud_cover_ceiling(tiles.search_query(collection, sl)),
-                storage_access=access.tiler_body() if access else None,
-            )
-        except Exception:
-            logger.warning("Refresh failed for slice %s", sl.name, exc_info=True)
+def _ingest(order: MosaicOrder, bbox: list[float], tiler: providers.TilerCfg) -> str:
+    return providers.ingest_on_tiler(
+        tiler,
+        order.catalog_url,
+        order.stac_collection_id,
+        bbox,
+        order.datetime_range,
+        tiles.cloud_cover_ceiling(order.search_query),
+        storage_access=order.storage_access.tiler_body() if order.storage_access else None,
+    )

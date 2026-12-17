@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from src.config import TilerCfg
-from src.imagery import registration
+from src.imagery import registration, router
 from src.imagery.models import (
     CollectionVisualization,
     ImageryCollection,
@@ -95,6 +95,109 @@ def test_every_stac_slice_needs_a_mosaic_per_provider_its_renderings_route_to():
     }
     queries = {o.slice_id: o.search_query["limit"] for o in orders}
     assert queries == {11: 20, 12: 10}
+
+
+def test_mixed_refresh_replaces_only_successful_mpc_searches_and_ingests_hosted_slices(
+    spawn, monkeypatch
+):
+    source = _source()
+    collection = source.collections[0]
+    for sl in collection.slices:
+        sl.mosaics = [
+            SliceMosaic(provider="test-tiler", mosaic_id="existing"),
+            SliceMosaic(provider="mpc", mosaic_id="pc1.4000000000.old"),
+        ]
+    db = MagicMock()
+    db.scalars.return_value = [source]
+    tiler = TilerCfg(url="https://tiler.test", allows_ingest=True)
+    monkeypatch.setattr(
+        registration.tiles, "get_settings", lambda: MagicMock(TILERS={"test-tiler": tiler})
+    )
+    monkeypatch.setattr(registration.providers, "resolve_tiler", lambda name: tiler)
+    ingest = MagicMock()
+    monkeypatch.setattr(registration.providers, "ingest_on_tiler", ingest)
+    monkeypatch.setattr(registration.time, "sleep", lambda seconds: None)
+
+    def post(url, *, json, timeout):
+        if json["limit"] == 20:
+            raise ValueError("Catalog unavailable")
+        response = MagicMock()
+        response.json.return_value = {"id": "pc1.4000000000.new"}
+        return response
+
+    monkeypatch.setattr(registration.httpx, "post", post)
+    registration.spawn_background_source_refresh(1, 4, [0, 0, 1, 1])
+    errors = spawn.call_args.kwargs["work"](db)
+
+    assert ingest.call_count == 2
+    db.merge.assert_called_once()
+    saved = db.merge.call_args.args[0]
+    assert (saved.slice_id, saved.provider, saved.mosaic_id) == (12, "mpc", "pc1.4000000000.new")
+    assert errors == [
+        {
+            "collection": "January",
+            "layer": "source:4",
+            "provider": "mpc",
+            "slice": "Cover",
+            "datetime": "2024-01-01T00:00:00Z/2024-01-31T23:59:59Z",
+            "error": "Catalog unavailable",
+            "refresh_source_id": 4,
+        }
+    ]
+    assert collection.slices[0].mosaics[1].mosaic_id == "pc1.4000000000.old"
+
+
+def test_refresh_accepts_mpc_even_without_a_saved_id_or_an_ingest_capable_hosted_mosaic(
+    monkeypatch,
+):
+    source = _source()
+    db = MagicMock()
+    db.get.return_value = source
+    collection = source.collections[0]
+    assert source.refreshable
+    registration.require_refreshable_source(db, source.id, source.campaign_id)
+    collection.visualizations.pop(0)
+    sl = collection.slices[0]
+    assert not source.refreshable
+    with pytest.raises(registration.HTTPException, match="no imagery"):
+        registration.require_refreshable_source(db, source.id, source.campaign_id)
+    sl.mosaics.append(SliceMosaic(provider="test-tiler", mosaic_id="search"))
+    tiler = TilerCfg(url="https://tiler.test", allows_ingest=True)
+    monkeypatch.setattr(
+        registration.tiles, "get_settings", lambda: MagicMock(TILERS={"test-tiler": tiler})
+    )
+    assert source.refreshable
+    registration.require_refreshable_source(db, source.id, source.campaign_id)
+    collection.visualizations.clear()
+    assert not source.refreshable
+
+
+def test_refresh_retries_mpc_registration_without_clearing_unrelated_errors(spawn):
+    db = MagicMock()
+    db.get.return_value = _source()
+    campaign = MagicMock(id=1, registration_status="failed", bbox=[0, 0, 1, 1])
+    unrelated = [
+        {"layer": "source:5", "provider": "mpc"},
+        {"layer": "source:4", "provider": "test-tiler"},
+    ]
+    campaign.registration_errors = [
+        {"layer": "source:4", "provider": "mpc"},
+        {"refresh_source_id": 4},
+        *unrelated,
+    ]
+    router.refresh_source_imagery(1, 4, db, campaign)
+    assert campaign.registration_errors == unrelated
+    spawn.assert_called_once()
+
+
+def test_interrupted_refresh_does_not_match_the_registration_requeue(spawn):
+    registration.spawn_background_source_refresh(1, 4, [0, 0, 1, 1])
+    _, refresh = spawn.call_args.args
+    db = MagicMock()
+    registration.background.requeue_stale_runs(db, (registration.REGISTRATION_RUN,))
+    requeued_status = db.execute.call_args.args[1]["active_status"]
+    registration.background.fail_stale_status_runs(db, (refresh,))
+    assert db.execute.call_args.args[1]["active_status"] == refresh.active_status != requeued_status
 
 
 def test_a_slice_with_its_mosaics_needs_nothing_and_a_moved_area_drops_them():
@@ -223,6 +326,14 @@ def renewal(monkeypatch):
         return registration.renew_expiring_mpc_mosaics(db, owner), asked
 
     return renew, register, source
+
+
+def test_an_open_map_rechecks_mpc_renewal_after_a_hosted_refresh():
+    db = MagicMock()
+    owner = MagicMock(registration_status="refreshing")
+    now = datetime.now(UTC)
+    assert registration.renew_expiring_mpc_mosaics(db, owner) > now
+    db.scalars.assert_not_called()
 
 
 def test_mpc_imagery_about_to_expire_is_registered_again(renewal):

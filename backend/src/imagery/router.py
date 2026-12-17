@@ -23,6 +23,7 @@ from src.imagery.schemas import (
 )
 from src.planet import scene_search
 from src.planet.schemas import PlanetSceneLayersIn, PlanetSceneSearchIn, PlanetSceneSearchOut
+from src.tilers import registry
 
 bearer = HTTPBearer()  # Using only for adding bearer scheme to Swagger OpenAPI
 router = APIRouter(
@@ -42,6 +43,7 @@ def save_imagery(
     """Upsert the campaign's full imagery editor state. Used by the settings
     edit flow's Save button - reconciles adds/updates/deletes across sources,
     collections, slices, and basemaps in a single transaction."""
+    registration.require_idle_imagery(db, campaign)
     service.save_imagery_editor_state(db, campaign, editor_state)
     registration.commit_and_register(db, campaign, campaign.bbox)
 
@@ -74,17 +76,23 @@ def refresh_source_imagery(
     db: Session = Depends(get_db),
     campaign: Campaign = Depends(require_campaign_admin),
 ):
-    """Re-run every STAC search this source was built from and re-ingest what
-    comes back, so a season that has moved on picks up its newer imagery.
+    """Re-register Planetary Computer searches and refresh ingest-enabled hosted imagery.
 
     Validated synchronously, then the slow per-slice tiler calls run in the
     background.
     """
-    collection_ids = registration.refreshable_collection_ids(db, source_id, campaign.id)
-    background.begin_status_run(campaign, registration.REGISTRATION_RUN)
-    campaign.registration_errors = None
+    registration.require_idle_imagery(db, campaign)
+    source = registration.require_refreshable_source(db, source_id, campaign.id)
+    background.begin_status_run(campaign, registration.REFRESH_RUN)
+    campaign.registration_errors = [
+        error
+        for error in campaign.registration_errors or []
+        if error.get("refresh_source_id") != source_id
+        and not (error.get("layer") == source.tile_layer and error.get("provider") == registry.MPC)
+        and error.get("error") != registration.REFRESH_RUN.interrupted_error
+    ] or None
     db.commit()
-    registration.spawn_background_source_refresh(campaign.id, collection_ids, list(campaign.bbox))
+    registration.spawn_background_source_refresh(campaign.id, source_id, list(campaign.bbox))
 
 
 @router.post(

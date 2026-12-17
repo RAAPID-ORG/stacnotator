@@ -47,6 +47,9 @@ type MaybeRegistering = { registration_status?: string; embedding_status?: strin
 export const isRegistering = (campaign: MaybeRegistering) =>
   campaign?.registration_status === 'registering' || campaign?.embedding_status === 'registering';
 
+const isRunning = (campaign: MaybeRegistering) =>
+  isRegistering(campaign) || campaign?.registration_status === 'refreshing';
+
 const NO_TASKS: TaskRow[] = [];
 const NO_TASK_SETS: TaskSetOut[] = [];
 const NO_IDS: number[] = [];
@@ -70,7 +73,7 @@ export const useCampaignSummary = (campaignId: number | null) => {
     meta: { errorMessage: t('errors.loadCampaign') },
     // These pages are reachable during setup, so what they say about it has to
     // stop being true on its own. Stops as soon as setup finishes.
-    refetchInterval: (query) => (isRegistering(query.state.data) ? RUN_POLL_MS : false),
+    refetchInterval: (query) => (isRunning(query.state.data) ? RUN_POLL_MS : false),
   });
   return { campaign: data, loading: campaignId !== null && isPending };
 };
@@ -86,7 +89,7 @@ export const useCampaign = (campaignId: number, options?: { pollWhileRegistering
     ...getCampaignOptions({ path: { campaign_id: campaignId } }),
     meta: { errorMessage: t('errors.loadCampaign') },
     refetchInterval: (query) =>
-      options?.pollWhileRegistering && isRegistering(query.state.data) ? RUN_POLL_MS : false,
+      options?.pollWhileRegistering && isRunning(query.state.data) ? RUN_POLL_MS : false,
   });
   return { campaign: data, loading: isPending };
 };
