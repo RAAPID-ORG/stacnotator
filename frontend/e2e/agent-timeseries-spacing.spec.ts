@@ -91,6 +91,7 @@ test('another sensor cannot change smoothed values or hide a simultaneous clear 
     cloud: 0,
   }));
   data.push({ time: '2024-06-04', values: 0.1, cloud: 1 });
+  data.push({ time: '2024-06-08', values: 0.2, cloud: 1 });
   await page.route('**/api/campaigns/*/timeseries/1/data*', (route) =>
     route.fulfill({ json: { data } })
   );
@@ -104,12 +105,12 @@ test('another sensor cannot change smoothed values or hide a simultaneous clear 
       { task_id: 1, lat: 0, lon: 0, geometry_wkt: 'POINT(0 0)' },
       [
         {
-          cells: [[1], [1, 2]].map((timeseries_ids) => ({
-            timeseries_ids,
-            remove_cloudy: true,
-            smoothed: true,
-          })),
-          columns: 2,
+          cells: [
+            { timeseries_ids: [1], smoothed: true },
+            { timeseries_ids: [1, 2], remove_cloudy: true, smoothed: true },
+            { timeseries_ids: [1], remove_cloudy: false },
+          ],
+          columns: 3,
           cell_px: 400,
         },
       ],
@@ -122,6 +123,7 @@ test('another sensor cannot change smoothed values or hide a simultaneous clear 
   const rows = cells[0].series[0].rows;
   expect(rows[3]).toEqual(['2024-06-04', 0.9, 0, 0.576]);
   expect(cells[1].series[0].rows).toEqual(rows);
+  expect(cells[2].series[0].rows.at(-1)).toEqual(['2024-06-08', 0.2, 1]);
 });
 
 test('agent chart draws monthly grid marks even across months without observations', async ({

@@ -538,6 +538,7 @@ async function drawChart(
     points.map(async (point) => (await timeSeriesCache.get(campaign.id, ids, point)) ?? {})
   );
   const { smoothing } = DEFAULT_TIMESERIES_CHART;
+  const removeCloudy = cell.remove_cloudy ?? DEFAULT_TIMESERIES_CHART.removeCloudy;
   // One line per series at the task, then the same per probe, each in its marker's colour.
   const lines = points.flatMap((_, p) =>
     ids.map((id, i) => {
@@ -555,7 +556,7 @@ async function drawChart(
         label: lineLabel(name, point, ids.length, probes.length),
         color: p === 0 ? SERIES_COLORS[i % SERIES_COLORS.length] : probeColor(p - 1),
         dash: p === 0 ? [] : SERIES_DASHES[i % SERIES_DASHES.length],
-        samples: prepareSeries(rows, !!cell.remove_cloudy, cell.smoothed ? smoothing : undefined),
+        samples: prepareSeries(rows, removeCloudy, cell.smoothed ? smoothing : undefined),
       };
     })
   );
@@ -634,7 +635,7 @@ async function drawChart(
           : 'polygonSample' in points[0]
             ? 'time series (point sampled inside task polygon)'
             : 'time series',
-        cell.remove_cloudy ? 'cloudy removed' : 'grey dots cloudy',
+        removeCloudy ? 'cloudy removed' : 'grey dots cloudy',
       ]
         .concat(
           points.some((p) => 'type' in p)
