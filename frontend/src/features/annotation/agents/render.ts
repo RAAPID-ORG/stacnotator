@@ -637,11 +637,8 @@ async function drawChart(
             : 'time series',
         removeCloudy ? 'cloudy removed' : 'grey dots cloudy',
       ]
-        .concat(
-          points.some((p) => 'type' in p)
-            ? ['simultaneous polygon scene means weighted equally, clear preferred']
-            : []
-        )
+        .concat('daily UTC median per pixel, clear readings preferred')
+        .concat('type' in points[0] && probes.length ? ['probes are point samples'] : [])
         .concat(cell.smoothed ? ['smoothed'] : [])
         .join(', '),
       series: lines.map((line) => ({

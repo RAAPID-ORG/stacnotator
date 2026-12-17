@@ -136,7 +136,7 @@ def get_timeseries_data(
     db: Session = Depends(get_db),
     campaign: Campaign = Depends(require_campaign_access),
 ):
-    """A series' values at a point, fetched from its provider."""
+    """Daily UTC median index at a point, using clear readings when available."""
     return _series_data(
         campaign_id,
         timeseries_id,
@@ -163,9 +163,8 @@ def get_zonal_timeseries_data(
     db: Session = Depends(get_db),
     campaign: Campaign = Depends(require_campaign_access),
 ):
-    """A series' per-image mean over a polygon. Each point is the mean of the index
-    over the polygon's clear pixels (cloud 0), or over all its pixels when every one
-    is cloudy (cloud 1); images with no unmasked pixel in the polygon are left out."""
+    """Mean of the daily UTC per-pixel index medians over a polygon. Only clear
+    pixels contribute unless none are clear (cloud 1). Days without data are omitted."""
     geometry = request.geometry_json()
     return _series_data(
         campaign_id,

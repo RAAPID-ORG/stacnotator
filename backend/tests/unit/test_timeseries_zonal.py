@@ -93,8 +93,7 @@ def test_every_source_and_index_builds_a_valid_zonal_expression(source_key, inde
     assert _constant(reduction["maxPixels"]) == fetch._ZONE_MAX_PIXELS
     assert _constant(reduction["tileScale"]) == fetch._ZONE_TILE_SCALE
     assert reduction["reducer"]["functionInvocationValue"]["functionName"] == "Reducer.mean"
-    # The projection is read off the mapped image's own band, so each scene is
-    # reduced in its own CRS.
+    # The composite uses a source grid rather than the default degree grid.
     projection = reduction["crs"]["functionInvocationValue"]
     assert projection["functionName"] == "Image.projection"
     selected = projection["arguments"]["image"]["functionInvocationValue"]
@@ -107,7 +106,19 @@ def test_every_source_and_index_builds_a_valid_zonal_expression(source_key, inde
     assert _constant(columns["selectors"]) == ["time", "value", "cloud"]
 
 
-def test_index_is_computed_per_pixel_before_the_zone_mean():
+def _daily_bands(graph):
+    [reduction] = _calls(graph, "Image.reduceRegion")
+    reduced = reduction["image"]["functionInvocationValue"]
+    assert reduced["functionName"] == "reduce.median"
+    [bands] = [
+        call
+        for call in _calls(_invocations(reduced), "Image.addBands")
+        if call["dstImg"]["functionInvocationValue"]["functionName"] == "Image.rename"
+    ]
+    return bands
+
+
+def test_index_is_computed_per_pixel_before_the_daily_median_and_zone_mean():
     graph = _graph(
         fetch.zone_series(
             source_for("SENTINEL2"),
@@ -118,10 +129,7 @@ def test_index_is_computed_per_pixel_before_the_zone_mean():
         )
     )
 
-    [reduction] = _calls(graph, "Image.reduceRegion")
-    reduced = reduction["image"]["functionInvocationValue"]
-    assert reduced["functionName"] == "Image.addBands"
-    value = reduced["arguments"]["dstImg"]["functionInvocationValue"]
+    value = _daily_bands(graph)["dstImg"]["functionInvocationValue"]
     assert value["functionName"] == "Image.rename"
     assert _constant(value["arguments"]["names"]) == ["value"]
     assert value["arguments"]["input"]["functionInvocationValue"]["functionName"] == (
@@ -136,10 +144,7 @@ def test_clear_band_masks_cloudy_pixels_and_falls_back_only_without_any():
         )
     )
 
-    [reduction] = _calls(graph, "Image.reduceRegion")
-    clear = reduction["image"]["functionInvocationValue"]["arguments"]["srcImg"][
-        "functionInvocationValue"
-    ]
+    clear = _daily_bands(graph)["srcImg"]["functionInvocationValue"]
     assert _constant(clear["arguments"]["names"]) == ["clear"]
     masked = clear["arguments"]["input"]["functionInvocationValue"]
     assert masked["functionName"] == "Image.updateMask"
@@ -168,7 +173,7 @@ def test_clear_band_masks_cloudy_pixels_and_falls_back_only_without_any():
     assert picks == {("value", "clear"), (1, 0)}
 
 
-def test_observation_carries_the_acquisition_time():
+def test_observation_groups_scenes_and_reports_the_same_utc_day():
     graph = _graph(
         fetch.zone_series(
             source_for("MODIS"),
@@ -181,7 +186,15 @@ def test_observation_carries_the_acquisition_time():
     [feature] = [call for call in _calls(graph, "Feature") if "metadata" in call]
     time = feature["metadata"]["dictionaryValue"]["values"]["time"]["functionInvocationValue"]
     assert time["functionName"] == "Element.get"
-    assert _constant(time["arguments"]["property"]) == "system:time_start"
+    assert _constant(time["arguments"]["property"]) == "day"
+    [distinct] = _calls(graph, "Collection.distinct")
+    assert _constant(distinct["properties"]) == "day"
+    [match] = _calls(graph, "Filter.equals")
+    assert _constant(match["leftField"]) == _constant(match["rightField"]) == "day"
+    [join] = _calls(graph, "Join.saveAll")
+    [group] = _calls(graph, "ImageCollection.fromImages")
+    key = group["images"]["functionInvocationValue"]["arguments"]["property"]
+    assert _constant(join["matchesKey"]) == _constant(key)
 
 
 @pytest.mark.parametrize(

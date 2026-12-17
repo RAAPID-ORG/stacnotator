@@ -26,37 +26,24 @@ export function prepareSeries(
   removeCloudy: boolean,
   smoothing?: SmoothingOptions
 ) {
-  const byTime = new Map<number, { cloud: number; values: number[] }>();
-  for (const row of rows) {
-    const x = parseSeriesDate(row.time);
-    if (!Number.isFinite(x) || !Number.isFinite(row.values)) continue;
-    const previous = byTime.get(x);
-    if (!previous || row.cloud < previous.cloud)
-      byTime.set(x, { cloud: row.cloud, values: [row.values] });
-    else if (row.cloud === previous.cloud) previous.values.push(row.values);
-  }
-  const samples = [...byTime]
-    .filter(([, row]) => !removeCloudy || row.cloud !== 1)
-    .sort(([a], [b]) => a - b);
-  // Average equally clear scenes in a fixed order so even rounding is reproducible.
-  const raw = samples.map(
-    ([, { values }]) =>
-      values.sort((a, b) => a - b).reduce((sum, value) => sum + value, 0) / values.length
+  const samples = rows
+    .filter((row) => !removeCloudy || row.cloud !== 1)
+    .map(({ time, values, cloud }) => ({
+      x: parseSeriesDate(time),
+      y: values,
+      raw: values,
+      cloudy: cloud === 1,
+    }))
+    .filter(({ x, raw }) => Number.isFinite(x) && Number.isFinite(raw))
+    .sort((a, b) => a.x - b.x);
+  if (!smoothing) return samples;
+  const shown = savitzkyGolay(
+    samples.map((s) => s.raw),
+    smoothing.window,
+    smoothing.order,
+    samples.map((s) => s.x)
   );
-  const shown = smoothing
-    ? savitzkyGolay(
-        raw,
-        smoothing.window,
-        smoothing.order,
-        samples.map(([x]) => x)
-      )
-    : raw;
-  return samples.map(([x, row], i) => ({
-    x,
-    y: shown[i]!,
-    raw: raw[i],
-    cloudy: row.cloud === 1,
-  }));
+  return samples.map((sample, i) => ({ ...sample, y: shown[i]! }));
 }
 
 export function timeBounds(lines: { x: number }[][]) {

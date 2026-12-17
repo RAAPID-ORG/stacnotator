@@ -14,21 +14,6 @@ import {
 const row = (time: string, values = 0.5, cloud = 0) => ({ time, values, cloud });
 
 describe('prepareSeries', () => {
-  it('resolves simultaneous scenes by quality before filtering, regardless of row order', () => {
-    const rows = [
-      row('20250115', 0.8),
-      row('2025-01-15T01:00:00+01:00', 0.7),
-      row('2025-01-15', 0.1, 1),
-      row('2025-01-16', 0.2, 1),
-    ];
-    for (const input of [rows, [...rows].reverse()]) {
-      expect(prepareSeries(input, true)).toEqual([
-        { x: Date.UTC(2025, 0, 15), y: 0.75, raw: 0.75, cloudy: false },
-      ]);
-      expect(prepareSeries(input, false).map((p) => p.y)).toEqual([0.75, 0.2]);
-    }
-  });
-
   it('preserves a quadratic in elapsed time across irregular, cloud-filtered observations', () => {
     const days = [1, 2, 3, 6, 13, 20, 28];
     const rows = days.map((d) => row(`202501${String(d).padStart(2, '0')}`, d ** 2 / 1000));
