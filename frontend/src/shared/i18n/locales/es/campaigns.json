@@ -243,6 +243,11 @@
     "removeLabel": "Eliminar etiqueta",
     "addClass": "+ Añadir clase"
   },
+  "polygonRepair": {
+    "title": "¿Reparar los polígonos no válidos?",
+    "description": "Entidades con polígonos no válidos: {{total}}. La primera es la entidad {{first}}. La reparación puede modificar los límites, dividir los polígonos en partes o cambiar su área. Todavía no se ha importado nada. Cancela para corregir el archivo por tu cuenta.",
+    "confirm": "Reparar y continuar"
+  },
   "importFeatures": {
     "wrongFileType": "Sube un archivo .geojson o .json",
     "failed": "No se pudieron importar las entidades",

@@ -103,25 +103,19 @@ afterEach(() => {
   useCampaignStore.setState({ view: null, taskStartCollectionId: null });
 });
 
-it('keeps missing rows on a delta and shows their replacements on reconciliation', async () => {
+it('retries an interrupted delta from the same cursor and adds matching tasks', async () => {
   useCampaignStore.setState({ campaign: CAMPAIGN, catalog: CATALOG });
   initialize([TASK_A]);
-  useTasksStore.setState({ syncCursor: '2026-08-01T00:00:00Z' });
-  vi.mocked(getTaskSummary)
-    .mockResolvedValueOnce(apiSuccess(makeTaskSummary([])))
-    .mockResolvedValueOnce(apiSuccess({ ...makeTaskSummary([]), task_sets: [] }))
-    .mockResolvedValueOnce(apiSuccess({ ...makeTaskSummary([TASK_B]), task_sets: [] }));
-  await useTasksStore.getState().syncRemoteTasks();
-  expect(useTasksStore.getState().allTasks).toEqual([TASK_A]);
-  useTasksStore.setState({ reconcileAt: 0 });
+  const syncCursor = '2026-08-01T00:00:00Z';
+  useTasksStore.setState({ syncCursor });
+  vi.mocked(getTaskSummary).mockResolvedValue(apiSuccess(makeTaskSummary([TASK_B])));
   const interrupted = useTasksStore.getState().syncRemoteTasks();
   useTasksStore.getState().replaceTask(TASK_A, CATALOG);
   await interrupted;
   expect(useTasksStore.getState().visibleTasks).toEqual([TASK_A]);
   await useTasksStore.getState().syncRemoteTasks();
-  expect(vi.mocked(getTaskSummary).mock.calls.at(-1)?.[0].query?.since).toBeNull();
-  expect(useTasksStore.getState().allTasks.map((t) => t.id)).toEqual([TASK_B.id]);
-  expect(useTasksStore.getState().visibleTasks.map((t) => t.id)).toEqual([TASK_B.id]);
+  expect(vi.mocked(getTaskSummary).mock.calls.at(-1)?.[0].query?.since).toBe(syncCursor);
+  expect(useTasksStore.getState().visibleTasks.map((t) => t.id)).toEqual([TASK_A.id, TASK_B.id]);
 });
 
 describe('task session KNN validation toggle', () => {

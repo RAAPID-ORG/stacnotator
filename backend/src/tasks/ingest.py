@@ -9,6 +9,7 @@ from collections import Counter
 
 import numpy as np
 import pandas as pd
+import shapely
 from fastapi import HTTPException
 from shapely.geometry import shape
 from shapely.geometry.base import BaseGeometry
@@ -203,7 +204,7 @@ class GeoJSONParseError(Exception):
     """Raised by `parse_geojson_features` on any structurally invalid input.
 
     `status_code` is the HTTP status the caller should map this to: 413 for
-    an oversized upload, 400 for anything else.
+    an oversized upload, 400 for invalid input.
     """
 
     def __init__(self, message: str, status_code: int = 400):
@@ -214,13 +215,56 @@ class GeoJSONParseError(Exception):
 ALLOWED_GEOMETRY_TYPES = ("Point", "Polygon", "MultiPolygon")
 
 
-def parse_geojson_features(contents: bytes, max_size: int) -> list[tuple[BaseGeometry, dict]]:
+def validate_geometries(
+    geometries: list[BaseGeometry], *, repair_invalid: bool, unclosed: set[int] | None = None
+) -> list[BaseGeometry]:
+    repaired = []
+    result = []
+    for idx, geom in enumerate(geometries):
+        if geom.is_empty:
+            raise GeoJSONParseError(f"Feature {idx}: empty geometry")
+        coordinates = shapely.get_coordinates(geom)
+        if not np.isfinite(coordinates).all() or (np.abs(coordinates) > [180, 90]).any():
+            raise GeoJSONParseError(
+                f"Feature {idx}: expected finite WGS84 longitude (-180 to 180) "
+                "and latitude (-90 to 90)"
+            )
+        if not geom.is_valid:
+            try:
+                fixed = shapely.make_valid(geom)
+            except shapely.errors.ShapelyError as exc:
+                raise GeoJSONParseError(f"Feature {idx}: polygon repair failed") from exc
+            if (
+                fixed.geom_type not in ("Polygon", "MultiPolygon")
+                or fixed.is_empty
+                or not fixed.is_valid
+            ):
+                raise GeoJSONParseError(f"Feature {idx}: cannot repair as a valid polygon")
+            repaired.append(idx)
+            geom = fixed
+        elif unclosed and idx in unclosed:
+            repaired.append(idx)
+        result.append(geom)
+    if repaired and not repair_invalid:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "polygon_repair_required",
+                "count": len(repaired),
+                "first_feature": repaired[0],
+            },
+        )
+    return result
+
+
+def parse_geojson_features(
+    contents: bytes, max_size: int, *, repair_invalid: bool = False
+) -> list[tuple[BaseGeometry, dict]]:
     """Parse and validate GeoJSON bytes into (geometry, properties) pairs.
 
     Accepts a FeatureCollection, a single Feature, or a bare geometry (one
     feature with no properties). Only Point / Polygon / MultiPolygon are
-    allowed; each is repaired with `buffer(0)` if invalid and rejected if that
-    leaves it empty.
+    allowed. Invalid polygons require explicit permission to repair.
     """
     if len(contents) > max_size:
         raise GeoJSONParseError(
@@ -233,6 +277,8 @@ def parse_geojson_features(contents: bytes, max_size: int) -> list[tuple[BaseGeo
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise GeoJSONParseError("Invalid GeoJSON file") from exc
 
+    if not isinstance(geojson, dict):
+        raise GeoJSONParseError("Invalid GeoJSON object")
     if geojson.get("type") == "FeatureCollection":
         features = geojson.get("features", [])
     elif geojson.get("type") == "Feature":
@@ -242,14 +288,16 @@ def parse_geojson_features(contents: bytes, max_size: int) -> list[tuple[BaseGeo
     else:
         raise GeoJSONParseError("Unsupported GeoJSON type")
 
-    if not features:
+    if not isinstance(features, list) or not features:
         raise GeoJSONParseError("GeoJSON contains no features")
 
-    parsed: list[tuple[BaseGeometry, dict]] = []
+    geometries = []
+    attributes = []
+    unclosed: set[int] = set()
 
     for idx, feat in enumerate(features):
-        geom_json = feat.get("geometry")
-        if not geom_json:
+        geom_json = feat.get("geometry") if isinstance(feat, dict) else None
+        if not isinstance(geom_json, dict):
             raise GeoJSONParseError(f"Feature {idx} has no geometry")
         geom_type = geom_json.get("type")
         if geom_type not in ALLOWED_GEOMETRY_TYPES:
@@ -259,20 +307,27 @@ def parse_geojson_features(contents: bytes, max_size: int) -> list[tuple[BaseGeo
             )
 
         try:
-            geom = shape(geom_json)
-            if not geom.is_valid:
-                geom = geom.buffer(0)
-            if geom.is_empty:
-                raise ValueError("empty geometry")
+            geometries.append(shape(geom_json))
+            # Shapely closes open rings during construction, before is_valid runs.
+            if geom_type != "Point":
+                coords = geom_json["coordinates"]
+                polygons = [coords] if geom_type == "Polygon" else coords
+                if any(ring[0] != ring[-1] for polygon in polygons for ring in polygon):
+                    unclosed.add(idx)
         except Exception as exc:
             raise GeoJSONParseError(f"Feature {idx}: invalid geometry – {exc}") from exc
 
-        properties = dict(feat.get("properties") or {})
+        properties = feat.get("properties")
+        if properties is None:
+            properties = {}
+        if not isinstance(properties, dict):
+            raise GeoJSONParseError(f"Feature {idx}: expected a properties object")
         if "id" not in properties and feat.get("id") is not None:
             properties["id"] = feat["id"]
-        parsed.append((geom, properties))
+        attributes.append(properties)
 
-    return parsed
+    validated = validate_geometries(geometries, repair_invalid=repair_invalid, unclosed=unclosed)
+    return list(zip(validated, attributes, strict=True))
 
 
 def create_tasks_from_geojson(
@@ -280,13 +335,15 @@ def create_tasks_from_geojson(
     campaign: Campaign,
     contents: bytes,
     task_set_id: int,
+    *,
+    repair_invalid: bool = False,
 ) -> int:
     """
     Create tasks from an uploaded GeoJSON file, one per feature. Polygons are
     stored whole so they can serve as the sample extent during annotation.
     """
     try:
-        features = parse_geojson_features(contents, MAX_FILE_SIZE)
+        features = parse_geojson_features(contents, MAX_FILE_SIZE, repair_invalid=repair_invalid)
     except GeoJSONParseError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 

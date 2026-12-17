@@ -195,6 +195,7 @@ Ask before sharing recordings.
    their own assigned tasks.
 2. Register the agents one at a time with the workers' image limits, names like `scout-a`,
    tasks split evenly, `takes_over_work: true`, and the planned `default_views`.
+   When restricting work to `task_set_id`, leave `takes_over_work` off.
 3. Start one subagent per agent in parallel (without subagents: work them yourself in turn,
    or ask the user to open one session per agent). Subagents share this session's stacnotator
    server and tell their agents apart by `agent_id`, so use a subagent type that has the
@@ -210,5 +211,5 @@ Ask before sharing recordings.
    > confidence 0-5 and a comment explaining the decision, or skip_task with the reason.
    > Stop at task null. Reply one line per task: id, label, confidence, short reason.
 
-4. Stopped early: `release_tasks(campaign_id)`. Report agent, task, label, confidence; point
-   out skips and low confidence.
+4. Stopped early: call `release_tasks(campaign_id, agent_id)` for each stopped agent in
+   this run. Report agent, task, label, confidence; point out skips and low confidence.

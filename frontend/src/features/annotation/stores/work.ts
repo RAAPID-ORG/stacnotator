@@ -147,7 +147,6 @@ interface WorkState {
   delta: AnnotationDelta;
   /** Database clock the next poll asks for changes since, from the last one. */
   syncCursor: string | null;
-  reconcileAt: number;
   /** Everywhere the timeseries tool has probed, drawn as numbered markers and
    *  charted side by side. Ordered oldest first, capped at MAX_PROBES so the
    *  chart stays readable and one click cannot fan out into a dozen fetches. */
@@ -273,10 +272,6 @@ const alert = (message: string, kind: 'error' | 'success') =>
  * working the same area already see each other before they collide.
  */
 const REMOTE_POLL_MS = 5_000;
-
-// A timestamp delta cannot see a transaction that commits after the overlap,
-// or a task that no longer exists. Occasionally replace the cached snapshot.
-export const RECONCILE_MS = 5 * 60_000;
 
 // Shared by all maps until the campaign is reopened or the overlay needs fresh tiles.
 const newTileKey = () => crypto.getRandomValues(new Uint32Array(4)).join('-');
@@ -451,7 +446,6 @@ export const useWorkStore = create<WorkState>((set, get) => {
     annotationRevision: 0,
     delta: emptyDelta(),
     syncCursor: null,
-    reconcileAt: Date.now() + RECONCILE_MS,
     probes: [],
     probeMode: 'point',
     pendingProbe: null,
@@ -471,13 +465,13 @@ export const useWorkStore = create<WorkState>((set, get) => {
     closeSliceComment: () => set({ commenting: null }),
     beginSelection: () => {
       const pendingSelection = {};
-      set({
+      set((s) => ({
         pendingSelection,
         edit: null,
-        selection: [],
+        selection: s.selection.length ? [] : s.selection,
         selectionRevisions: {},
         selectionAnchor: null,
-      });
+      }));
       return pendingSelection;
     },
     setSelection: (selectionRevisions, selectionAnchor) =>
@@ -635,12 +629,11 @@ export const useWorkStore = create<WorkState>((set, get) => {
         const data = result.data;
         if (!data) return;
         set({ syncCursor: data.server_time });
-        if (data.truncated || Date.now() >= get().reconcileAt) {
+        if (data.truncated) {
           // A stale overlay would hide the fresh tiles even after a key change.
           set({
             tileKey: newTileKey(),
             delta: emptyDelta(),
-            reconcileAt: Date.now() + RECONCILE_MS,
             annotationRevision: revision + 1,
           });
           get().recordDeletes(data.deleted ?? []);
@@ -683,7 +676,6 @@ export const useWorkStore = create<WorkState>((set, get) => {
         tileKey: newTileKey(),
         delta: emptyDelta(),
         syncCursor: null,
-        reconcileAt: Date.now() + RECONCILE_MS,
         probes: [],
         probeMode: 'point',
         pendingProbe: null,
@@ -859,7 +851,7 @@ export const useWorkStore = create<WorkState>((set, get) => {
               selectionRevisions: {},
               selectionAnchor: null,
             }
-          : {}
+          : s
       ),
 
     saveSliceComment: async (comment) => {

@@ -29,7 +29,12 @@ import { capitalizeFirst } from '~/shared/utils/utility';
 import { FadeIn } from '~/shared/ui/motion';
 import { useAreaEstimationTaskSets } from '~/features/areaEstimation/AreaEstimation';
 
-import { type GenerateTasksResponse, type ProjectUserOut } from '~/api/client';
+import {
+  importTasksFromGeojson,
+  type GenerateTasksResponse,
+  type ProjectUserOut,
+} from '~/api/client';
+import { withPolygonRepair } from '../utils/polygonRepair';
 import {
   assignReviewersMutation,
   assignTasksToUsersMutation,
@@ -39,7 +44,6 @@ import {
   deleteTaskSetMutation,
   getProjectUsersOptions,
   importTasksFromCsvMutation,
-  importTasksFromGeojsonMutation,
   moveTasksToSetMutation,
   duplicateTasksToSetMutation,
   renameTaskSetMutation,
@@ -98,7 +102,15 @@ export const CampaignTasksPage = () => {
   const reloadTasksAndSets = useRefreshCampaignWork(campaignId);
 
   const uploadGeojson = useMutation({
-    ...importTasksFromGeojsonMutation(),
+    mutationFn: (body: { file: File; task_set_id: number }) =>
+      withPolygonRepair((repair) =>
+        importTasksFromGeojson({
+          path,
+          body,
+          query: { repair_invalid: repair },
+          throwOnError: true,
+        })
+      ),
     meta: { errorMessage: t('tasksPage.errors.upload') },
   });
   const uploadCsv = useMutation({
@@ -220,11 +232,14 @@ export const CampaignTasksPage = () => {
 
   const handleUploadAnnotationTasks = async (): Promise<boolean> => {
     if (!taskFile || taskScope === 'all') return false;
-    const body = { file: taskFile, task_set_id: taskScope } as never;
+    const body = { file: taskFile, task_set_id: taskScope };
     const name = taskFile.name.toLowerCase();
-    const upload = name.endsWith('.geojson') || name.endsWith('.json') ? uploadGeojson : uploadCsv;
     try {
-      await upload.mutateAsync({ path, body });
+      if (name.endsWith('.geojson') || name.endsWith('.json')) {
+        if (!(await uploadGeojson.mutateAsync(body))) return false;
+      } else {
+        await uploadCsv.mutateAsync({ path, body });
+      }
     } catch {
       return false;
     }

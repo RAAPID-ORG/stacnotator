@@ -143,12 +143,9 @@ writes, so nobody has to refetch tiles to see anyone else's work.
   Retrying the same answer returns the saved row without adding active time
   again. Changing an answer requires its revision. The form keeps the revision
   it opened with even if a poll finds a newer answer.
-- **Recovery**: a transaction can commit later than the overlap, and a deleted
-  task leaves no row for the task delta. About every five minutes a visible
-  poll refreshes the active mode's tiles and clears stale overlays, or
-  reads the full task summary and removes missing tasks (both for draw tasks).
-  API consumers that only request deltas must also periodically refresh their
-  data. Claims and releases update the task's `changed_at` so
+- **Recovery**: incremental polls can miss long imports and deleted tasks.
+  They don't refresh the task set list. Reload the page after bulk changes
+  to fetch a fresh task summary and tiles. Claims and releases update the task's `changed_at` so
   they normally arrive through the five-second poll.
 
 The poll is deliberately cheap rather than real-time: a poll that finds nothing

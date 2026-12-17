@@ -18,7 +18,13 @@ from src.sampling_design.schemas import (
     GridSamplingConfig,
     RandomSamplingConfig,
 )
-from src.tasks.ingest import MAX_FILE_SIZE, GeoJSONParseError, insert_tasks, parse_geojson_features
+from src.tasks.ingest import (
+    MAX_FILE_SIZE,
+    GeoJSONParseError,
+    insert_tasks,
+    parse_geojson_features,
+    validate_geometries,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,30 +34,35 @@ logger = logging.getLogger(__name__)
 # ============================================================================
 
 
-def read_region_file(file: UploadFile) -> Polygon | MultiPolygon:
+def read_region_file(file: UploadFile, *, repair_invalid: bool = False) -> Polygon | MultiPolygon:
     """The region an uploaded .geojson or zipped shapefile describes, as one
     WGS84 (multi)polygon."""
     contents = file.file.read()
     filename = (file.filename or "").lower()
-    if filename.endswith((".geojson", ".json")):
-        try:
-            geometries = [geom for geom, _ in parse_geojson_features(contents, MAX_FILE_SIZE)]
-        except GeoJSONParseError as exc:
-            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
-    elif filename.endswith(".zip"):
-        if len(contents) > MAX_FILE_SIZE:
-            raise HTTPException(status_code=413, detail="File too large")
-        geometries = _shapefile_geometries(contents)
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="File must be either a .zip (containing shapefile) or .geojson/.json file",
-        )
+    try:
+        if filename.endswith((".geojson", ".json")):
+            features = parse_geojson_features(
+                contents, MAX_FILE_SIZE, repair_invalid=repair_invalid
+            )
+            geometries = [geom for geom, _ in features]
+        elif filename.endswith(".zip"):
+            if len(contents) > MAX_FILE_SIZE:
+                raise HTTPException(status_code=413, detail="File too large")
+            geometries = validate_geometries(
+                _shapefile_geometries(contents), repair_invalid=repair_invalid
+            )
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="File must be either a .zip (containing shapefile) or .geojson/.json file",
+            )
+    except GeoJSONParseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
     polygons = [
         part
         for geometry in geometries
-        for part in shapely.get_parts(geometry.buffer(0))
+        for part in shapely.get_parts(geometry)
         if isinstance(part, Polygon) and not part.is_empty
     ]
     if not polygons:

@@ -24,7 +24,7 @@ import { currentTask, currentTaskDetails, useTasksStore } from './stores/tasks';
 import { usePrefsStore } from './stores/prefs';
 import { forgetTaskActiveMs, readTaskActiveMs } from './taskTiming';
 import { drewFor, useWorkStore } from './stores/work';
-import { commitDigits } from './taskLabelInput';
+import { clearDigitBuffer, commitDigits } from './taskLabelInput';
 
 const t = i18n.getFixedT(null, ['annotation', 'common']);
 
@@ -401,6 +401,7 @@ const mismatchConfirm = () => ({
 async function guarded(body: () => Promise<void>, isStepping = false): Promise<void> {
   const tasks = useTasksStore.getState();
   if (tasks.isSubmitting) return;
+  clearDigitBuffer();
   tasks.setSubmitting(true, isStepping);
   try {
     await body();

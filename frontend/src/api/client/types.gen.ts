@@ -7997,7 +7997,12 @@ export type IngestAnnotationsFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotations-geojson';
 };
 
@@ -8455,6 +8460,51 @@ export type GetAnnotationFacetsResponses = {
 
 export type GetAnnotationFacetsResponse = GetAnnotationFacetsResponses[keyof GetAnnotationFacetsResponses];
 
+export type GetAnnotationTileData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: number;
+        /**
+         * Z
+         */
+        z: number;
+        /**
+         * X
+         */
+        x: number;
+        /**
+         * Y
+         */
+        y: number;
+    };
+    query?: {
+        /**
+         * Include Tasks
+         */
+        include_tasks?: boolean;
+    };
+    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf';
+};
+
+export type GetAnnotationTileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAnnotationTileError = GetAnnotationTileErrors[keyof GetAnnotationTileErrors];
+
+export type GetAnnotationTileResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type GetAnnotationIdsInBboxData = {
     body?: never;
     path: {
@@ -8608,51 +8658,6 @@ export type GetAnnotationDensityResponses = {
 };
 
 export type GetAnnotationDensityResponse = GetAnnotationDensityResponses[keyof GetAnnotationDensityResponses];
-
-export type GetAnnotationTileData = {
-    body?: never;
-    path: {
-        /**
-         * Campaign Id
-         */
-        campaign_id: number;
-        /**
-         * Z
-         */
-        z: number;
-        /**
-         * X
-         */
-        x: number;
-        /**
-         * Y
-         */
-        y: number;
-    };
-    query?: {
-        /**
-         * Include Tasks
-         */
-        include_tasks?: boolean;
-    };
-    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf';
-};
-
-export type GetAnnotationTileErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetAnnotationTileError = GetAnnotationTileErrors[keyof GetAnnotationTileErrors];
-
-export type GetAnnotationTileResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
 
 export type GetTaskSummaryData = {
     body?: never;
@@ -8876,7 +8881,12 @@ export type ImportTasksFromGeojsonData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/ingest-annotation-task-geojson';
 };
 
@@ -9549,7 +9559,12 @@ export type GenerateTasksFromSamplingData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query?: {
+        /**
+         * Repair Invalid
+         */
+        repair_invalid?: boolean;
+    };
     url: '/api/campaigns/{campaign_id}/sampling/generate-tasks';
 };
 

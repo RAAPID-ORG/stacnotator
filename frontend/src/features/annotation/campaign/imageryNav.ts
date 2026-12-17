@@ -440,6 +440,7 @@ export function nearestSlice(
     hidden?: readonly number[];
     empties?: Empties;
     sensor?: string;
+    excludedSensors?: string[];
     endTime?: number;
     includeCovers?: boolean;
     vizId?: string;
@@ -455,15 +456,18 @@ export function nearestSlice(
     ? options.hidden
     : [];
   const preferred = new Set<number>();
-  const sensor = options.sensor?.toLowerCase();
-  if (sensor) {
+  const excluded = new Set<number>();
+  const normalize = (name: string) => name.toLowerCase().replace(/[-_ ]/g, '');
+  const sensor = options.sensor && normalize(options.sensor);
+  const excludedSensors = options.excludedSensors?.map(normalize) ?? [];
+  if (sensor || excludedSensors.length) {
     for (const source of sources) {
       for (const col of source.collections) {
-        const identity = (col.search?.stac_collection_id ?? source.name)
-          .toLowerCase()
-          .replace(/[-_ ]/g, '');
-        if (identity.startsWith(sensor) || (sensor === 'sentinel2' && identity === 's2'))
-          preferred.add(col.id);
+        const identity = normalize(col.search?.stac_collection_id ?? source.name);
+        const matches = (key: string) =>
+          identity.startsWith(key) || (key === 'sentinel2' && identity === 's2');
+        if (sensor && matches(sensor)) preferred.add(col.id);
+        if (excludedSensors.some(matches)) excluded.add(col.id);
       }
     }
   }
@@ -475,6 +479,7 @@ export function nearestSlice(
       const slice = col.slices[i];
       return (
         !hidden?.includes(id) &&
+        !excluded.has(id) &&
         !options.empties?.[emptyKey(id, i)] &&
         sliceHasImagery(cat, slice) &&
         (!options.vizId ||

@@ -37,6 +37,7 @@ def generate_tasks_from_sampling(
     ),
     db: Session = Depends(get_db),
     campaign: Campaign = Depends(require_campaign_admin),
+    repair_invalid: bool = False,
 ):
     """
     Generate annotation tasks using a sampling strategy.
@@ -67,7 +68,7 @@ def generate_tasks_from_sampling(
                 status_code=400,
                 detail="region_file is required when use_campaign_bbox is false",
             )
-        region = service.read_region_file(region_file)
+        region = service.read_region_file(region_file, repair_invalid=repair_invalid)
         region_geometry = service.clip_to_campaign(region, campaign)
 
     num_tasks_created = service.create_tasks_from_sampling_strategy(

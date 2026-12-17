@@ -108,7 +108,9 @@ def validate_label_id(campaign: Campaign, label_id: int) -> None:
 
 _SHAPE_TYPES = {
     "Point": "point",
+    "MultiPoint": "point",
     "LineString": "line",
+    "MultiLineString": "line",
     "Polygon": "polygon",
     "MultiPolygon": "polygon",
 }

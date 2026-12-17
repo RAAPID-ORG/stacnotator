@@ -109,7 +109,8 @@ def replay(
             .with_for_update()
         ).all()
     )
-    if comparable([snapshot(row) for row in current]) != comparable(expected):
+    expected_by_id = comparable(expected)
+    if comparable([snapshot(row) for row in current]) != expected_by_id:
         raise HTTPException(
             status_code=409,
             detail="These annotations have changed since this action. Undo/redo was not applied.",
@@ -152,7 +153,12 @@ def replay(
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
         else:
             service._require_drawing_access(db, campaign, user_id, {row.output_of_task_id})
-            if row.label_id is not None:
+            previous = expected_by_id.get(row.id)
+            if row.label_id is not None and (
+                previous is None
+                or previous["label_id"] != row.label_id
+                or previous["geometry"] != saved["geometry"]
+            ):
                 service.validate_shape_label(
                     campaign, row.label_id, from_wkb(saved["geometry"]).geom_type, status_code=409
                 )

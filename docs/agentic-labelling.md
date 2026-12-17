@@ -129,7 +129,7 @@ The skill asks for whatever is missing (campaign, number of points, number of ag
    only the time series that help, and a basemap only as a small close-up of the sample,
    since basemaps carry no date,
 3. registers one agent per worker with that first look, the points split evenly and
-   take-over switched on,
+   take-over switched on unless restricted to a task set,
 4. launches one subagent per agent, each looping next task, extra views when needed, label or skip,
 5. reports a table of task, label, confidence and evidence.
 
@@ -191,9 +191,9 @@ uvx --from "stacnotator-sdk[api] @ git+https://github.com/RAAPID-ORG/stacnotator
   back to the model to correct.
 - **First look.** `--first-look views.json` sets the 1-4 views every task opens with (the
   view syntax of `get_views`); without it, the built-in overview.
-- **Missing tiles.** The render page waits up to 30 seconds for a view's tiles. When the
-  first look still misses tiles, the model is told which cells, can ask for them again with
-  `get_views`, and the label is flagged for review.
+- **Missing imagery.** Failed views and missing tiles flag a label for review, including
+  follow-up requests. The model can ask for another view. If it tries to label without
+  receiving any images, the runner records a skip instead.
 - **Content filters.** When the API refuses a turn's images (Azure does for some scenes),
   the turn is sent again without them and the label is flagged for review; when it refuses
   even that, the task is skipped with the reason.
@@ -208,9 +208,15 @@ uvx --from "stacnotator-sdk[api] @ git+https://github.com/RAAPID-ORG/stacnotator
   registered.
 - **Image limits.** Views are fitted to `--max-image-edge-px` and `--max-image-megapixels`
   (2048 px and 4 MP by default); set them to what your model takes in without downscaling.
-- **Stopping and resuming.** Agents keep their unfinished tasks when a run stops. Resume with
-  `run --agent-id <id>` (repeatable) or free them with
-  `stacnotator-label release --url ... --campaign <id>`.
+- **Task scope.** `--task-set-id` restricts initial assignments and disables campaign-wide
+  take-over for the new agents. It cannot be used to change a resumed agent's assignments.
+- **Stopping and resuming.** The runner loads campaign settings when starting or resuming,
+  not before each task. Coordinate changes with your team: stop the run before editing
+  labels or form fields, and check the instructions file before resuming.
+  Agents keep their unfinished tasks. Resume with
+  `run --agent-id <id>` (repeatable within one campaign) or free them with
+  `stacnotator-label release --url ... --campaign <id> --agent-id <agent-id>` per agent.
+  Omitting `--agent-id` releases work from all your agents in that campaign.
 
 ## How it works
 

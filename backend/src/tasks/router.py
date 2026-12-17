@@ -213,6 +213,7 @@ def import_tasks_from_geojson(
     campaign: Campaign = Depends(require_campaign_admin),
     file: UploadFile = File(...),
     task_set_id: int = Form(...),
+    repair_invalid: bool = False,
 ):
     """
     Ingest annotation tasks from a GeoJSON file.
@@ -227,7 +228,9 @@ def import_tasks_from_geojson(
 
     require_task_set(db, campaign.id, task_set_id, status_code=400)
     contents = file.file.read()
-    num_created = ingest.create_tasks_from_geojson(db, campaign, contents, task_set_id)
+    num_created = ingest.create_tasks_from_geojson(
+        db, campaign, contents, task_set_id, repair_invalid=repair_invalid
+    )
     return {"num_tasks_created": num_created}
 
 

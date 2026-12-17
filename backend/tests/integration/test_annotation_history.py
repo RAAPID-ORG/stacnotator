@@ -122,6 +122,17 @@ def test_create_delete_and_repeated_replay_keep_identity_and_metadata(history_db
         assert db.get(Annotation, saved["id"]) is None
 
 
+def test_undo_metadata_edit_on_retained_classification(history_db):
+    db, campaign, user = history_db
+    shape_id = create(db, campaign, user, comment="original").id
+    # A retained point classification can carry a polygon label after task deletion.
+    campaign.labels = [{"id": 1, "name": "Forest", "geometry_type": "polygon"}]
+    db.flush()
+    service.update_annotation(db, shape_id, AnnotationUpdate(comment="edited"), user.id, campaign)
+    history.replay(db, campaign, user.id, action_id(db), undo=True)
+    assert db.get(Annotation, shape_id).comment == "original"
+
+
 def test_updates_can_walk_back_and_forward_without_timestamp_conflicts(history_db):
     db, campaign, user = history_db
     annotation = create(db, campaign, user)

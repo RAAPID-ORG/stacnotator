@@ -515,6 +515,25 @@ class TestUpdateAnnotation:
         assert "requires" in exc.value.detail
         db.commit.assert_not_called()
 
+    @pytest.mark.parametrize(
+        ("kind", "wkt"),
+        [("point", "MULTIPOINT((0 0),(1 1))"), ("line", "MULTILINESTRING((0 0,1 1))")],
+    )
+    def test_shape_edits_accept_matching_multipart_geometry(self, kind, wkt):
+        db = _mock_db()
+        existing = _make_annotation(task_id=None)
+        db.execute.return_value.scalar_one_or_none.return_value = existing
+        campaign = _make_campaign()
+        campaign.labels[0]["geometry_type"] = kind
+        update_annotation(
+            db,
+            1,
+            AnnotationUpdate(geometry_wkt=wkt),
+            existing.created_by_user_id,
+            campaign=campaign,
+        )
+        db.commit.assert_called_once()
+
     def test_update_geometry_replaces_the_rows_own(self):
         db = _mock_db()
         user_id = uuid4()

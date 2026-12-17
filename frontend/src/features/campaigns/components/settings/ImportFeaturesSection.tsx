@@ -3,6 +3,8 @@ import { Spinner } from '~/shared/ui/Spinner';
 import { Trans, useTranslation } from 'react-i18next';
 import { ingestAnnotationsFromGeojson, type LabelBase } from '~/api/client';
 import { FileInput } from '~/shared/ui/FileInput';
+import { extractErrorMessage } from '~/shared/utils/errorHandler';
+import { withPolygonRepair } from '../../utils/polygonRepair';
 
 interface ImportFeaturesSectionProps {
   campaignId: number;
@@ -35,22 +37,23 @@ export const ImportFeaturesSection: React.FC<ImportFeaturesSectionProps> = ({
     if (!file || !confirmed) return;
     try {
       setUploading(true);
-      const { data, error } = await ingestAnnotationsFromGeojson({
-        path: { campaign_id: campaignId },
-        body: { file } as never,
-      });
-
-      if (error) {
-        const detail = (error as { detail?: string })?.detail;
-        throw new Error(detail || t('importFeatures.failed'));
-      }
+      const response = await withPolygonRepair((repair) =>
+        ingestAnnotationsFromGeojson({
+          path: { campaign_id: campaignId },
+          body: { file },
+          query: { repair_invalid: repair },
+          throwOnError: true,
+        })
+      );
+      if (!response) return;
+      const { data } = response;
 
       const count = (data as { num_annotations_created?: number })?.num_annotations_created ?? 0;
       onSuccess(t('importFeatures.success', { count }));
       setFile(null);
       setConfirmed(false);
     } catch (err) {
-      onError(err instanceof Error ? err.message : t('importFeatures.failed'));
+      onError(extractErrorMessage(err, t('importFeatures.failed')));
     } finally {
       setUploading(false);
     }

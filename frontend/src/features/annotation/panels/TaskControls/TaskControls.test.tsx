@@ -143,6 +143,13 @@ describe('classify submission', () => {
     expect(vi.mocked(api.annotateTask).mock.calls[0]?.[0].body.label_id).toBe(1);
   });
 
+  it('does not combine digits typed on different tasks before the page rerenders', () => {
+    press('1');
+    useTasksStore.setState({ currentIndex: 1 });
+    press('2');
+    expect(useWorkStore.getState().selectedLabelId).toBe(2);
+  });
+
   it('keeps a click made after a partial numeric shortcut', async () => {
     render(<TaskControls />);
     press('1');
