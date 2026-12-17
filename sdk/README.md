@@ -49,7 +49,7 @@ df = campaign.get_samples()
 
 | column | meaning |
 | --- | --- |
-| `annotation_id` | stable id, the key `update_samples` de-duplicates on |
+| `annotation_id` | stable id used to match an annotation across refreshes |
 | `task_id` | predefined task the label answers (NA for Explore annotations) |
 | `lat`, `lon` | filled for point samples; NA for polygons/boxes |
 | `label_id`, `label` | class id and resolved name |
@@ -64,19 +64,21 @@ features without geometry are excluded. `get_samples(merge_on_agreement=True)` c
 multi-annotator tasks to one agreed row (the server rejects the export if annotators
 conflict). Merged rows are aggregates, not single annotations: `annotation_id` is NA,
 `confidence` is the mean across annotators, and `annotator` joins all contributing emails -
-so merged frames cannot be used with `update_samples`, which de-duplicates on
-`annotation_id`.
+so merged frames cannot be used with `update_samples`.
 
 ## The active-learning loop
 
 ```python
 import stacnotator as snt
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GroupShuffleSplit
 
 campaign = snt.campaign(42)
 samples = campaign.get_samples()
-train, test = train_test_split(samples, test_size=0.2, random_state=42)
+groups = samples["task_id"].fillna(-samples["annotation_id"])  # standalone shapes get separate groups
+split = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+train_idx, test_idx = next(split.split(samples, groups=groups))
+train, test = samples.iloc[train_idx], samples.iloc[test_idx]
 
 while True:
     model = RandomForestClassifier().fit(*featurize(train))
@@ -89,13 +91,16 @@ while True:
     )
 
     wait_for_annotators()
-    train = campaign.update_samples(train, exclude=test)   # only train grows
+    train = campaign.update_samples(train, exclude=test)
 ```
 
-`update_samples(train)` re-fetches the campaign and appends rows whose `annotation_id` is not
-in `train` yet; columns you added yourself (features, embeddings, split flags) survive, and new
-rows get NA there. Anything passed as `exclude` (here the held-out test set) is never appended,
-so the split stays clean while train grows.
+`update_samples(train)` rebuilds training rows from the current unmerged export, including
+corrections and dropping deleted or skipped answers. It keeps user-added columns for the same
+annotation ID, geometry and label ID. Recompute missing features for new or changed rows.
+Pass `exclude=test` on every refresh. This excludes the held-out annotations and all answers
+to their tasks, even later answers from other people. It does not detect spatial overlap
+between different tasks or standalone shapes. For a spatial holdout, keep the reserved
+region IDs and filter those regions out of training after every refresh.
 
 `register_overlay` shows your prediction COG as an overlay to annotators. It returns the
 created layer, which starts in `status="registering"` (`tile_url` null) until server-side
@@ -253,7 +258,7 @@ snt.campaign(id)          # -> Campaign
 snt.Client(url)           # explicit client targeting a URL, bypassing the cached login
 
 Campaign.get_samples(merge_on_agreement=False)      # -> DataFrame
-Campaign.update_samples(train, exclude=None)        # -> train + new rows (exclude stays out)
+Campaign.update_samples(train, exclude=None)        # -> current training rows minus held-out tasks
 Campaign.register_overlay(cog_url, name=None, mlops_link=None,
                              rescale=(0.0, 1.0), colormap="viridis",
                              classes=None)       # {value: label} -> categorical + legend
