@@ -82,7 +82,6 @@ def replay(
     from src.tasks.models import Task
     from src.tasks.service import require_task_access
 
-    service.lock_definitions(db, campaign)
     action = db.scalar(
         select(AnnotationAction)
         .where(

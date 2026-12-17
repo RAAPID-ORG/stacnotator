@@ -19,7 +19,7 @@ from src.annotation.forms import (
     validate_form_values,
 )
 from src.annotation.models import Annotation
-from src.annotation.service import lock_definitions, validate_label_id
+from src.annotation.service import validate_label_id
 from src.campaigns.models import Campaign
 from src.geometry import ewkt
 from src.tasks.ingest import MAX_FILE_SIZE, GeoJSONParseError, parse_geojson_features
@@ -57,7 +57,6 @@ def create_annotations_from_geojson(
     except GeoJSONParseError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
-    lock_definitions(db, campaign)
     fields = campaign_form_fields(campaign)
     geometries: list[WKTElement] = []
     label_ids: list[int] = []

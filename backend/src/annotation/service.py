@@ -82,11 +82,6 @@ def _require_own_annotations(
     )
 
 
-def lock_definitions(db: Session, campaign: Campaign) -> None:
-    # Annotation writers share this lock; settings changes wait for them to finish.
-    db.refresh(campaign, ["labels", "form_fields"], with_for_update={"read": True})
-
-
 def validate_label_id(campaign: Campaign, label_id: int) -> None:
     """Raise HTTP 400 if label_id is not a key in the campaign's label set."""
     if label_id not in campaign.label_names:
@@ -335,9 +330,7 @@ def add_annotation_for_task(
         user_id: ID of user creating the annotation
     """
 
-    campaign = db.get(
-        Campaign, task.campaign_id, populate_existing=True, with_for_update={"read": True}
-    )
+    campaign = db.get(Campaign, task.campaign_id)
     if campaign is None:
         raise HTTPException(status_code=404, detail="Campaign not found")
 
@@ -501,7 +494,6 @@ def create_annotations(
     if not annotations_create:
         return []
 
-    lock_definitions(db, campaign)
     _require_drawing_access(
         db, campaign, user_id, {a.output_of_task_id for a in annotations_create}
     )
@@ -549,7 +541,6 @@ def update_annotation(
 ) -> Annotation:
     """Apply the fields the update carries. Somebody else's annotation needs the
     campaign's modify_others axis."""
-    lock_definitions(db, campaign)
     # Scoped to the campaign - without this, an annotation from any campaign
     # platform-wide would be editable through this endpoint, and the policy /
     # ownership checks below would evaluate against the wrong campaign.
