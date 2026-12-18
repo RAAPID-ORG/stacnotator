@@ -45,6 +45,7 @@ import {
 import {
   coversPanels,
   defaultWindowItem,
+  startingLayout,
   fromGridLayout,
   mergeLayoutChange,
   mobileStack,
@@ -564,7 +565,10 @@ export function AnnotationPage() {
   if (load === 'loading') return <LoadingGate />;
   if (load === 'failed' || !campaign || !catalog) return <NotFoundGate />;
 
-  if (isSettingUp && !bypassRegistering) {
+  // An admin lays out the first view while imagery registers; the panels show
+  // it is still registering once there is one.
+  const awaitsFirstView = policy.isAdmin && campaign.imagery_views.length === 0;
+  if (isSettingUp && !bypassRegistering && !awaitsFirstView) {
     return (
       <RegisteringGate
         campaign={campaign}
@@ -581,7 +585,7 @@ export function AnnotationPage() {
         campaign={campaign}
         isCampaignAdmin={policy.isAdmin}
         onNavigateSettings={goTo('settings')}
-        onCreateFirstView={() => {
+        onCreateFirstView={(startWith) => {
           void createImageryView({
             path: { campaign_id: campaign.id },
             body: {
@@ -593,9 +597,19 @@ export function AnnotationPage() {
               const currentCampaign = useCampaignStore.getState().campaign;
               if (!res.data || currentCampaign?.id !== campaign.id) return;
               setSettingUpFirstView(true);
+              setBypassRegistering(true);
               useCampaignStore
                 .getState()
                 .setCampaign({ ...currentCampaign, imagery_views: [res.data] });
+              const layout = useLayoutStore.getState();
+              layout.setLayout(
+                startingLayout(
+                  layout.currentLayout,
+                  startWith,
+                  currentCampaign.imagery_sources.flatMap((s) => s.collections.map((c) => c.id)),
+                  groupTimeseriesIntoWindows(currentCampaign.time_series).map((w) => w.key)
+                )
+              );
               focusFirstViewSetup(currentCampaign.imagery_sources[0]?.default_zoom ?? null);
               useLayoutStore.getState().startEditing();
             })

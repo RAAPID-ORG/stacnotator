@@ -457,6 +457,20 @@ test('detach, resize, save and reload navigation panels with one-click imagery c
       return (
         !!map &&
         !!timeline &&
+        Math.abs(map.y + map.height + 6 - timeline.y) < 2 &&
+        Math.abs(timeline.x - map.x) < 2 &&
+        Math.abs(timeline.width - map.width) < 2
+      );
+    })
+    .toBe(true);
+  await page.getByLabel('Timeline orientation', { exact: true }).selectOption('vertical');
+  await expect
+    .poll(async () => {
+      const map = await page.locator('[data-panel-id="main"]').boundingBox();
+      const timeline = await page.locator('[data-panel-id="timeline"]').boundingBox();
+      return (
+        !!map &&
+        !!timeline &&
         Math.abs(timeline.x + timeline.width + 6 - map.x) < 2 &&
         Math.abs(timeline.y - map.y) < 2 &&
         Math.abs(timeline.height - map.height) < 2
@@ -478,7 +492,9 @@ test('detach, resize, save and reload navigation panels with one-click imagery c
     })
     .toBe(true);
   await page.getByLabel('Imagery controls in a separate panel').check();
-  await page.getByLabel('Imagery controls orientation', { exact: true }).selectOption('vertical');
+  await expect(page.getByLabel('Imagery controls orientation', { exact: true })).toHaveValue(
+    'vertical'
+  );
   await expect(page.getByLabel('Show all imagery options')).toHaveCount(0);
   await page.getByLabel('Slice navigation buttons', { exact: true }).check();
   await page.getByRole('button', { name: 'Minimize edit layout', exact: true }).click();

@@ -17,10 +17,11 @@ vi.mock('../components/creation/steps/StepCampaign', () => ({ StepCampaign: () =
 vi.mock('../components/creation/steps/StepSettings', () => ({ StepSettings: () => null }));
 vi.mock('../components/creation/steps/StepImagery', () => ({
   StepImagery: () => null,
-  createInitialImageryState: () => ({}),
+  createInitialImageryState: () => ({ sources: [], basemaps: [] }),
 }));
 vi.mock('../components/creation/steps/StepAddTimeseries', () => ({
   StepAddTimeseries: () => null,
+  imageryPeriod: () => null,
 }));
 vi.mock('../utils/campaignValidation', () => ({
   validateFullForm: () => ({

@@ -125,10 +125,7 @@ for (const readyAtCreation of [false, true]) {
     await mockVisibleImagery(page);
 
     await page.reload();
-    if (!readyAtCreation) {
-      await page.getByRole('button', { name: 'Set up layout anyway' }).click();
-    }
-    await page.getByTestId('create-first-view').click();
+    await page.getByTestId('create-first-view-windows').click();
     await expect(page.getByTestId('hidden-tray')).toContainText('Setting up the workspace');
     await expect(page.getByTestId('first-view-setup-banner')).toHaveCount(0);
     const mainMap = page.locator('[data-panel-role="main-map"]');
@@ -155,6 +152,73 @@ for (const readyAtCreation of [false, true]) {
     await expectImageryPainted(windowMap);
   });
 }
+
+test('an admin sets up the first view while imagery still registers', async ({
+  annotationPage: page,
+}) => {
+  const view = MOCK_CAMPAIGN.imagery_views[0];
+  await page.route('**/api/campaigns/*/detailed', (route) =>
+    route.fulfill({
+      json: {
+        ...MOCK_CAMPAIGN,
+        viewer_is_admin: true,
+        registration_status: 'registering',
+        embedding_status: 'registering',
+        imagery_views: [],
+      },
+    })
+  );
+  await page.route('**/api/campaigns/*/views', (route) =>
+    route.fulfill({ status: 201, json: { ...view, default_canvas_layout: null } })
+  );
+  await mockVisibleImagery(page);
+
+  await page.reload();
+  await expect(page.getByTestId('registering-gate')).toHaveCount(0);
+  await page.getByTestId('create-first-view-single').click();
+
+  await expect(page.getByTestId('hidden-tray')).toContainText('Setting up the workspace');
+  await expect(page.getByTestId('registering-gate')).toHaveCount(0);
+});
+
+test('choosing the single main map hides every window and saves a compact main map', async ({
+  annotationPage: page,
+}) => {
+  let created = false;
+  const view = MOCK_CAMPAIGN.imagery_views[0];
+  await page.route('**/api/campaigns/*/detailed', (route) =>
+    route.fulfill({
+      json: {
+        ...MOCK_CAMPAIGN,
+        viewer_is_admin: true,
+        registration_status: 'ready',
+        imagery_views: created ? [{ ...view, default_canvas_layout: null }] : [],
+      },
+    })
+  );
+  await page.route('**/api/campaigns/*/views', (route) => {
+    created = true;
+    return route.fulfill({ status: 201, json: { ...view, default_canvas_layout: null } });
+  });
+  await page.route('**/api/campaigns/*/layouts', (route) =>
+    route.fulfill({ status: 201, json: {} })
+  );
+  await mockVisibleImagery(page);
+
+  await page.reload();
+  await page.getByTestId('create-first-view-single').click();
+  await expect(page.getByTestId('edit-placeholder-main')).toBeVisible();
+  await expect(windowPanel(page, COLLECTION_S2.id)).toHaveCount(0);
+
+  const saved = page.waitForRequest('**/api/campaigns/*/layouts');
+  await page.getByTestId('save-required-default').click();
+  const { layout } = (await saved).postDataJSON();
+  expect(layout.view_hidden).toContain(String(COLLECTION_S2.id));
+  const main = layout.main_layout_data.find((item: { i: string }) => item.i === 'main');
+  // Narrower than the server's default 43-column map, and centred rather than at the edge.
+  expect(main.w).toBeLessThan(43);
+  expect(main.x).toBeGreaterThan(0);
+});
 
 test('a set-up campaign opens its workspace while its imagery is registered again', async ({
   annotationPage: page,
@@ -453,9 +517,8 @@ test('a registration response started before first-view creation does not discar
   await mockVisibleImagery(page);
 
   await page.reload();
-  await page.getByRole('button', { name: 'Set up layout anyway' }).click();
   await refreshStarted;
-  await page.getByTestId('create-first-view').click();
+  await page.getByTestId('create-first-view-windows').click();
   await page.getByTestId('save-required-default').click();
   const staleResponse = page.waitForResponse('**/api/campaigns/*/detailed');
   releaseRefresh();

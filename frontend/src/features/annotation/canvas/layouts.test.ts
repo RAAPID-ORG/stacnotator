@@ -7,6 +7,8 @@ import {
   hideWindow,
   mainLayoutChanged,
   showWindow,
+  STARTING_MAIN,
+  startingLayout,
   viewLayout,
 } from './grid';
 
@@ -132,5 +134,76 @@ describe('viewLayout', () => {
     );
     expect(own).toEqual({ windows: { 4: item }, hidden: [5] });
     expect(viewLayout(view(null))).toEqual({ windows: {}, hidden: [] });
+  });
+});
+
+describe('startingLayout', () => {
+  // The server's default chrome: controls and minimap down the right side.
+  const serverDefault = (): WorkspaceLayout => ({
+    main: {
+      main: { i: 'main', x: 0, y: 0, w: 43, h: 25, slice_navigation: true },
+      minimap: { i: 'minimap', x: 50, y: 0, w: 10, h: 10 },
+      controls: { i: 'controls', x: 43, y: 0, w: 7, h: 25 },
+      timeseries: {},
+    },
+    windows: {},
+    hidden: [],
+  });
+
+  it('keeps the main map small in both, and keeps its own options', () => {
+    for (const choice of ['single', 'windows'] as const) {
+      const { main } = startingLayout(serverDefault(), choice, [1, 2], []).main;
+      expect({ w: main.w, h: main.h }).toEqual(STARTING_MAIN);
+      expect(main.slice_navigation).toBe(true);
+    }
+  });
+
+  it('single map hides every window and centres the map left of the side panels', () => {
+    const layout = startingLayout(serverDefault(), 'single', [1, 2], []);
+
+    expect(layout.hidden).toEqual([1, 2]);
+    expect(layout.windows).toEqual({});
+    const { main } = layout.main;
+    const gapRight = 43 - (main.x + main.w);
+    expect(Math.abs(main.x - gapRight)).toBeLessThanOrEqual(1);
+  });
+
+  it('with windows lines them up in one full-width row under the panels', () => {
+    const layout = startingLayout(hideAllWindows(serverDefault(), [1]), 'windows', [1, 2, 3], []);
+
+    expect(layout.hidden).toEqual([]);
+    expect(layout.main.main).toMatchObject(
+      startingLayout(serverDefault(), 'single', [], []).main.main
+    );
+    const row = Object.values(layout.windows);
+    expect(new Set(row.map((item) => item.y))).toEqual(new Set([25]));
+    expect(row.map((item) => item.x)).toEqual([0, 20, 40]);
+    expect(row.every((item) => item.w === 20)).toBe(true);
+  });
+
+  it('stacks the first two time-series windows under the minimap and leaves the rest', () => {
+    const keys = ['timeseries:1', 'timeseries:2', 'timeseries:3'];
+    const { timeseries, minimap, controls } = startingLayout(
+      serverDefault(),
+      'windows',
+      [1],
+      keys
+    ).main;
+
+    expect(Object.keys(timeseries)).toEqual(keys.slice(0, 2));
+    const size = { x: minimap.x, w: minimap.w, h: minimap.h };
+    expect(timeseries['timeseries:1']).toMatchObject({ ...size, y: 10 });
+    expect(timeseries['timeseries:2']).toMatchObject({ ...size, y: 20 });
+    expect(controls.y + controls.h).toBe(30);
+    expect(startingLayout(serverDefault(), 'single', [], keys).main.main.y).toBe(2);
+  });
+
+  it('keeps windows wide enough to read as maps and starts the rest hidden', () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8];
+    const layout = startingLayout(serverDefault(), 'windows', ids, []);
+
+    expect(Object.keys(layout.windows).map(Number)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(Object.values(layout.windows).every((item) => item.w === 10)).toBe(true);
+    expect(layout.hidden).toEqual([7, 8]);
   });
 });

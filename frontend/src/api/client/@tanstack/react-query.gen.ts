@@ -1534,31 +1534,6 @@ export const getAnnotationFacetsOptions = (options: Options<GetAnnotationFacetsD
     queryKey: getAnnotationFacetsQueryKey(options)
 });
 
-export const getAnnotationTileQueryKey = (options: Options<GetAnnotationTileData>) => createQueryKey('getAnnotationTile', options);
-
-/**
- * Get Annotation Tile
- *
- * Return one Mapbox Vector Tile of a campaign's annotations.
- *
- * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
- * styles by label and fetches full geometry by id when a feature is edited.
- * ``include_tasks=false`` leaves out annotations made from a task; it is part
- * of the URL, so the two variants never share a cache entry.
- */
-export const getAnnotationTileOptions = (options: Options<GetAnnotationTileData>) => queryOptions<unknown, GetAnnotationTileError, unknown, ReturnType<typeof getAnnotationTileQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getAnnotationTile({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: getAnnotationTileQueryKey(options)
-});
-
 export const getAnnotationIdsInBboxQueryKey = (options: Options<GetAnnotationIdsInBboxData>) => createQueryKey('getAnnotationIdsInBbox', options);
 
 /**
@@ -1645,6 +1620,31 @@ export const getAnnotationDensityOptions = (options: Options<GetAnnotationDensit
     queryKey: getAnnotationDensityQueryKey(options)
 });
 
+export const getAnnotationTileQueryKey = (options: Options<GetAnnotationTileData>) => createQueryKey('getAnnotationTile', options);
+
+/**
+ * Get Annotation Tile
+ *
+ * Return one Mapbox Vector Tile of a campaign's annotations.
+ *
+ * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
+ * styles by label and fetches full geometry by id when a feature is edited.
+ * ``include_tasks=false`` leaves out annotations made from a task; it is part
+ * of the URL, so the two variants never share a cache entry.
+ */
+export const getAnnotationTileOptions = (options: Options<GetAnnotationTileData>) => queryOptions<unknown, GetAnnotationTileError, unknown, ReturnType<typeof getAnnotationTileQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAnnotationTile({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAnnotationTileQueryKey(options)
+});
+
 export const getTaskSummaryQueryKey = (options: Options<GetTaskSummaryData>) => createQueryKey('getTaskSummary', options);
 
 /**
@@ -1709,11 +1709,8 @@ export const claimTaskMutation = (options?: Partial<Options<ClaimTaskData>>): Us
 /**
  * Claim Next Task
  *
- * Hand out the next task nobody is working on, claimed in the same
- * transaction so simultaneous callers get different ones.
- *
- * `after_annotation_number` keeps the caller moving forward through the
- * campaign and wraps once nothing is left ahead of them.
+ * Claim the first of the caller's next tasks that nobody is working on, in the
+ * same transaction as the pick, so simultaneous callers get different ones.
  */
 export const claimNextTaskMutation = (options?: Partial<Options<ClaimNextTaskData>>): UseMutationOptions<ClaimNextTaskResponse, ClaimNextTaskError, Options<ClaimNextTaskData>> => {
     const mutationOptions: UseMutationOptions<ClaimNextTaskResponse, ClaimNextTaskError, Options<ClaimNextTaskData>> = {
@@ -2046,7 +2043,7 @@ export const exportTaskAssignmentsOptions = (options: Options<ExportTaskAssignme
  * Import task assignments from a CSV (campaign admins only).
  *
  * Expects the `assignments.csv` layout from the export: `annotation_number`,
- * `assignees`, and `reviewers` columns (comma-separated usernames). Every username
+ * `assignees`, and `reviewers` columns (usernames separated by commas or semicolons). Every username
  * must belong to an existing member of this campaign or the whole import is
  * rejected. Listed tasks have their assignments replaced; other tasks are
  * left untouched.

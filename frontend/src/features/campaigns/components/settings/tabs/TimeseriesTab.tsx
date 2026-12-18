@@ -1,13 +1,17 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TimeseriesCreate, TimeseriesOut } from '~/api/client';
-import { StepAddTimeseries } from '~/features/campaigns/components/creation/steps/StepAddTimeseries';
+import type { ImagerySourceOut, TimeseriesCreate, TimeseriesOut } from '~/api/client';
+import {
+  StepAddTimeseries,
+  imageryPeriod,
+} from '~/features/campaigns/components/creation/steps/StepAddTimeseries';
 import { Button } from '~/shared/ui/forms';
 
 interface Props {
   newTimeseries: TimeseriesCreate[];
   setNewTimeseries: (items: TimeseriesCreate[]) => void;
   timeseries: TimeseriesOut[];
+  imagery: ImagerySourceOut[];
   handleAddTimeseries: () => void;
   handleRenamePanel: (oldName: string, newName: string) => Promise<void>;
   setDeleteConfirm: (v: { timeseriesId?: number } | null) => void;
@@ -18,6 +22,7 @@ export const TimeseriesTab: React.FC<Props> = ({
   newTimeseries,
   setNewTimeseries,
   timeseries,
+  imagery,
   handleAddTimeseries,
   handleRenamePanel,
   setDeleteConfirm,
@@ -38,6 +43,11 @@ export const TimeseriesTab: React.FC<Props> = ({
           existingTimeseries={timeseries}
           onRemoveExisting={(timeseriesId) => setDeleteConfirm({ timeseriesId })}
           onRenameExistingPanel={handleRenamePanel}
+          imagery={imageryPeriod(
+            (imagery[0]?.collections ?? []).flatMap((c) =>
+              c.slices.map((slice) => ({ start: slice.start_date, end: slice.end_date }))
+            )
+          )}
           saving={saving}
         />
 

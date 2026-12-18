@@ -160,12 +160,15 @@ const nextFrames = (page: Page) =>
  * pressed Enter does not read "idle" before the request has even left.
  */
 export async function waitForNavIdle(page: Page, timeout = 5000): Promise<void> {
+  // Finishing the last task of the filter swaps the workspace for the all-done page.
+  const allDone = page.getByTestId('all-tasks-done-gate');
   const controls = controlsPanel(page);
-  await controls.waitFor({ state: 'visible', timeout });
+  await controls.or(allDone).first().waitFor({ state: 'visible', timeout });
   await nextFrames(page);
   const idle = controls
     .locator('[data-testid="goto-point"]:not([disabled])')
-    .or(controls.getByText('No tasks match the current filter.'));
+    .or(controls.getByText('No tasks match the current filter.'))
+    .or(allDone);
   await idle.first().waitFor({ state: 'visible', timeout });
 }
 

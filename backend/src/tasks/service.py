@@ -170,19 +170,15 @@ def claim_next_task(
     db: Session,
     campaign: Campaign,
     user_id: UUID,
-    task_set_id: int | None = None,
-    after_annotation_number: int | None = None,
+    candidate_ids: list[int],
     *,
     with_email: bool,
 ) -> TaskOut | None:
-    """Claim the next free task and return it as every other task read does, so the
-    caller can drop it straight into its list instead of reloading the campaign."""
+    """Claim the first free task of ``candidate_ids`` and return it as every other
+    task read does, so the caller can drop it straight into its list instead of
+    reloading the campaign."""
     claimed = claims.claim_next_task(
-        db,
-        campaign_id=campaign.id,
-        user_id=user_id,
-        task_set_id=task_set_id,
-        after_annotation_number=after_annotation_number,
+        db, campaign_id=campaign.id, user_id=user_id, candidate_ids=candidate_ids
     )
     if claimed is None:
         return None

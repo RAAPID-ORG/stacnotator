@@ -18,7 +18,7 @@ import {
   type SubmitReadiness,
 } from './campaign/annotation';
 import { listNotes, type SliceComment } from './campaign/sliceComments';
-import { awaitingOwnAnswer, usesClaimPool } from './campaign/tasks';
+import { awaitingOwnAnswer, planNext } from './campaign/tasks';
 import { campaignState, formFields, useCampaignStore, viewedSliceId } from './stores/campaign';
 import { currentTask, currentTaskDetails, useTasksStore } from './stores/tasks';
 import { usePrefsStore } from './stores/prefs';
@@ -343,42 +343,52 @@ async function run(options: {
 }
 
 /**
- * Move to the next task to work on. Behind the newest task of the session
- * that is the next one already visited; past it, a new one.
+ * Move to the next task of the list. Behind the newest task of the session
+ * that is the next one already visited; past it, the next one the filter shows.
  *
- * In the unassigned pool the server picks it: only it knows what is still
- * free, and it claims the task in the same transaction, so annotators working
- * the same campaign are handed different tasks instead of each walking the
- * list and colliding on every one somebody already took. Every other filter is
- * a fixed list of tasks, where stepping locally is both correct and instant.
+ * Free work is claimed on the way. The list decides which task is next and the
+ * server only settles who gets it: it claims the first of the free tasks ahead
+ * that nobody else holds, so annotators working the same list are handed
+ * different tasks, and nobody is handed one their filter does not show.
  */
 export async function advance(): Promise<void> {
-  const { catalog } = campaignState();
-  const tasks = useTasksStore.getState();
-  if (tasks.forward(catalog)) return;
-  if (!usesClaimPool(tasks.filter)) {
-    tasks.next(catalog);
-    return;
-  }
-
-  const current = currentTask();
+  const { catalog, campaign } = campaignState();
+  if (useTasksStore.getState().forward(catalog)) return;
+  const { currentUserId } = useCampaignStore.getState();
+  const lost = new Set<number>();
   try {
-    const { data } = await claimNextTask({
-      path: { campaign_id: campaignState().campaign.id },
-      query: {
-        task_set_id: tasks.filter.taskSetId,
-        after_annotation_number: current?.annotation_number,
-      },
-    });
-    if (data?.task) {
-      useTasksStore.getState().adoptTask(data.task, catalog);
-      return;
+    for (;;) {
+      const tasks = useTasksStore.getState();
+      const step = planNext(
+        tasks.visibleTasks,
+        tasks.currentIndex,
+        tasks.filter,
+        currentUserId,
+        Date.now(),
+        lost
+      );
+      if (step.kind === 'go') {
+        tasks.goToTask(step.taskId, catalog);
+        return;
+      }
+      if (step.kind === 'end') {
+        alert(t('taskActions.noneLeft'), 'success');
+        // Re-filtering drops the tasks just finished or taken, so an emptied
+        // list shows the all-done state now rather than on the next reload.
+        tasks.setFilter(tasks.filter, Date.now(), catalog);
+        return;
+      }
+      const { data } = await claimNextTask({
+        path: { campaign_id: campaign.id },
+        body: { candidate_ids: step.candidateIds },
+      });
+      if (useCampaignStore.getState().campaign?.id !== campaign.id) return;
+      if (data?.task) {
+        useTasksStore.getState().adoptTask(data.task, catalog);
+        return;
+      }
+      step.candidateIds.forEach((id) => lost.add(id));
     }
-    alert(t('taskActions.noneLeft'), 'success');
-    // Re-filtering drops the tasks just finished, so an empty pool shows the
-    // all-done state now rather than on the next reload.
-    const { filter, setFilter } = useTasksStore.getState();
-    setFilter(filter, Date.now(), catalog);
   } catch (error) {
     handleError(error, t('taskActions.nextFailed'));
   }

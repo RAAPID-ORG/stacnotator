@@ -158,11 +158,41 @@
     },
     "noViews": {
       "title": "Configura el espacio de trabajo",
-      "body": "Configuración única: nadie puede empezar a anotar hasta que esta campaña tenga un diseño de espacio de trabajo. Crea la primera vista (empieza con todas las fuentes de imágenes), luego organiza los paneles y guarda. Lo que guardes será el diseño inicial para todos los miembros de esta campaña, y cualquiera podrá reorganizar su propia copia después.",
+      "body": "¡Te damos la bienvenida a tu campaña! Configura el diseño que verá cada persona que anota. Los miembros de la campaña pueden ajustarlo individualmente, pero este es el diseño inicial que verán todos.",
       "noSources": "Esta campaña todavía no tiene fuentes de imágenes. Añade fuentes en la configuración de la campaña y vuelve para configurar el espacio de trabajo.",
-      "create": "Crear la primera vista",
       "waitTitle": "El espacio de trabajo aún no está configurado",
-      "waitBody": "Un administrador de la campaña todavía tiene que organizar el espacio de trabajo de esta campaña. Vuelve a consultarlo más tarde."
+      "waitBody": "Un administrador de la campaña todavía tiene que organizar el espacio de trabajo de esta campaña. Vuelve a consultarlo más tarde.",
+      "adjustLater": "En ambos casos puedes mover, mostrar u ocultar paneles en el siguiente paso, y cada miembro puede reorganizar su propia copia más adelante.",
+      "prosTitle": "Ventajas",
+      "consTitle": "Inconvenientes",
+      "single": {
+        "title": "Solo el mapa principal",
+        "description": "Un solo mapa en el que quien anota recorre fechas y colecciones con los controles.",
+        "pros": [
+          "Carga más rápida",
+          "Espacio de trabajo tranquilo que funciona en portátiles y pantallas pequeñas"
+        ],
+        "cons": ["Comparar fechas obliga a ir y volver entre ellas"],
+        "choose": "Empezar con el mapa principal"
+      },
+      "windows": {
+        "title": "Mapa principal y ventanas de fechas",
+        "description": "El mapa principal más una ventana pequeña por cada colección de fechas (por ejemplo, una por mes).",
+        "pros": [
+          "Compara fechas y estaciones de un vistazo",
+          "Detecta cambios, ciclos de cultivo o nubes sin recorrer las fechas"
+        ],
+        "cons": [
+          "Cada ventana carga sus propias teselas, así que cada tarea tarda más en cargar",
+          "Puede saturar las pantallas pequeñas"
+        ],
+        "choose": "Empezar con ventanas de fechas"
+      },
+      "sketch": {
+        "main": "Mapa principal",
+        "minimap": "Minimapa",
+        "controls": "Controles de tarea"
+      }
     },
     "noTasks": {
       "title": "Todavía no hay tareas de anotación",
@@ -345,10 +375,25 @@
       ],
       "hint": "Pulsa Shift+I para ver la misma escena representada de otra manera."
     },
+    "adjustVisualization": {
+      "title": "Práctica: ajustar una visualización",
+      "body": [
+        "El botón de controles deslizantes junto a los selectores abre el editor de visualización ({{k}}). Cambia las bandas, ajusta el rango de valores, elige un mapa de colores o ajusta el brillo y el contraste hasta que destaque lo que etiquetas.",
+        "Tus ajustes son solo tuyos y solo cambian lo que ves tú. Restablecer vuelve a cómo la dibuja la campaña, y los administradores de la campaña pueden guardar una visualización para todos."
+      ],
+      "hint": "Pulsa K para abrir el editor."
+    },
     "layout": {
       "title": "Controles de diseño",
       "body": [
         "Haz clic en Editar diseño para arrastrar y redimensionar todos los paneles a tu gusto. Guárdalo como diseño personal o como diseño predeterminado de la campaña. Usa el botón de pantalla completa para maximizar el espacio de trabajo de anotación."
+      ]
+    },
+    "screens": {
+      "title": "Más pantallas",
+      "body": [
+        "¿Trabajas con más de un monitor? El botón con una caja y una flecha en la cabecera de un panel lo envía a una pantalla nueva: una ventana del navegador aparte que puedes arrastrar a otro monitor y organizar por separado.",
+        "Cada pantalla sigue la misma tarea y ubicación que la ventana principal. Devuelve un panel de la misma forma, y tu reparto entre pantallas se recuerda para la próxima vez."
       ]
     },
     "googleEarth": {
@@ -389,7 +434,8 @@
       "saveShape": "Guardar la forma dibujada",
       "cancelEdit": "Cancelar la edición",
       "deleteSelection": "Eliminar la selección",
-      "cycleFormFields": "Recorrer los campos del formulario"
+      "cycleFormFields": "Recorrer los campos del formulario",
+      "adjustVisualization": "Ajustar visualización"
     },
     "tasks": {
       "welcome": {
@@ -615,10 +661,10 @@
     }
   },
   "tray": {
-    "hiddenPanels": "Paneles ocultos ({{count}})",
+    "hiddenPanels": "Paneles de imágenes ocultos ({{count}})",
     "newSize": "Tamaño con el que se añaden los paneles nuevos",
     "hideAll": "Ocultar todo",
-    "restoreHint": "Haz clic en un panel para restaurarlo.",
+    "restoreHint": "Haz clic en una colección para volver a añadirla a la pantalla.",
     "perRow": "Por fila",
     "perRowLabel": "Paneles por fila",
     "height": "Altura",
@@ -665,8 +711,6 @@
     "moveDownLabel": "Bajar {{name}}",
     "delete": "Eliminar vista",
     "deleteLabel": "Eliminar {{name}}",
-    "sources": "Fuentes en esta vista",
-    "sourcesHint": "Compartidas por todos los anotadores. Los cambios se guardan al instante.",
     "noSources": "Todavía no hay fuentes de imágenes: añade una en la configuración de la campaña.",
     "firstTip": "Las tareas se abren en la primera fuente con imágenes, en su colección marcada con estrella si la tiene",
     "first": "Primera",
@@ -677,7 +721,8 @@
     "deleteConfirm": {
       "title": "¿Eliminar la vista?",
       "description": "«{{name}}» y sus diseños guardados se eliminarán para todos los usuarios."
-    }
+    },
+    "help": "Cada vista es un conjunto de fuentes de imágenes entre las que se cambia al anotar. Marca debajo de cada vista las fuentes que muestra. Las vistas se comparten con todas las personas que anotan y los cambios se guardan al momento."
   },
   "screens": {
     "empty": "Esta pantalla está vacía. Envía un panel aquí desde el lienzo principal y luego arrastra los paneles por su encabezado o su cuerpo para organizarlos.",
@@ -731,7 +776,7 @@
     "taskDeleted": "Un administrador eliminó esta tarea. Pasamos a la siguiente.",
     "submitFailed": "No se pudo enviar la tarea",
     "noTask": "No hay ninguna tarea actual que enviar",
-    "noneLeft": "No quedan tareas sin asignar en las que trabajar.",
+    "noneLeft": "No quedan más tareas en esta lista.",
     "nextFailed": "No se pudo obtener la siguiente tarea",
     "notAllowed": "No tienes permiso para etiquetar esta tarea en esta campaña.",
     "labelRequired": "Selecciona una etiqueta para enviar una respuesta autoritativa.",

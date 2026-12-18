@@ -8,6 +8,7 @@ import {
   type ImageryViewOut,
 } from '~/api/client';
 import { ConfirmDialog } from '~/shared/ui/ConfirmDialog';
+import { Tooltip } from '~/shared/ui/Tooltip';
 import { useLayoutStore } from '~/shared/stores/layout.store';
 import {
   IconCheck,
@@ -15,6 +16,7 @@ import {
   IconChevronUp,
   IconPencil,
   IconPlus,
+  IconQuestion,
   IconTrash,
 } from '~/shared/ui/Icons';
 import { useCampaign, useCampaignStore } from '../../stores/campaign';
@@ -143,8 +145,11 @@ export function ViewAdmin() {
     <div data-testid="view-admin">
       <div className="space-y-1" data-testid="view-manager">
         <div className="flex items-center justify-between">
-          <span className="block text-[11px] font-medium uppercase tracking-wider text-neutral-500">
+          <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-neutral-500">
             {t('views.title')}
+            <Tooltip text={t('views.help')} className="normal-case tracking-normal">
+              <IconQuestion className="h-3 w-3 text-neutral-400 hover:text-neutral-600" />
+            </Tooltip>
           </span>
           <button
             type="button"
@@ -242,10 +247,6 @@ export function ViewAdmin() {
                   as a sibling section below the list it read as unrelated. */}
               {view.id === selectedViewId && (
                 <div className="space-y-0.5 px-1 pb-1" data-testid="view-sources">
-                  <span className="block pl-2 text-[10px] font-medium uppercase tracking-wider text-neutral-400">
-                    {t('views.sources')}
-                  </span>
-                  <p className="pl-2 text-[10px] text-neutral-400">{t('views.sourcesHint')}</p>
                   {campaign.imagery_sources.length === 0 ? (
                     <p className="pl-2 text-[11px] text-neutral-400">{t('views.noSources')}</p>
                   ) : (

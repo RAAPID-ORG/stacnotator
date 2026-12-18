@@ -24,7 +24,7 @@ import {
 import { StepCampaign } from '../components/creation/steps/StepCampaign';
 import { StepSettings } from '../components/creation/steps/StepSettings';
 import { StepImagery, createInitialImageryState } from '../components/creation/steps/StepImagery';
-import { StepAddTimeseries } from '../components/creation/steps/StepAddTimeseries';
+import { StepAddTimeseries, imageryPeriod } from '../components/creation/steps/StepAddTimeseries';
 import { StepAccess } from '../components/creation/steps/StepAccess';
 import { StepReview } from '../components/creation/steps/StepReview';
 import { StepIndicator } from '~/shared/ui/StepIndicator';
@@ -138,6 +138,11 @@ export const CreateCampaignPage = () => {
           <StepAddTimeseries
             items={form.timeseries_configs ?? []}
             onChange={(timeseries_configs) => setForm({ ...form, timeseries_configs })}
+            imagery={imageryPeriod(
+              (imageryState.sources[0]?.collections ?? []).flatMap((c) =>
+                c.slices.map((slice) => ({ start: slice.startDate, end: slice.endDate }))
+              )
+            )}
           />
         );
       case 'StepReview':

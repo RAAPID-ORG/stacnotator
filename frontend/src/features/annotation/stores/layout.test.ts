@@ -137,7 +137,7 @@ describe('showWindow / hideWindow / hideAllWindows', () => {
 });
 
 describe('startEditing / saveLayout / cancelEditing', () => {
-  it('docks the timeline beside or below the map without moving neighboring panels', () => {
+  it('docks the timeline below or beside the map without moving neighboring panels', () => {
     const initial = {
       ...EMPTY_LAYOUT,
       main: {
@@ -151,11 +151,6 @@ describe('startEditing / saveLayout / cancelEditing', () => {
     const store = useLayoutStore.getState();
     store.setNavigationPanel('timeline', true);
     let layout = useLayoutStore.getState().currentLayout;
-    expect(layout.main.timeline).toMatchObject({ i: 'timeline', x: 2, y: 3, w: 4, h: 20 });
-    expect(layout.main.main).toMatchObject({ x: 6, y: 3, w: 26, h: 20, slice_navigation: true });
-
-    store.setPanelOptions('timeline', { orientation: 'horizontal' });
-    layout = useLayoutStore.getState().currentLayout;
     expect(layout.main.timeline).toMatchObject({
       x: 2,
       y: 21,
@@ -163,7 +158,7 @@ describe('startEditing / saveLayout / cancelEditing', () => {
       h: 2,
       orientation: 'horizontal',
     });
-    expect(layout.main.main).toMatchObject({ x: 2, y: 3, w: 30, h: 18 });
+    expect(layout.main.main).toMatchObject({ x: 2, y: 3, w: 30, h: 18, slice_navigation: true });
     expect(layout.main.minimap).toEqual(initial.main.minimap);
     expect(layout.windows).toEqual(initial.windows);
     for (const item of toGridLayout(layout)) {
@@ -173,14 +168,23 @@ describe('startEditing / saveLayout / cancelEditing', () => {
     }
 
     store.setPanelOptions('timeline', { orientation: 'vertical' });
-    expect(useLayoutStore.getState().currentLayout.main.timeline).toMatchObject({
-      x: 2,
-      y: 3,
-      w: 4,
-      h: 20,
-    });
+    layout = useLayoutStore.getState().currentLayout;
+    expect(layout.main.timeline).toMatchObject({ x: 2, y: 3, w: 4, h: 20 });
+    expect(layout.main.main).toMatchObject({ x: 6, y: 3, w: 26, h: 20 });
+
+    store.setPanelOptions('timeline', { orientation: 'horizontal' });
     store.setNavigationPanel('timeline', false);
     expect(useLayoutStore.getState().currentLayout).toEqual(initial);
+  });
+
+  it('adds the imagery panel standing upright', () => {
+    useLayoutStore.setState({ currentLayout: EMPTY_LAYOUT, savedLayout: EMPTY_LAYOUT });
+    useLayoutStore.getState().setNavigationPanel('imagery', true);
+    expect(useLayoutStore.getState().currentLayout.main.imagery).toMatchObject({
+      w: 12,
+      h: 14,
+      orientation: 'vertical',
+    });
   });
 
   it('does not reclaim space between the map and a timeline the user moved away', () => {

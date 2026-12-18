@@ -115,6 +115,7 @@ export function VisualizationEditorToggle({ title }: { title: string }) {
     <button
       type="button"
       data-testid="viz-editor-toggle"
+      data-tour="viz-editor"
       aria-pressed={open}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={() => toggle()}
