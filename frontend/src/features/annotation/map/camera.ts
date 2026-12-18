@@ -128,7 +128,8 @@ export interface CameraTarget {
  *
  * A deep link is the most specific instruction there is, so it wins - and only
  * in Explore, the one mode that link is offered from. Tasks work is
- * task-centred; Explore opens at the campaign centre and working zoom.
+ * task-centred; Explore resumes where the annotator last left it, else opens
+ * at the campaign centre and working zoom.
  */
 export function loadCameraTarget(input: {
   mode: 'tasks' | 'explore';
@@ -136,15 +137,48 @@ export function loadCameraTarget(input: {
   campaignBbox: Bbox | null;
   workingZoom: number | null;
   deepLinkCenter?: LonLat | null;
+  explorePlace?: CameraTarget | null;
 }): CameraTarget | null {
   const zoom = input.workingZoom ?? DEFAULT_MAP_ZOOM;
   if (input.mode === 'explore' && input.deepLinkCenter) {
     return { center: input.deepLinkCenter, zoom };
   }
+  if (input.mode === 'explore' && input.explorePlace) return input.explorePlace;
   if (input.mode === 'tasks') return input.taskCenter ? { center: input.taskCenter, zoom } : null;
   if (!input.campaignBbox) return null;
   const [west, south, east, north] = input.campaignBbox;
   return { center: [(west + east) / 2, (south + north) / 2], zoom };
+}
+
+const explorePlaceKey = (campaignId: number) => `annotation:explorePlace:${campaignId}`;
+
+/** Where Explore was last looking in this campaign, kept so coming back to it
+ *  resumes there. Only read on load: switching from Tasks to Explore keeps the
+ *  task's place, which is what someone switching expects. */
+export function rememberExplorePlace(campaignId: number, place: CameraTarget): void {
+  localStorage.setItem(explorePlaceKey(campaignId), JSON.stringify(place));
+}
+
+export function rememberedExplorePlace(campaignId: number): CameraTarget | null {
+  try {
+    const place: unknown = JSON.parse(localStorage.getItem(explorePlaceKey(campaignId)) ?? 'null');
+    return isCameraTarget(place) ? place : null;
+  } catch {
+    return null;
+  }
+}
+
+function isCameraTarget(value: unknown): value is CameraTarget {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'center' in value &&
+    'zoom' in value &&
+    Array.isArray(value.center) &&
+    value.center.length === 2 &&
+    value.center.every(Number.isFinite) &&
+    Number.isFinite(value.zoom)
+  );
 }
 
 /** Where the camera goes when the focus moves - task navigation making

@@ -1,12 +1,15 @@
 import { DEFAULT_MAP_ZOOM } from '~/shared/map/Camera';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  type CameraTarget,
   cameraFor,
   focusFirstViewSetup,
   focusCameraTarget,
   loadCameraTarget,
   mainCamera,
   releaseCamera,
+  rememberedExplorePlace,
+  rememberExplorePlace,
 } from './camera';
 
 const CAMPAIGN_BBOX: [number, number, number, number] = [-10, -20, 10, 20];
@@ -45,6 +48,15 @@ describe('loadCameraTarget', () => {
     expect(target).toEqual({ center: [1, 2], zoom: 14 });
   });
 
+  it('resumes Explore where it was left, unless a deep link says otherwise', () => {
+    const explorePlace: CameraTarget = { center: [7, 8], zoom: 11 };
+    expect(loadCameraTarget(loadInput({ mode: 'explore', explorePlace }))).toEqual(explorePlace);
+    expect(
+      loadCameraTarget(loadInput({ mode: 'explore', explorePlace, deepLinkCenter: [1, 2] }))
+    ).toEqual({ center: [1, 2], zoom: 14 });
+    expect(loadCameraTarget(loadInput({ explorePlace }))).toEqual({ center: TASK, zoom: 14 });
+  });
+
   it('ignores a deep-link centre in tasks mode, where that link is never offered', () => {
     const target = loadCameraTarget(loadInput({ deepLinkCenter: [1, 2] }));
     expect(target).toEqual({ center: TASK, zoom: 14 });
@@ -58,6 +70,23 @@ describe('loadCameraTarget', () => {
   it('leaves the camera alone when there is nothing to frame', () => {
     expect(loadCameraTarget(loadInput({ taskCenter: null }))).toBeNull();
     expect(loadCameraTarget(loadInput({ mode: 'explore', campaignBbox: null }))).toBeNull();
+  });
+});
+
+describe('rememberedExplorePlace', () => {
+  afterEach(() => localStorage.clear());
+
+  it('reads back the place remembered for that campaign only', () => {
+    rememberExplorePlace(1, { center: [3, 4], zoom: 12 });
+    expect(rememberedExplorePlace(1)).toEqual({ center: [3, 4], zoom: 12 });
+    expect(rememberedExplorePlace(2)).toBeNull();
+  });
+
+  it('ignores a corrupt entry rather than failing the load', () => {
+    localStorage.setItem('annotation:explorePlace:1', '{"center":[1]}');
+    expect(rememberedExplorePlace(1)).toBeNull();
+    localStorage.setItem('annotation:explorePlace:1', 'nope');
+    expect(rememberedExplorePlace(1)).toBeNull();
   });
 });
 
