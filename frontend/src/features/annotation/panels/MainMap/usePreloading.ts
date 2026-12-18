@@ -1,16 +1,16 @@
 import { useCampaignStore, useCatalog } from '../../stores/campaign';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { type ImageryCatalog } from '../../campaign/imagery';
-import { type SliceAddress } from '../../campaign/imageryNav';
-import { sliceRaster } from '../../campaign/tileUrls';
+import { collectionsInView, type ImageryCatalog } from '../../campaign/imagery';
 import {
-  addressAtSlice,
   collectionAddress,
   taskLandingCollectionId,
+  type SliceAddress,
 } from '../../campaign/imageryNav';
+import { sliceRaster } from '../../campaign/tileUrls';
 import { useImageryStore } from '../../stores/imagery';
 import { usePrefsStore, type PreloadTier } from '../../stores/prefs';
 import { mainCamera } from '../../map/camera';
+import { DEFAULT_MAP_ZOOM } from '~/shared/map/Camera';
 import {
   TilePreloader,
   tileUrlsForExtent,
@@ -32,8 +32,8 @@ export const PRELOAD_TIER_CONCURRENCY = {
 export type ResolvedPreloadTier = keyof typeof PRELOAD_TIER_CONCURRENCY;
 
 const TILE_PX = 256;
-/** Visible maps fetch their own tiles. Speculation is limited to the exact
- * imagery those maps will show at the upcoming task centres. */
+/** Visible maps fetch their own tiles. Speculation warms the cover slice of
+ * every collection in the view at the upcoming task centres. */
 export const PRIORITY_UPCOMING = 2;
 const SETTLE_MS = 300;
 
@@ -153,20 +153,18 @@ export interface VisibleSliceJobsArgs {
   catalog: ImageryCatalog;
   addresses: SliceAddress[];
   around: LonLat;
-  fallbackZoom: number;
+  zoom: number;
   priority: number;
   /** Which upcoming task these jobs warm, so their progress stays separable. */
   taskIndex: number;
   viewportPx?: [number, number] | null;
 }
 
-/** One job per raster actually visible in the main map or an imagery window.
- * Hidden collections and other dates never enter the speculative queue. */
 export function visibleSliceJobs({
   catalog,
   addresses,
   around,
-  fallbackZoom,
+  zoom,
   priority,
   taskIndex,
   viewportPx = null,
@@ -183,7 +181,6 @@ export function visibleSliceJobs({
     } catch {
       continue;
     }
-    const zoom = catalog.sources.get(address.sourceId)?.default_zoom ?? fallbackZoom;
 
     jobs.push({
       priority,
@@ -204,13 +201,10 @@ export function visibleAddresses(
   catalog: ImageryCatalog,
   active: SliceAddress | null,
   visibleCollectionIds: readonly number[],
-  windowSlices: Readonly<Record<number, { selected: number }>>,
-  viewSync: boolean
+  windowSlices: Readonly<Record<number, { selected: number }>>
 ): SliceAddress[] {
   const addresses: SliceAddress[] = active ? [active] : [];
-  // An unsynchronised background window stays at its own panned location when
-  // tasks advance, so preloading the next task into it would be pure waste.
-  if (!viewSync) return addresses;
+  // Every visible window moves to the next task, even with pan sync off.
   for (const collectionId of visibleCollectionIds) {
     if (collectionId === active?.collectionId) continue;
     // Resolved as the window resolves it, so what is warmed is what it will show.
@@ -226,7 +220,10 @@ export function visibleAddresses(
 }
 
 /**
- * The addresses the *next* task will open at.
+ * The addresses the *next* task will open at: the cover slice of every
+ * collection of the view's sources, landing collection first. Whether a
+ * collection has a window on the canvas does not matter - the main map can be
+ * switched to any of them.
  *
  * A task transition resets imagery to the view's landing collection at its
  * cover slice and drops per-window slice memory (imagery.resetForTask), so
@@ -242,18 +239,13 @@ export function upcomingAddresses(
   catalog: ImageryCatalog,
   current: SliceAddress | null,
   landingCollectionId: number | null,
-  visibleCollectionIds: readonly number[],
-  viewSync: boolean
+  viewCollectionIds: readonly number[]
 ): SliceAddress[] {
   const landing =
     landingCollectionId != null ? collectionAddress(catalog, landingCollectionId, current) : null;
   const addresses: SliceAddress[] = landing ? [landing] : [];
-  // An unsynchronised background window stays at its own panned location when
-  // tasks advance, so preloading the next task into it would be pure waste.
-  if (!viewSync) return addresses;
-  for (const collectionId of visibleCollectionIds) {
+  for (const collectionId of viewCollectionIds) {
     if (collectionId === landing?.collectionId) continue;
-    // Cover slice, always: resetForTask clears the per-window memory.
     const address = collectionAddress(catalog, collectionId, current);
     if (address) addresses.push(address);
   }
@@ -269,7 +261,9 @@ export interface PreloadingOptions {
   /** Centres the user is about to be shown, most imminent first. */
   upcoming?: LonLat[];
   viewportPx?: [number, number] | null;
-  /** Collection panels currently mounted on the canvas. */
+  /** Collection panels currently mounted on the canvas. Only decides which
+   *  in-flight requests survive a task change; upcoming tasks warm every
+   *  collection of the view regardless. */
   visibleCollectionIds: number[];
 }
 
@@ -333,9 +327,9 @@ export function usePreloading(options: PreloadingOptions): void {
   }, [activeLoading, enabled]);
 
   const address = useImageryStore((s) => s.address);
-  const viewSync = useImageryStore((s) => s.viewSync);
   const windowSlices = useImageryStore((s) => s.windowSlices);
   const configuredStart = useCampaignStore((s) => s.taskStartCollectionId);
+  const view = useCampaignStore((s) => s.view);
   const upcomingKey = JSON.stringify(upcoming ?? []);
   const visibleCollectionsKey = visibleCollectionIds.join(',');
   const viewportKey = viewportTileKey(viewportPx);
@@ -347,12 +341,9 @@ export function usePreloading(options: PreloadingOptions): void {
         catalog,
         address,
         taskLandingCollectionId(configuredStart, address?.collectionId ?? null),
-        visibleCollectionIds,
-        viewSync
+        collectionsInView(catalog, view).map((c) => c.id)
       ),
-    // visibleCollectionsKey stands in for the array, rebuilt each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalog, address, configuredStart, visibleCollectionsKey, viewSync]
+    [catalog, address, configuredStart, view]
   );
   const warmKey = JSON.stringify(warmAddresses);
 
@@ -369,9 +360,9 @@ export function usePreloading(options: PreloadingOptions): void {
 
     const foreground = visibleSliceJobs({
       catalog,
-      addresses: visibleAddresses(catalog, address, visibleCollectionIds, windowSlices, viewSync),
+      addresses: visibleAddresses(catalog, address, visibleCollectionIds, windowSlices),
       around: focus,
-      fallbackZoom: mainCamera.getState().zoom,
+      zoom: mainCamera.getState().zoom,
       priority: PRIORITY_UPCOMING,
       taskIndex: 0,
       viewportPx,
@@ -384,16 +375,7 @@ export function usePreloading(options: PreloadingOptions): void {
     );
     return () => clearTimeout(settle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    catalog,
-    focusKey,
-    address,
-    windowSlices,
-    viewSync,
-    visibleCollectionsKey,
-    viewportKey,
-    enabled,
-  ]);
+  }, [catalog, focusKey, address, windowSlices, visibleCollectionsKey, viewportKey, enabled]);
 
   useEffect(() => {
     const preloader = preloaderRef.current;
@@ -415,16 +397,17 @@ export function usePreloading(options: PreloadingOptions): void {
     preloader.clear();
 
     const jobs: PreloadJob[] = [];
-    // Upcoming centres are prefetched at the source's default zoom, not the
-    // user's current one: that is the zoom the next task will open at, and
-    // tiles fetched at a zoom nobody lands on are wasted bandwidth.
+    // All windows arrive at the landing source's zoom.
+    const landing = warmAddresses[0];
+    if (!landing) return () => clearTimeout(settle);
+    const zoom = catalog.sources.get(landing.sourceId)?.default_zoom ?? DEFAULT_MAP_ZOOM;
     (upcoming ?? []).forEach((center, taskIndex) => {
       jobs.push(
         ...visibleSliceJobs({
           catalog,
           addresses: warmAddresses,
           around: center,
-          fallbackZoom: mainCamera.getState().zoom,
+          zoom,
           // One task finishes before the next starts: the nearest task is the
           // one about to be needed, so a half-warmed pair of tasks would help
           // nobody. Explicit rather than resting on a stable sort.

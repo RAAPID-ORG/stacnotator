@@ -30,6 +30,7 @@ const CAMPAIGN: CampaignOutFull = makeCampaign({
     makeSource({
       id: 1,
       name: 'Sentinel',
+      default_zoom: 14,
       visualizations: [makeViz({ id: 10, name: 'rgb' }), makeViz({ id: 11, name: 'ndvi' })],
       collections: [
         makeCollection({
@@ -81,6 +82,7 @@ const CAMPAIGN: CampaignOutFull = makeCampaign({
       ],
     }),
   ],
+  imagery_views: [makeView({ id: 1, source_ids: [1] })],
 });
 
 const CATALOG = buildImageryCatalog(CAMPAIGN);
@@ -90,7 +92,7 @@ const args = {
   catalog: CATALOG,
   addresses: [NDVI],
   around: [5, 50] as [number, number],
-  fallbackZoom: 12,
+  zoom: 12,
   priority: 1,
   taskIndex: 0,
 };
@@ -124,13 +126,14 @@ describe('visibleSliceJobs', () => {
   });
 
   it('never expands the job set to hidden collections in the catalog', () => {
-    const addresses = visibleAddresses(CATALOG, NDVI, [], {}, true);
+    const addresses = visibleAddresses(CATALOG, NDVI, [], {});
     expect(addresses).toEqual([NDVI]);
     expect(visibleSliceJobs({ ...args, addresses })).toHaveLength(1);
   });
 
-  it('adds one exact address for each visible imagery window', () => {
-    expect(visibleAddresses(CATALOG, NDVI, [100, 200], {}, true)).toEqual([
+  it('protects every visible imagery window even with pan sync off', () => {
+    useImageryStore.setState({ viewSync: false });
+    expect(visibleAddresses(CATALOG, NDVI, [100, 200], {})).toEqual([
       NDVI,
       { sourceId: 1, collectionId: 200, sliceIndex: 0, vizId: '10' },
     ]);
@@ -143,8 +146,7 @@ describe('visibleSliceJobs', () => {
       CATALOG,
       NDVI,
       [200],
-      useImageryStore.getState().windowSlices,
-      true
+      useImageryStore.getState().windowSlices
     );
     expect(addresses).toEqual([
       NDVI,
@@ -155,34 +157,30 @@ describe('visibleSliceJobs', () => {
       'https://t.test/other-later/{z}/{x}/{y}.png',
     ]);
   });
-
-  it('does not preload unsynchronised background windows at the next task', () => {
-    expect(visibleAddresses(CATALOG, NDVI, [100, 200], {}, false)).toEqual([NDVI]);
-  });
 });
 
 describe('upcomingAddresses', () => {
   // The bug: the warm set followed whatever the user was browsing, so stepping
   // a date rebuilt the queue against cold tiles and the preload bar fell back.
   it('is the same wherever the user has browsed to within the task', () => {
-    const onCover = upcomingAddresses(CATALOG, NDVI, 100, [100, 200], true);
+    const onCover = upcomingAddresses(CATALOG, NDVI, 100, [100, 200]);
     const laterDate = { ...NDVI, sliceIndex: 1 };
     const otherCollection = { sourceId: 1, collectionId: 200, sliceIndex: 1, vizId: '11' };
 
-    expect(upcomingAddresses(CATALOG, laterDate, 100, [100, 200], true)).toEqual(onCover);
-    expect(upcomingAddresses(CATALOG, otherCollection, 100, [100, 200], true)).toEqual(onCover);
+    expect(upcomingAddresses(CATALOG, laterDate, 100, [100, 200])).toEqual(onCover);
+    expect(upcomingAddresses(CATALOG, otherCollection, 100, [100, 200])).toEqual(onCover);
   });
 
   // resetForTask lands on the configured collection at its cover slice and
   // drops per-window slice memory, so that is what gets warmed.
   it('lands on the configured collection at its cover, not where the user is', () => {
-    const [main] = upcomingAddresses(CATALOG, { ...NDVI, sliceIndex: 1 }, 100, [], true);
+    const [main] = upcomingAddresses(CATALOG, { ...NDVI, sliceIndex: 1 }, 100, []);
     expect(main).toMatchObject({ collectionId: 100, sliceIndex: 0 });
   });
 
   it('ignores a window date the user picked, because the next task forgets it', () => {
     useImageryStore.getState().rememberWindowSlice(200, 1, true);
-    const addresses = upcomingAddresses(CATALOG, NDVI, 100, [200], true);
+    const addresses = upcomingAddresses(CATALOG, NDVI, 100, [200]);
     expect(addresses).toEqual([
       { sourceId: 1, collectionId: 100, sliceIndex: 0, vizId: '11' },
       // 200's cover does not publish ndvi, so it falls back as it always does.
@@ -192,12 +190,8 @@ describe('upcomingAddresses', () => {
 
   // The one thing a task transition does carry over.
   it('keeps the visualization the user chose', () => {
-    const [main] = upcomingAddresses(CATALOG, NDVI, 100, [], true);
+    const [main] = upcomingAddresses(CATALOG, NDVI, 100, []);
     expect(main.vizId).toBe('11');
-  });
-
-  it('leaves unsynchronised background windows out', () => {
-    expect(upcomingAddresses(CATALOG, NDVI, 100, [100, 200], false)).toHaveLength(1);
   });
 });
 
@@ -212,13 +206,14 @@ describe('usePreloading upcoming centres', () => {
     useImageryStore.setState({ address: NDVI, windowSlices: {}, viewSync: true });
   });
 
-  it('warms the new first source after reordering and keeps the displayed window imagery', () => {
+  it('warms every collection of the view, hidden or not, landing collection first', () => {
     const view = makeView({ id: 1, source_ids: [1, 2] });
     const campaign = makeCampaign({
       imagery_sources: [
         ...CAMPAIGN.imagery_sources,
         makeSource({
           id: 2,
+          default_zoom: 12,
           visualizations: [makeViz({ id: 20, name: 'rgb' })],
           collections: [
             makeCollection({
@@ -257,7 +252,9 @@ describe('usePreloading upcoming centres', () => {
     expect(enqueueMany.mock.lastCall?.[0].map((job) => job.groupId)).toEqual([
       'preload-t0-c100-s0',
       'preload-t0-c200-s0',
+      'preload-t0-c300-s0',
     ]);
+    expect(enqueueMany.mock.lastCall?.[0].map((job) => job.zoom)).toEqual([14, 14, 14]);
 
     act(() =>
       useCampaignStore.getState().setCampaign({
@@ -268,8 +265,10 @@ describe('usePreloading upcoming centres', () => {
 
     expect(enqueueMany.mock.lastCall?.[0].map((job) => job.groupId)).toEqual([
       'preload-t0-c300-s0',
+      'preload-t0-c100-s0',
       'preload-t0-c200-s0',
     ]);
+    expect(enqueueMany.mock.lastCall?.[0].map((job) => job.zoom)).toEqual([12, 12, 12]);
     unmount();
   });
 

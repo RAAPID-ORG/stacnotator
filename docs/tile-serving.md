@@ -165,7 +165,7 @@ Each `ImageryContainer` (map window) probes the slice with a standalone fetch of
 
 ### Tile Prefetching
 
-Cover slices for upcoming tasks are prefetched in the background to warm the browser cache so that when the user advances, tiles render instantly. Prefetching is scoped to the active view's collections only. It pauses while the active layer is loading and resumes when idle.
+Cover slices for upcoming tasks are prefetched in the background to warm the browser cache so that when the user advances, tiles render instantly. Prefetching is scoped to the active view: the cover slice of every collection of its sources, whether or not the layout shows a window for it. It pauses while the active layer is loading and resumes when idle.
 
 #### How it works
 
