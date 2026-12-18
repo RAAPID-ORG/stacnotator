@@ -169,9 +169,7 @@
     "placeholder": "Type the name here"
   },
   "help": {
-    "title": "Help & guides",
-    "comingSoon": "Coming soon",
-    "workInProgress": "Guides for STACNotator are a work in progress and will appear here."
+    "title": "Help & guides"
   },
   "taskProgress": {
     "yours": "Yours",

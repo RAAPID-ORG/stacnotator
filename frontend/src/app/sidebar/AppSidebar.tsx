@@ -315,7 +315,7 @@ export const AppSidebar = ({
             to={helpPath()}
             icon={<IconBook />}
             label={t('sidebar.helpGuides')}
-            active={pathname === helpPath()}
+            active={pathname.startsWith(helpPath())}
             {...item}
           />
           {isPlatformAdmin && (
