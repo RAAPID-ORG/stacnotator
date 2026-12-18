@@ -158,13 +158,15 @@ describe('startingLayout', () => {
     }
   });
 
-  it('single map hides every window and centres the map left of the side panels', () => {
+  it('single map hides every window and sets map, controls and minimap side by side', () => {
     const layout = startingLayout(serverDefault(), 'single', [1, 2], []);
 
     expect(layout.hidden).toEqual([1, 2]);
     expect(layout.windows).toEqual({});
-    const { main } = layout.main;
-    const gapRight = 43 - (main.x + main.w);
+    const { main, controls, minimap } = layout.main;
+    expect(controls.x).toBe(main.x + main.w);
+    expect(minimap.x).toBe(controls.x + controls.w);
+    const gapRight = 60 - (minimap.x + minimap.w);
     expect(Math.abs(main.x - gapRight)).toBeLessThanOrEqual(1);
   });
 

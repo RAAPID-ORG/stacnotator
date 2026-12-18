@@ -221,10 +221,11 @@ const STARTING_TIMESERIES = 2;
 
 /**
  * The layout first-view setup starts from, before the admin fine-tunes it. Both
- * centre the main map, both ways, in the room left of the side panels and stack the first
- * time-series windows under the minimap, with the controls running down beside them. `single` hides every imagery window;
- * `windows` lines the first ones up in one full-width row under everything else,
- * in the order given, and hides the ones that do not fit.
+ * set the main map, the task controls and the minimap side by side, centred
+ * across the canvas, and stack the first time-series windows under the minimap,
+ * with the controls running down beside them. `single` hides every imagery
+ * window; `windows` lines the first ones up in one full-width row under
+ * everything else, in the order given, and hides the ones that do not fit.
  */
 export function startingLayout(
   layout: WorkspaceLayout,
@@ -233,17 +234,17 @@ export function startingLayout(
   timeseriesKeys: readonly string[]
 ): WorkspaceLayout {
   const chrome = layout.main;
-  const room = Math.min(chrome.controls.x, chrome.minimap.x);
-  const x = Math.max(0, Math.floor((room - STARTING_MAIN.w) / 2));
-  const { minimap } = chrome;
-  const top = minimap.y + minimap.h;
+  const span = STARTING_MAIN.w + chrome.controls.w + chrome.minimap.w;
+  const x = Math.max(0, Math.floor((GRID_COLS - span) / 2));
+  const controlsX = x + STARTING_MAIN.w;
+  const minimap = { ...chrome.minimap, x: controlsX + chrome.controls.w, y: 0 };
+  const top = minimap.h;
   const timeseries = Object.fromEntries(
     timeseriesKeys
       .slice(0, STARTING_TIMESERIES)
       .map((i, index) => [i, { ...minimap, i, y: top + index * minimap.h }])
   );
   const sideBottom = bottomOf([minimap, ...Object.values(timeseries)]);
-  const { controls } = chrome;
   const main = {
     ...chrome,
     main: {
@@ -252,7 +253,13 @@ export function startingLayout(
       x,
       y: Math.max(0, Math.floor((sideBottom - STARTING_MAIN.h) / 2)),
     },
-    controls: { ...controls, h: Math.max(controls.h, sideBottom - controls.y) },
+    controls: {
+      ...chrome.controls,
+      x: controlsX,
+      y: 0,
+      h: Math.max(chrome.controls.h, sideBottom),
+    },
+    minimap,
     timeseries,
   };
   if (choice === 'single') return hideAllWindows({ ...layout, main }, collectionIds);
