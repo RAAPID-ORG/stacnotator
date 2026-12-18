@@ -135,18 +135,24 @@ test.describe('Secondary screens', () => {
     const popup = await popupPromise;
     await expect(popup.locator('[data-panel-id="10"]')).toBeVisible();
 
-    // Back to the main window from the card's own header.
+    // Back to the main window from the card's own header; the emptied screen closes.
+    const closed = popup.waitForEvent('close');
     await popup.locator('[data-testid="send-to-screen-10"]').click();
     await popup.locator('[data-testid="send-to-screen-10-main"]').click();
+    await closed;
     await expect(page.locator('[data-panel-id="10"]')).toBeVisible();
-    await expect(popup.getByText('This screen is empty')).toBeVisible();
 
-    // Send it back out, and hide it from where it now sits.
+    // Send it back out beside the minimap, so the screen stays open, and hide
+    // it from where it now sits.
+    const reopened = page.waitForEvent('popup');
     await page.locator('[data-testid="send-to-screen-10"]').click();
-    await page.locator('[data-testid="send-to-screen-10-2"]').click();
-    await popup.locator('[data-testid="hide-panel-10"]').click();
+    const screen = await reopened;
+    await page.locator('[data-testid="send-to-screen-minimap"]').click();
+    await page.locator('[data-testid="send-to-screen-minimap-2"]').click();
+    await expect(screen.locator('[data-panel-id="minimap"]')).toBeVisible();
+    await screen.locator('[data-testid="hide-panel-10"]').click();
 
-    await expect(popup.locator('[data-panel-id="10"]')).toHaveCount(0);
+    await expect(screen.locator('[data-panel-id="10"]')).toHaveCount(0);
     await expect(page.locator('[data-panel-id="10"]')).toHaveCount(0);
   });
 

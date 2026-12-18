@@ -920,22 +920,6 @@ export const getAnnotationFacets = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Get Annotation Tile
- *
- * Return one Mapbox Vector Tile of a campaign's annotations.
- *
- * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
- * styles by label and fetches full geometry by id when a feature is edited.
- * ``include_tasks=false`` leaves out annotations made from a task; it is part
- * of the URL, so the two variants never share a cache entry.
- */
-export const getAnnotationTile = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationTileData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationTileResponses, GetAnnotationTileErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf',
-    ...options
-});
-
-/**
  * Get Annotation Ids In Bbox
  *
  * Return ids and revisions of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
@@ -986,6 +970,22 @@ export const getAnnotationDensity = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
+ * Get Annotation Tile
+ *
+ * Return one Mapbox Vector Tile of a campaign's annotations.
+ *
+ * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
+ * styles by label and fetches full geometry by id when a feature is edited.
+ * ``include_tasks=false`` leaves out annotations made from a task; it is part
+ * of the URL, so the two variants never share a cache entry.
+ */
+export const getAnnotationTile = <ThrowOnError extends boolean = false>(options: Options<GetAnnotationTileData, ThrowOnError>) => (options.client ?? client).get<GetAnnotationTileResponses, GetAnnotationTileErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf',
+    ...options
+});
+
+/**
  * Get Task Summary
  *
  * Every task of the campaign as a columnar summary, or with ``since`` only the
@@ -1023,16 +1023,17 @@ export const claimTask = <ThrowOnError extends boolean = false>(options: Options
 /**
  * Claim Next Task
  *
- * Hand out the next task nobody is working on, claimed in the same
- * transaction so simultaneous callers get different ones.
- *
- * `after_annotation_number` keeps the caller moving forward through the
- * campaign and wraps once nothing is left ahead of them.
+ * Claim the first of the caller's next tasks that nobody is working on, in the
+ * same transaction as the pick, so simultaneous callers get different ones.
  */
 export const claimNextTask = <ThrowOnError extends boolean = false>(options: Options<ClaimNextTaskData, ThrowOnError>) => (options.client ?? client).post<ClaimNextTaskResponses, ClaimNextTaskErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/campaigns/{campaign_id}/tasks/claim-next',
-    ...options
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -1270,7 +1271,7 @@ export const exportTaskAssignments = <ThrowOnError extends boolean = false>(opti
  * Import task assignments from a CSV (campaign admins only).
  *
  * Expects the `assignments.csv` layout from the export: `annotation_number`,
- * `assignees`, and `reviewers` columns (comma-separated usernames). Every username
+ * `assignees`, and `reviewers` columns (usernames separated by commas or semicolons). Every username
  * must belong to an existing member of this campaign or the whole import is
  * rejected. Listed tasks have their assignments replaced; other tasks are
  * left untouched.

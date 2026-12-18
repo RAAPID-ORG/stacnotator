@@ -22,6 +22,17 @@ describe('buildStacAutoQuery', () => {
     ]);
   });
 
+  it('drops Sentinel-2 granules that hold no pixels, keeping items without the property', () => {
+    expect(filterArgs(buildStacAutoQuery('sentinel-2-l2a', {}))[1]).toEqual({
+      op: 'or',
+      args: [
+        { op: 'isNull', args: [{ property: 's2:nodata_pixel_percentage' }] },
+        { op: '<', args: [{ property: 's2:nodata_pixel_percentage' }, 100] },
+      ],
+    });
+    expect(JSON.stringify(buildStacAutoQuery('landsat-c2-l2', {}))).not.toContain('s2:');
+  });
+
   it('omits the cloud filter when unset or 100', () => {
     expect(filterArgs(buildStacAutoQuery('c', {}))).toHaveLength(1);
     expect(filterArgs(buildStacAutoQuery('c', { maxCloudCover: 100 }))).toHaveLength(1);
@@ -70,6 +81,19 @@ describe('reading a stored query back', () => {
       itemSort: 'cloud_cover_asc',
       custom: undefined,
     });
+  });
+
+  it('still reads a query saved before empty granules were filtered as built by the editor', () => {
+    const saved = buildStacAutoQuery('sentinel-2-l2a', { maxCloudCover: 30 });
+    const before = {
+      ...saved,
+      filter: {
+        op: 'and',
+        args: filterArgs(saved).filter((f) => !JSON.stringify(f).includes('s2:')),
+      },
+    };
+
+    expect(readStoredQuery('sentinel-2-l2a', before, 30).custom).toBeUndefined();
   });
 
   it('keeps a hand-written query as the custom one', () => {

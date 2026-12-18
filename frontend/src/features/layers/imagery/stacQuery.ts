@@ -10,17 +10,42 @@ const SORTBY: Record<ItemSortOption, Array<{ field: string; direction: string }>
   ],
 };
 
+interface AutoQueryOptions {
+  maxCloudCover?: number;
+  itemSort?: ItemSortOption;
+  itemId?: string;
+}
+
+/** Sentinel-2 publishes granules that hold no pixels at all, and with no pixels
+ *  their cloud cover reads 0, so a cloud-sorted search puts them first. Their
+ *  footprint still covers the tile, so a first-valid mosaic stops on them and
+ *  draws nothing. Guarded like the cloud filter: an item without the property
+ *  stays in. */
+const EMPTY_GRANULE_FILTER = {
+  op: 'or',
+  args: [
+    { op: 'isNull', args: [{ property: 's2:nodata_pixel_percentage' }] },
+    { op: '<', args: [{ property: 's2:nodata_pixel_percentage' }, 100] },
+  ],
+};
+
+const publishesEmptyGranules = (stacCollectionId: string) =>
+  stacCollectionId.startsWith('sentinel-2');
+
 /** Canonical auto-generated STAC search query, shared by the wizard, the
  *  collection editor, and bulk apply. Cloud filtering must keep items without
  *  an `eo:cloud_cover` property (`isNull OR <=`), otherwise SAR/non-optical
  *  items are silently dropped at ingest and search. */
 export const buildStacAutoQuery = (
   stacCollectionId: string,
-  {
-    maxCloudCover,
-    itemSort,
-    itemId,
-  }: { maxCloudCover?: number; itemSort?: ItemSortOption; itemId?: string }
+  options: AutoQueryOptions
+): Record<string, unknown> =>
+  autoQuery(stacCollectionId, options, publishesEmptyGranules(stacCollectionId));
+
+const autoQuery = (
+  stacCollectionId: string,
+  { maxCloudCover, itemSort, itemId }: AutoQueryOptions,
+  skipEmptyGranules: boolean
 ): Record<string, unknown> => {
   const cloudCoverFilter =
     maxCloudCover !== undefined && maxCloudCover < 100
@@ -45,6 +70,7 @@ export const buildStacAutoQuery = (
           args: [{ property: 'datetime' }, { interval: ['{sliceStart}', '{sliceEnd}'] }],
         },
         ...cloudCoverFilter,
+        ...(skipEmptyGranules ? [EMPTY_GRANULE_FILTER] : []),
         // One chosen item rather than everything the slice's dates hold.
         ...(itemId ? [{ op: 'in', args: [{ property: 'id' }, [itemId]] }] : []),
       ],
@@ -114,6 +140,10 @@ export const readStoredQuery = (
 ): { itemSort?: ItemSortOption; custom?: Record<string, unknown> } => {
   if (!query) return {};
   const itemSort = itemSortOf(query);
-  const auto = buildStacAutoQuery(stacCollectionId, { maxCloudCover, itemSort });
-  return { itemSort, custom: sameValue(auto, query) ? undefined : query };
+  // Queries saved before empty granules were filtered are still ours: the next
+  // save rebuilds them with the filter.
+  const isAuto = [true, false].some((skip) =>
+    sameValue(autoQuery(stacCollectionId, { maxCloudCover, itemSort }, skip), query)
+  );
+  return { itemSort, custom: isAuto ? undefined : query };
 };

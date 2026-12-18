@@ -106,6 +106,7 @@ export function SendToScreenButton({
         title={moveHint}
         aria-label={moveHint}
         data-testid={`send-to-screen-${panelId}`}
+        data-tour="send-to-screen"
         className={`grid h-5 w-5 place-items-center rounded transition-colors ${
           darkBg
             ? 'text-white/70 hover:bg-white/10'

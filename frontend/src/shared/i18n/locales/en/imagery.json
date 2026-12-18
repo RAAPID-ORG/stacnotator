@@ -249,7 +249,7 @@
   "controller": {
     "offCanvas": {
       "title": "New sources start off the canvas",
-      "description": "A source only shows up in the annotation view once it belongs to a view. After saving, open the campaign, click \"Edit Layout\", and tick the new source under \"Sources in this view\".",
+      "description": "A source only shows up in the annotation view once it belongs to a view. After saving, open the campaign, click \"Edit Layout\", and tick the new source under its view in \"Views\".",
       "confirm": "Got it, save"
     },
     "saveFailed": "Failed to save imagery changes",

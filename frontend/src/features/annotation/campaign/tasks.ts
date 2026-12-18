@@ -140,19 +140,60 @@ export const reviewFilterPatch = (): Partial<TaskFilter> => ({
 const isHeldBy = (task: TaskRow, userId: string | null | undefined, now: number) =>
   userId != null && getActiveClaim(task, now)?.userId === userId;
 
-/** Whether "next" means "ask the server for a free task".
- *
- *  Only the unassigned pool's pending work works that way. A filter naming
- *  real users is a view over their assigned work, and answered tasks are
- *  history to look back through; in neither is anything being raced for. */
-export const usesClaimPool = (filter: TaskFilter): boolean =>
-  filter.assignedTo.length === 1 &&
-  filter.assignedTo[0] === UNASSIGNED &&
-  filter.statuses.every((status) => status === 'pending');
-
 export interface FilteredTasks {
   visibleTasks: TaskRow[];
   suggestedIndex: number;
+}
+
+/** Whether `task` belongs in a list filtered by `filter`. The one definition of
+ *  the filter: building the list and stepping through it both ask this, so
+ *  Next can never land on a task the list would not show. */
+export function matchesTaskFilter(
+  task: TaskRow,
+  filter: TaskFilter,
+  currentUserId: string | null | undefined,
+  now: number
+): boolean {
+  if (filter.taskSetId !== null && task.task_set_id !== filter.taskSetId) return false;
+
+  const assignments = task.assignments;
+  const annotations = task.annotations || [];
+
+  if (filter.assignedTo.length > 0) {
+    const selectedUserIds = filter.assignedTo.filter((id) => id !== UNASSIGNED);
+    const matchesUser =
+      selectedUserIds.length > 0 &&
+      assignments.some(
+        (a) => selectedUserIds.includes(a.user_id) && filter.statuses.includes(a.status)
+      );
+    // Pending work is free or yours to take; answered work is history,
+    // and the status filter alone decides on it.
+    const answered = assignments.length === 0 && annotations.length > 0;
+    const matchesUnassigned =
+      filter.assignedTo.includes(UNASSIGNED) &&
+      (answered || isClaimable(task, now) || isHeldBy(task, currentUserId, now)) &&
+      filter.statuses.includes(task.task_status);
+    if (!matchesUser && !matchesUnassigned) return false;
+  } else if (!filter.statuses.includes(task.task_status)) {
+    return false;
+  }
+
+  if (filter.selectedLabelIds.length > 0) {
+    const matchesLabel = annotations.some((a) =>
+      filter.selectedLabelIds.includes(a.label_id ?? UNLABELLED)
+    );
+    if (!matchesLabel) return false;
+  }
+
+  if (filter.selectedConfidences.length > 0) {
+    const confidences = annotations.map((a) => a.confidence ?? 0);
+    if (confidences.length === 0) confidences.push(0);
+    if (!confidences.some((c) => filter.selectedConfidences.includes(c))) return false;
+  }
+
+  if (filter.flaggedOnly && !annotations.some((a) => a.flagged_for_review)) return false;
+
+  return true;
 }
 
 export function applyTaskFilter(
@@ -162,51 +203,9 @@ export function applyTaskFilter(
   now: number,
   preferTaskId?: number
 ): FilteredTasks {
-  const filterByUser = filter.assignedTo.length > 0;
-  const wantUnassigned = filter.assignedTo.includes(UNASSIGNED);
-  const selectedUserIds = filter.assignedTo.filter((id) => id !== UNASSIGNED);
-
-  const visibleTasks = allTasks.filter((task) => {
-    if (filter.taskSetId !== null && task.task_set_id !== filter.taskSetId) return false;
-
-    const assignments = task.assignments;
-    const annotations = task.annotations || [];
-
-    if (filterByUser) {
-      const matchesUser =
-        selectedUserIds.length > 0 &&
-        assignments.some(
-          (a) => selectedUserIds.includes(a.user_id) && filter.statuses.includes(a.status)
-        );
-      // Pending work is free or yours to take; answered work is history,
-      // and the status filter alone decides on it.
-      const answered = assignments.length === 0 && annotations.length > 0;
-      const matchesUnassigned =
-        wantUnassigned &&
-        (answered || isClaimable(task, now) || isHeldBy(task, currentUserId, now)) &&
-        filter.statuses.includes(task.task_status);
-      if (!matchesUser && !matchesUnassigned) return false;
-    } else if (!filter.statuses.includes(task.task_status)) {
-      return false;
-    }
-
-    if (filter.selectedLabelIds.length > 0) {
-      const matchesLabel = annotations.some((a) =>
-        filter.selectedLabelIds.includes(a.label_id ?? UNLABELLED)
-      );
-      if (!matchesLabel) return false;
-    }
-
-    if (filter.selectedConfidences.length > 0) {
-      const confidences = annotations.map((a) => a.confidence ?? 0);
-      if (confidences.length === 0) confidences.push(0);
-      if (!confidences.some((c) => filter.selectedConfidences.includes(c))) return false;
-    }
-
-    if (filter.flaggedOnly && !annotations.some((a) => a.flagged_for_review)) return false;
-
-    return true;
-  });
+  const visibleTasks = allTasks.filter((task) =>
+    matchesTaskFilter(task, filter, currentUserId, now)
+  );
 
   const preferred =
     preferTaskId != null ? visibleTasks.findIndex((task) => task.id === preferTaskId) : -1;
@@ -335,9 +334,43 @@ export function openingWorkMode(
   return mayAnswer ? 'tasks' : 'explore';
 }
 
-export function nextIndex(visible: TaskRow[], current: number): number {
-  if (visible.length === 0) return current;
-  return current >= visible.length - 1 ? 0 : current + 1;
+/** Mirrors the backend's CLAIM_CANDIDATES_MAX. */
+export const CLAIM_CANDIDATES_MAX = 50;
+
+export type NextStep =
+  | { kind: 'go'; taskId: number }
+  | { kind: 'claim'; candidateIds: number[] }
+  | { kind: 'end' };
+
+/**
+ * What Next does: walk the list on from the current task, wrapping, past tasks
+ * that no longer match the filter (somebody else took them, or answered them,
+ * since the list was built) and past `lost` ones a claim just failed on.
+ *
+ * A task that is not free work is simply opened. Free work has to be claimed
+ * first, and somebody may beat us to it, so the server gets the run of free
+ * tasks from there and claims the first one still free.
+ */
+export function planNext(
+  visible: TaskRow[],
+  current: number,
+  filter: TaskFilter,
+  currentUserId: string | null | undefined,
+  now: number,
+  lost: ReadonlySet<number>
+): NextStep {
+  const candidateIds: number[] = [];
+  for (let step = 1; step < visible.length; step++) {
+    const task = visible[(current + step) % visible.length];
+    if (lost.has(task.id) || !matchesTaskFilter(task, filter, currentUserId, now)) continue;
+    if (!isClaimable(task, now)) {
+      if (candidateIds.length > 0) break;
+      return { kind: 'go', taskId: task.id };
+    }
+    candidateIds.push(task.id);
+    if (candidateIds.length === CLAIM_CANDIDATES_MAX) break;
+  }
+  return candidateIds.length > 0 ? { kind: 'claim', candidateIds } : { kind: 'end' };
 }
 
 /** Unlike next, back stops at the first task: wrapping would open the far

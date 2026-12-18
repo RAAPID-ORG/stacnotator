@@ -430,6 +430,7 @@ export const CampaignSettingsPage = () => {
                       newTimeseries={newTimeseries}
                       setNewTimeseries={setNewTimeseries}
                       timeseries={timeseries}
+                      imagery={imagery}
                       handleAddTimeseries={handleAddTimeseries}
                       handleRenamePanel={handleRenamePanel}
                       setDeleteConfirm={setDeleteConfirm}

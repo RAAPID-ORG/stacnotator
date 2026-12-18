@@ -256,7 +256,7 @@
   "controller": {
     "offCanvas": {
       "title": "Las fuentes nuevas empiezan fuera del lienzo",
-      "description": "Una fuente solo aparece en la vista de anotación cuando pertenece a una vista. Después de guardar, abre la campaña, haz clic en \"Editar diseño\" y marca la nueva fuente en \"Fuentes en esta vista\".",
+      "description": "Una fuente solo aparece en la vista de anotación cuando pertenece a una vista. Después de guardar, abre la campaña, haz clic en \"Editar diseño\" y marca la nueva fuente bajo su vista en \"Vistas\".",
       "confirm": "Entendido, guardar"
     },
     "saveFailed": "No se pudieron guardar los cambios de imágenes",

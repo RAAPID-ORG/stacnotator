@@ -392,12 +392,17 @@ function DraftQuestionsHint({ missing }: { missing: string[] }) {
  * looks like a broken tool. One pill in the same slot as the zoom notice, so
  * the two can never stack.
  */
-function MapNotice({ waitingForRegistration }: { waitingForRegistration: boolean }) {
+function MapNotice({
+  waitingForRegistration,
+  loadingTiles,
+}: {
+  waitingForRegistration: boolean;
+  loadingTiles: boolean;
+}) {
   const { t } = useTranslation('panels');
   const drawsShapes = useDrawsShapes();
   const needsLabel = useWorkStore((s) => s.tool === 'annotate' && s.selectedLabelId === null);
   const sceneNotice = useSceneNotice();
-  const loadingTiles = useForegroundLoading();
   const showAnnotations = useImageryStore((s) => s.showAnnotations);
   const probing = useWorkStore((s) => s.tool === 'timeseries');
   const zoom = useCameraZoom(mainCamera);
@@ -635,7 +640,7 @@ export function MainMapBody() {
         )}
         {waitingForRegistration && <ImageryRegistrationNotice />}
         <div className="map-notices pointer-events-none absolute top-2 left-1/2 z-20 w-max max-w-[calc(100%-16px)] -translate-x-1/2">
-          <MapNotice waitingForRegistration={waitingForRegistration} />
+          <MapNotice waitingForRegistration={waitingForRegistration} loadingTiles={mapLoading} />
         </div>
       </div>
     </div>

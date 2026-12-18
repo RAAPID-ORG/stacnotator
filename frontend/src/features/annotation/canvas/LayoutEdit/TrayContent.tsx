@@ -220,7 +220,13 @@ function NavigationPanels() {
             <select
               aria-label={t(`navPanels.${id}.orientation`)}
               disabled={!item}
-              value={item?.orientation ?? (id === 'timeline' ? 'vertical' : 'horizontal')}
+              value={
+                item
+                  ? (item.orientation ?? (id === 'timeline' ? 'vertical' : 'horizontal'))
+                  : id === 'timeline'
+                    ? 'horizontal'
+                    : 'vertical'
+              }
               onChange={(e) =>
                 setOptions(id, {
                   orientation: e.target.value === 'horizontal' ? 'horizontal' : 'vertical',

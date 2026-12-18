@@ -10,13 +10,7 @@ import { squareAround, wktToGeometry } from '../campaign/annotation';
 import { isZonalGeometry, type TimeseriesLocation } from '../campaign/probes';
 import { probeLocation } from '../timeseriesLocation';
 import type { ImageryCatalog } from '../campaign/imagery';
-import {
-  applyTaskFilter,
-  nextIndex,
-  prevIndex,
-  widenFilterForTask,
-  type TaskFilter,
-} from '../campaign/tasks';
+import { applyTaskFilter, prevIndex, widenFilterForTask, type TaskFilter } from '../campaign/tasks';
 import { taskLandingCollectionId } from '../campaign/imageryNav';
 import type { GeoFeature, LonLat } from '~/shared/map/types';
 import { campaignState, useCampaignStore } from './campaign';
@@ -99,8 +93,8 @@ export interface TasksState {
   }) => void;
   setFilter: (filter: TaskFilter, now: number, catalog: ImageryCatalog) => void;
   goToAnnotationNumber: (annotationNumber: number, catalog: ImageryCatalog) => boolean;
-  /** Forward along the trail, or to the next task in the list at its end. */
-  next: (catalog: ImageryCatalog) => void;
+  /** Open a task of the list, recording it on the trail. False when it is gone. */
+  goToTask: (taskId: number, catalog: ImageryCatalog) => boolean;
   /** Back along the trail, or to the previous task in the list at its start. */
   previous: (catalog: ImageryCatalog) => void;
   /** Forward one step along the trail. False at its end, where the caller
@@ -293,20 +287,10 @@ function ensureDetails(catalog: ImageryCatalog): void {
   loadDetails(missing, catalog);
 }
 
-/** Put `taskId` in the visible list if the filter has dropped it since, at its
- *  place in the campaign's order, and return the state that makes it current.
- *  Null when the task no longer exists. */
+/** The state that makes `taskId` current, or null once it has left the list. */
 function showTask(state: TasksState, taskId: number): Partial<TasksState> | null {
   const index = state.visibleTasks.findIndex((t) => t.id === taskId);
-  if (index >= 0) return { currentIndex: index };
-  const order = new Map(state.allTasks.map((t, i) => [t.id, i]));
-  const rank = order.get(taskId);
-  if (rank === undefined) return null;
-  const at = state.visibleTasks.findIndex((t) => (order.get(t.id) ?? -1) > rank);
-  const insertAt = at === -1 ? state.visibleTasks.length : at;
-  const visibleTasks = [...state.visibleTasks];
-  visibleTasks.splice(insertAt, 0, state.allTasks[rank]);
-  return { visibleTasks, currentIndex: insertAt };
+  return index >= 0 ? { currentIndex: index } : null;
 }
 
 /** Step `delta` along the trail, skipping tasks deleted since. False when
@@ -416,10 +400,12 @@ export const useTasksStore = create<TasksState>((set, get) => ({
     return true;
   },
 
-  next: (catalog) => {
-    if (get().forward(catalog)) return;
-    set((s) => ({ currentIndex: nextIndex(s.visibleTasks, s.currentIndex) }));
+  goToTask: (taskId, catalog) => {
+    const shown = showTask(get(), taskId);
+    if (!shown) return false;
+    set(shown);
     publishSelection(catalog);
+    return true;
   },
 
   previous: (catalog) => {
@@ -543,27 +529,17 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   },
 
   adoptTask: (claimed, catalog) => {
-    const { allTasks, filter } = get();
-    const known = allTasks.find((task) => task.id === claimed.id);
-    const fromClaim = taskRowFromTaskOut(claimed);
+    // Claims are only ever made on tasks of this list, so the task is known.
+    const known = get().allTasks.find((task) => task.id === claimed.id);
+    if (!known) return;
     // The summary's centroid is the server's; keeping it stops the next poll
     // from nudging the camera.
-    const row = known ? { ...fromClaim, lon: known.lon, lat: known.lat } : fromClaim;
-    // Upsert, not replace: the server can hand back a task created after this
-    // session loaded, and one somebody else was holding at load time was
-    // filtered out of the visible list, so re-filtering is what surfaces it.
-    const merged = known
-      ? allTasks.map((task) => (task.id === claimed.id ? row : task))
-      : [...allTasks, row];
-    const currentUserId = useCampaignStore.getState().currentUserId;
-    const { visibleTasks, suggestedIndex } = applyTaskFilter(
-      merged,
-      filter,
-      currentUserId,
-      Date.now(),
-      claimed.id
-    );
-    set({ allTasks: merged, visibleTasks, currentIndex: suggestedIndex, currentDetails: claimed });
+    const row = { ...taskRowFromTaskOut(claimed), lon: known.lon, lat: known.lat };
+    const swap = (tasks: TaskRow[]) => tasks.map((task) => (task.id === claimed.id ? row : task));
+    set((s) => ({ allTasks: swap(s.allTasks), visibleTasks: swap(s.visibleTasks) }));
+    const shown = showTask(get(), claimed.id);
+    if (!shown) return;
+    set({ ...shown, currentDetails: claimed });
     publishSelection(catalog);
   },
 

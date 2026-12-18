@@ -32,6 +32,7 @@ from src.tasks.schemas import (
     AssignReviewersRequest,
     AssignTasksToUsersRequest,
     AssignTasksToUsersResult,
+    ClaimNextRequest,
     ClaimNextResponse,
     ClaimTaskResponse,
     DeleteTasksRequest,
@@ -134,24 +135,18 @@ def claim_task(
 )
 def claim_next_task(
     campaign_id: int,
-    task_set_id: int | None = None,
-    after_annotation_number: int | None = None,
+    body: ClaimNextRequest,
     db: Session = Depends(get_db),
     user: User = Depends(require_authenticated_user),
     campaign: Campaign = Depends(require_campaign_access),
 ) -> ClaimNextResponse:
-    """Hand out the next task nobody is working on, claimed in the same
-    transaction so simultaneous callers get different ones.
-
-    `after_annotation_number` keeps the caller moving forward through the
-    campaign and wraps once nothing is left ahead of them.
-    """
+    """Claim the first of the caller's next tasks that nobody is working on, in the
+    same transaction as the pick, so simultaneous callers get different ones."""
     task = service.claim_next_task(
         db=db,
         campaign=campaign,
         user_id=user.id,
-        task_set_id=task_set_id,
-        after_annotation_number=after_annotation_number,
+        candidate_ids=body.candidate_ids,
         with_email=user.is_platform_admin,
     )
     return ClaimNextResponse(task=task)
