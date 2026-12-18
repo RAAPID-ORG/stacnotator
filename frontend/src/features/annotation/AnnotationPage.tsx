@@ -62,6 +62,9 @@ import {
   focusCameraTarget,
   focusFirstViewSetup,
   loadCameraTarget,
+  mainCamera,
+  rememberedExplorePlace,
+  rememberExplorePlace,
 } from './map/camera';
 import { buildPanels, MAIN_MAP_PANEL, type PanelDef } from './panels/panels';
 import { loadCampaign } from './loadCampaign';
@@ -257,6 +260,7 @@ export function AnnotationPage() {
             campaignBbox: cat?.bbox ?? null,
             workingZoom,
             deepLinkCenter: link.center,
+            explorePlace: rememberedExplorePlace(campaignId),
           })
         );
 
@@ -295,6 +299,15 @@ export function AnnotationPage() {
     // A new campaign is a whole new page; nothing else re-runs the load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, currentUserId]);
+
+  // Unsubscribed in the same commit that leaves Explore, so the move to the
+  // task the annotator returns to never overwrites where Explore was.
+  useEffect(() => {
+    if (load !== 'ready' || workMode !== 'explore') return;
+    return mainCamera.onChange(({ center, zoom }) =>
+      rememberExplorePlace(campaignId, { center, zoom })
+    );
+  }, [load, workMode, campaignId]);
 
   // The task and its set stay in the address, read back by the load above, so
   // a reload or a return through the browser's history lands where the user
