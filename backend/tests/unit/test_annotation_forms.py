@@ -143,3 +143,94 @@ class TestRejection:
             validate_form_values(FIELDS, {"4": "x" * 501}, enforce_required=False)
         with pytest.raises(FormValidationError, match="too long"):
             validate_form_values(FIELDS, {"7": "x" * 5001}, enforce_required=False)
+
+
+TIMELINE = _ADAPTER.validate_python(
+    [
+        {
+            "id": 1,
+            "title": "Phenology",
+            "type": "timeline",
+            "required": True,
+            "options": [{"id": 1, "name": "Green-up"}, {"id": 2, "name": "Harvest"}],
+        }
+    ]
+)
+
+
+class TestTimeline:
+    def test_entries_are_ordered_and_repeats_dropped(self):
+        harvest = {"start": "2026-09-10", "end": "2026-09-10", "option": 2}
+        green_up = {"start": "2026-03-01", "end": "2026-04-15", "option": 1}
+        result = validate_form_values(
+            TIMELINE, {"1": [harvest, green_up, dict(harvest)]}, enforce_required=True
+        )
+        assert result == {"1": [green_up, harvest]}
+
+    def test_no_entries_leave_a_required_field_unanswered(self):
+        with pytest.raises(FormValidationError, match="Phenology"):
+            validate_form_values(TIMELINE, {"1": []}, enforce_required=True)
+
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            {"start": "2026-03-01", "end": "2026-04-15", "option": 9},
+            {"start": "2026-04-15", "end": "2026-03-01", "option": 1},
+            {"start": "2026-03-01", "end": "2026-04-15"},
+            {"start": "March", "end": "2026-04-15", "option": 1},
+            "2026-03-01",
+        ],
+    )
+    def test_malformed_entries_are_rejected(self, entry):
+        with pytest.raises(FormValidationError, match="Phenology"):
+            validate_form_values(TIMELINE, {"1": [entry]}, enforce_required=False)
+
+
+class TestTimelinePeriods:
+    FIELDS = _ADAPTER.validate_python(
+        [
+            {
+                "id": 1,
+                "title": "Land cover",
+                "type": "timeline",
+                "required": True,
+                "options": [{"id": 1, "name": "Forest"}, {"id": 2, "name": "Cropland"}],
+                "periods": [
+                    {"start": "2021-01-01", "end": "2021-12-31"},
+                    {"start": "2020-01-01", "end": "2020-12-31"},
+                ],
+            }
+        ]
+    )
+    Y2020 = {"start": "2020-01-01", "end": "2020-12-31"}
+    Y2021 = {"start": "2021-01-01", "end": "2021-12-31"}
+
+    def test_periods_are_kept_in_date_order(self):
+        assert [period.start for period in self.FIELDS[0].periods] == ["2020-01-01", "2021-01-01"]
+
+    def test_every_period_answered_satisfies_a_required_field(self):
+        answers = [{**self.Y2021, "option": 2}, {**self.Y2020, "option": 1}]
+        result = validate_form_values(self.FIELDS, {"1": answers}, enforce_required=True)
+        assert result == {"1": [{**self.Y2020, "option": 1}, {**self.Y2021, "option": 2}]}
+
+    def test_a_period_left_open_fails_a_required_field(self):
+        with pytest.raises(FormValidationError, match="required"):
+            validate_form_values(
+                self.FIELDS, {"1": [{**self.Y2020, "option": 1}]}, enforce_required=True
+            )
+
+    def test_a_period_takes_one_answer(self):
+        answers = [{**self.Y2020, "option": 1}, {**self.Y2020, "option": 2}]
+        with pytest.raises(FormValidationError, match="one answer per period"):
+            validate_form_values(self.FIELDS, {"1": answers}, enforce_required=False)
+
+    def test_dates_outside_the_periods_are_rejected(self):
+        answer = {"start": "2020-03-01", "end": "2020-12-31", "option": 1}
+        with pytest.raises(FormValidationError, match="own periods"):
+            validate_form_values(self.FIELDS, {"1": [answer]}, enforce_required=False)
+
+    def test_overlapping_periods_are_rejected(self):
+        field = self.FIELDS[0].model_dump()
+        field["periods"] = [self.Y2020, {"start": "2020-12-31", "end": "2021-06-30"}]
+        with pytest.raises(ValueError, match="overlap"):
+            _ADAPTER.validate_python([field])

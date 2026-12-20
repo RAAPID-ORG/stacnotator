@@ -7,9 +7,18 @@ list; it stays a separate concept (campaigns.labels).
 
 import re
 import unicodedata
+from datetime import date
+from itertools import pairwise
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 ShortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -33,11 +42,59 @@ def _validate_unique_option_ids(options: list[FormFieldOption]) -> list[FormFiel
     return options
 
 
-class CategoryFormField(FormFieldBase):
-    type: Literal["category", "multicategory"]
+class _OptionsFormField(FormFieldBase):
     options: list[FormFieldOption] = Field(min_length=1, max_length=200)
 
     _unique_options = field_validator("options")(_validate_unique_option_ids)
+
+
+class CategoryFormField(_OptionsFormField):
+    type: Literal["category", "multicategory"]
+
+
+def _iso_day(value: str) -> str:
+    return date.fromisoformat(value).isoformat()
+
+
+IsoDay = Annotated[str, AfterValidator(_iso_day)]
+
+
+class TimelinePeriod(BaseModel):
+    start: IsoDay
+    end: IsoDay
+    name: str | None = Field(default=None, max_length=60)
+
+    @model_validator(mode="after")
+    def _start_before_end(self) -> "TimelinePeriod":
+        if self.start > self.end:
+            raise ValueError("a period must not start after it ends")
+        return self
+
+
+class TimelineFormField(_OptionsFormField):
+    """Dates and periods along time, each given one of the options. Without
+    `periods` the annotator marks them freely (green-up and harvest, the
+    segments of a disturbance history); with `periods` the campaign fixes them
+    and each takes one answer (the land cover of every year)."""
+
+    type: Literal["timeline"]
+    periods: list[TimelinePeriod] | None = Field(default=None, min_length=1, max_length=100)
+
+    @property
+    def period_spans(self) -> set[tuple[str, str]] | None:
+        if self.periods is None:
+            return None
+        return {(period.start, period.end) for period in self.periods}
+
+    @field_validator("periods")
+    @classmethod
+    def _periods_in_order(cls, periods: list[TimelinePeriod] | None) -> list[TimelinePeriod] | None:
+        if periods is None:
+            return None
+        ordered = sorted(periods, key=lambda period: (period.start, period.end))
+        if any(a.end >= b.start for a, b in pairwise(ordered)):
+            raise ValueError("periods must not overlap")
+        return ordered
 
 
 class NumberFormField(FormFieldBase):
@@ -67,7 +124,7 @@ class DateFormField(FormFieldBase):
 
 
 FormField = Annotated[
-    CategoryFormField | NumberFormField | TextFormField | DateFormField,
+    CategoryFormField | TimelineFormField | NumberFormField | TextFormField | DateFormField,
     Field(discriminator="type"),
 ]
 

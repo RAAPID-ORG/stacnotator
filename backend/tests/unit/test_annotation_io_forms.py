@@ -94,3 +94,21 @@ def test_cells_cover_all_fields_with_none_for_unanswered():
 def test_cells_handle_null_form_values():
     cells = FormExportSchema(FIELDS).cells(None)
     assert set(cells.values()) == {None}
+
+
+def test_timeline_lists_each_entry_with_its_option_name():
+    (field,) = _ADAPTER.validate_python(
+        [
+            {
+                "id": 7,
+                "title": "Phenology",
+                "type": "timeline",
+                "options": [{"id": 1, "name": "Green-up"}, {"id": 2, "name": "Harvest"}],
+            }
+        ]
+    )
+    value = [
+        {"start": "2026-03-01", "end": "2026-04-15", "option": 1},
+        {"start": "2026-09-10", "end": "2026-09-10", "option": 2},
+    ]
+    assert format_form_value(field, value) == "2026-03-01/2026-04-15: Green-up; 2026-09-10: Harvest"

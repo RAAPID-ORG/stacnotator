@@ -22,9 +22,17 @@ class DateRangeValue(TypedDict):
     end: str
 
 
-# A TypedDict, not a BaseModel: form values stay plain JSON containers so
+class TimelineEntry(TypedDict):
+    """One marked date (start == end) or period of a timeline field."""
+
+    start: str
+    end: str
+    option: int
+
+
+# TypedDicts, not BaseModels: form values stay plain JSON containers so
 # annotation.forms.validate_form_values remains the single authority on shape.
-FormValue = int | float | str | list[int] | DateRangeValue
+FormValue = int | float | str | list[int] | DateRangeValue | list[TimelineEntry]
 
 
 class SliceComment(BaseModel):

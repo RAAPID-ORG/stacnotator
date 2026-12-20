@@ -22,7 +22,13 @@ from sqlalchemy.orm import Session, joinedload
 from src.annotation.forms import campaign_form_fields
 from src.annotation.models import Annotation
 from src.auth.models import User
-from src.campaigns.form_fields import CategoryFormField, DateFormField, FormField, form_field_slug
+from src.campaigns.form_fields import (
+    CategoryFormField,
+    DateFormField,
+    FormField,
+    TimelineFormField,
+    form_field_slug,
+)
 from src.campaigns.models import Campaign
 from src.tasks.completion import attach_counts_toward_completion
 from src.tasks.models import Task
@@ -47,7 +53,7 @@ def form_export_columns(fields: list[FormField]) -> list[str]:
 
 
 def _option_names(field: FormField) -> dict[int, str]:
-    if isinstance(field, CategoryFormField):
+    if isinstance(field, CategoryFormField | TimelineFormField):
         return {option.id: option.name for option in field.options}
     return {}
 
@@ -55,12 +61,17 @@ def _option_names(field: FormField) -> dict[int, str]:
 def format_form_value(field: FormField, value: object) -> object | None:
     """Render one submitted form value for CSV/GeoJSON: option ids become
     their option names (multicategory joined with "; "), a daterange becomes
-    "start/end", everything else (number/text/date) passes through as-is.
+    "start/end", a timeline lists its entries as "start/end: option" (one date
+    for a single day), everything else (number/text/date) passes through as-is.
 
     Value shapes are guaranteed by write-path validation, the answered-field
     change guard in campaigns.service.update_campaign, and migration aa7formnorm;
     a mismatch is a bug and raises."""
     return _format_form_value(field, value, _option_names(field))
+
+
+def _date_span(start: str, end: str) -> str:
+    return start if start == end else f"{start}/{end}"
 
 
 def _format_form_value(field: FormField, value: object, names: dict[int, str]) -> object | None:
@@ -74,6 +85,14 @@ def _format_form_value(field: FormField, value: object, names: dict[int, str]) -
         if not isinstance(value, list) or not all(isinstance(v, int) for v in value):
             raise ValueError(f"'{field.title}' expects a list of option ids, got {value!r}")
         return "; ".join(names.get(v, str(v)) for v in value)
+    if isinstance(field, TimelineFormField):
+        if not isinstance(value, list) or not all(isinstance(v, dict) for v in value):
+            raise ValueError(f"'{field.title}' expects a list of entries, got {value!r}")
+        return "; ".join(
+            f"{_date_span(entry['start'], entry['end'])}: "
+            f"{names.get(entry['option'], str(entry['option']))}"
+            for entry in value
+        )
     if isinstance(field, DateFormField) and field.type == "daterange":
         if (
             not isinstance(value, dict)
