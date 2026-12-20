@@ -50,6 +50,7 @@ import {
   drawsShapes,
   formFields,
   useCampaignStore,
+  useCanModifyAnnotation,
   viewedSliceId,
 } from './campaign';
 import { useImageryStore } from './imagery';
@@ -92,6 +93,8 @@ export type Draft =
  *  and read from here afterwards. */
 export interface EditSession {
   annotation: AnnotationOut;
+  /** Its answers as edited, saved along with the rest of its details. */
+  formValues: FormValues;
   /** The saved geometry the edit interaction starts from. Held stable during
    *  a drag: feeding a moving geometry back as config would tear the
    *  interaction down mid-drag. */
@@ -172,6 +175,7 @@ interface WorkState {
   setSliceNotes: (notes: SliceNotes) => void;
   openSliceComment: (address: SliceAddress) => void;
   closeSliceComment: () => void;
+  setEditFormValues: (values: FormValues) => void;
   /** Store one slice's note. Saves straight away while an annotation is open
    *  for editing - it has nothing else pending to ride along with - and drafts
    *  it onto the next save otherwise. */
@@ -463,6 +467,8 @@ export const useWorkStore = create<WorkState>((set, get) => {
     setSliceNotes: (sliceNotes) => set({ sliceNotes }),
     openSliceComment: (commenting) => set({ commenting }),
     closeSliceComment: () => set({ commenting: null }),
+    setEditFormValues: (formValues) =>
+      set((s) => (s.edit ? { edit: { ...s.edit, formValues } } : {})),
     beginSelection: () => {
       const pendingSelection = {};
       set((s) => ({
@@ -827,7 +833,13 @@ export const useWorkStore = create<WorkState>((set, get) => {
         const geometry = wktToGeometry(annotation.geometry_wkt);
         set({
           pendingSelection: null,
-          edit: { annotation, geometry, pending: null, busy: false },
+          edit: {
+            annotation,
+            formValues: annotation.form_values ?? {},
+            geometry,
+            pending: null,
+            busy: false,
+          },
           selection: [annotationId],
           selectionAnchor: geometryTopRight(geometry),
         });
@@ -895,6 +907,33 @@ export function useSliceNotes(): SliceNotes {
   const edit = useWorkStore((s) => s.edit);
   const drafted = useWorkStore((s) => s.sliceNotes);
   return useMemo(() => (edit ? toNotes(edit.annotation.slice_comments) : drafted), [edit, drafted]);
+}
+
+export interface FormAnswers {
+  values: FormValues;
+  /** Null while the answers can only be read. */
+  setValues: ((values: FormValues) => void) | null;
+}
+
+/**
+ * The form answers on screen, for anything besides the form itself that shows
+ * or sets them. An annotation opened for editing has its own; everything else
+ * is the form being filled in for the next save - which in Explore only
+ * exists once there is a shape to answer for.
+ */
+export function useFormAnswers(): FormAnswers {
+  const edit = useWorkStore((s) => s.edit);
+  const drafted = useWorkStore((s) => s.formValues);
+  const answering = useWorkStore((s) => s.draft.phase === 'draft' || s.tool === 'labelVector');
+  const exploring = useCampaignStore((s) => s.workMode === 'explore');
+  const mayModify = useCanModifyAnnotation();
+  const editable = edit !== null && mayModify(edit.annotation);
+  return useMemo(() => {
+    const { setEditFormValues, setFormValues } = useWorkStore.getState();
+    if (edit) return { values: edit.formValues, setValues: editable ? setEditFormValues : null };
+    if (exploring && !answering) return { values: {}, setValues: null };
+    return { values: drafted, setValues: setFormValues };
+  }, [edit, editable, drafted, answering, exploring]);
 }
 
 /**

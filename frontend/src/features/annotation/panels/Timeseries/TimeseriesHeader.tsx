@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { IconInfo, IconSliders } from '~/shared/ui/Icons';
 import { useDismissOnOutside } from '~/shared/hooks/useDismissOnOutside';
+import { markLanes } from '../../campaign/timeMarks';
+import { useCampaign } from '../../stores/campaign';
 import { usePrefsStore } from '../../stores/prefs';
 import { OptionsPopover } from './TimeseriesOptions';
 
@@ -20,6 +22,9 @@ export function TimeseriesHeader() {
     (s) => s.timeseriesChart
   );
   const setChartOptions = usePrefsStore((s) => s.setTimeseriesChart);
+  const snapMarks = usePrefsStore((s) => s.snapMarks);
+  const setSnapMarks = usePrefsStore((s) => s.setSnapMarks);
+  const marksDates = markLanes(useCampaign().settings.form_fields).length > 0;
 
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoPos, setInfoPos] = useState<{ top: number; left: number } | null>(null);
@@ -80,6 +85,8 @@ export function TimeseriesHeader() {
           onSmoothingChange={(smoothing) => setChartOptions({ smoothing })}
           showDots={showDots}
           onShowDotsChange={(showDots) => setChartOptions({ showDots })}
+          snapMarks={marksDates ? snapMarks : undefined}
+          onSnapMarksChange={setSnapMarks}
         />
       )}
 

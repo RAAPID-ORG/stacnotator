@@ -217,6 +217,18 @@
     "searching": "Searching imagery... {{label}}",
     "slice": "Slice {{n}}"
   },
+  "timeLanes": {
+    "clickDate": "click its date",
+    "dragPeriod": "drag across a period, or click a date",
+    "readOnly": "draw or select a shape to answer",
+    "answered": "{{done}} of {{total}}",
+    "unanswered": "not answered",
+    "clear": "Clear {{name}}",
+    "remove": "Remove",
+    "clearAnswer": "Clear answer",
+    "snap": "Snap marks to imagery",
+    "snapTitle": "Marked dates land on the dates of the imagery nearest the pointer. Turn off to mark any day."
+  },
   "timeseries": {
     "loadFailed": "Failed to load time series data",
     "noLocation": "No location selected",

@@ -42,6 +42,9 @@ export interface OptionsPopoverProps {
   onSmoothingChange: (next: SmoothingOptions) => void;
   showDots: boolean;
   onShowDotsChange: (v: boolean) => void;
+  /** Left out where the campaign's form has no dates to mark on the chart. */
+  snapMarks?: boolean;
+  onSnapMarksChange: (v: boolean) => void;
 }
 
 export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
@@ -55,6 +58,8 @@ export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
       onSmoothingChange,
       showDots,
       onShowDotsChange,
+      snapMarks,
+      onSnapMarksChange,
     },
     ref
   ) {
@@ -131,6 +136,16 @@ export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
           checked={showDots}
           onChange={onShowDotsChange}
         />
+
+        {snapMarks !== undefined && (
+          <ToggleRow
+            option="snap-marks"
+            label={t('timeLanes.snap')}
+            title={t('timeLanes.snapTitle')}
+            checked={snapMarks}
+            onChange={onSnapMarksChange}
+          />
+        )}
       </div>
     );
   }

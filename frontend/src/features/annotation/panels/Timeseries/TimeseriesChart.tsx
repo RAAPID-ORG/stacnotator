@@ -1,4 +1,4 @@
-import { useCampaignStore, useCatalog } from '../../stores/campaign';
+import { useCampaign, useCampaignStore, useCatalog } from '../../stores/campaign';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,7 +20,9 @@ import type { TimeseriesOut } from '~/api/client';
 import { nearestSlice } from '../../campaign/imageryNav';
 import { probeColor } from '../../map/compose';
 import { useImageryStore } from '../../stores/imagery';
-import { useWorkStore } from '../../stores/work';
+import { useFormAnswers, useWorkStore } from '../../stores/work';
+import { dayTime, markLanes } from '../../campaign/timeMarks';
+import { TimeLanes, type Guide, type SnapTo } from './TimeLanes';
 import type { TimeSeriesData } from './cache';
 import type { TimeseriesLocation } from '../../campaign/probes';
 import {
@@ -30,7 +32,11 @@ import {
   formatDateLabel,
   monthTicks,
   axisIdFor,
+  frameOf,
+  sameFrame,
+  xAtTime,
   referenceLinePlugin,
+  type ChartFrame,
   seriesAxes,
   setSliceMarker,
   sliceMarkerFor,
@@ -91,6 +97,14 @@ export function Chart({ series, points }: ChartProps) {
   );
   const [hiddenDatasets, setHiddenDatasets] = useState<Set<number>>(new Set());
   const [isZoomed, setIsZoomed] = useState(false);
+  const [frame, setFrame] = useState<ChartFrame | null>(null);
+
+  // The form's dated questions are answered in lanes over this chart's axis.
+  const fields = useCampaign().settings.form_fields;
+  const answers = useFormAnswers();
+  const lanes = useMemo(() => markLanes(fields), [fields]);
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const snapMarks = usePrefsStore((s) => s.snapMarks);
 
   const toggleDataset = useCallback((index: number) => {
     setHiddenDatasets((prev) => {
@@ -203,6 +217,42 @@ export function Chart({ series, points }: ChartProps) {
 
   // Reads the address off the store rather than closing over it, so a slice
   // change leaves the chart's options - and with them its datasets - alone.
+  const sliceNear = useCallback(
+    (time: number, sensor?: string) => {
+      const { address, empties } = useImageryStore.getState();
+      // Slice dates include their entire final UTC day, not just midnight.
+      const day = Math.floor(time / DAY) * DAY;
+      return nearestSlice(catalog, day, address, view, {
+        sensor: sensor ?? (chartData.sensors.size === 1 ? [...chartData.sensors][0] : undefined),
+        excludedSensors: series
+          .map((ts) => ts.data_source)
+          .filter((name) => !chartData.sensors.has(name)),
+        empties,
+        hidden: useLayoutStore.getState().currentLayout.hidden,
+      });
+    },
+    [chartData, catalog, view, series]
+  );
+
+  const visit = useCallback(
+    (time: number, sensor?: string) => {
+      const target = sliceNear(time, sensor);
+      if (target) setImageryAddress(target);
+    },
+    [sliceNear, setImageryAddress]
+  );
+
+  const snapTo = useMemo<SnapTo | undefined>(() => {
+    if (!snapMarks || catalog.sources.size === 0) return undefined;
+    return (time) => {
+      const address = sliceNear(time);
+      const slice =
+        address && catalog.collections.get(address.collectionId)?.slices[address.sliceIndex];
+      if (!slice?.start_date || !slice.end_date) return null;
+      return { start: slice.start_date.slice(0, 10), end: slice.end_date.slice(0, 10) };
+    };
+  }, [snapMarks, catalog, sliceNear]);
+
   const handleChartClick = useCallback(
     (event: ChartEvent, elements: ActiveElement[], chart: ChartJS<'line'>) => {
       if (!chartData.bounds || event.x == null) return;
@@ -211,26 +261,9 @@ export function Chart({ series, points }: ChartProps) {
         ? chartData.datasets[hit.datasetIndex].data[hit.index].x
         : chart.scales.x.getValueForPixel(event.x);
       if (clickedTime == null || !Number.isFinite(clickedTime)) return;
-
-      const { address, empties } = useImageryStore.getState();
-      const sensor = hit
-        ? series[hit.datasetIndex % series.length].data_source
-        : chartData.sensors.size === 1
-          ? [...chartData.sensors][0]
-          : undefined;
-      // Slice dates include their entire final UTC day, not just midnight.
-      const clickedDay = Math.floor(clickedTime / DAY) * DAY;
-      const target = nearestSlice(catalog, clickedDay, address, view, {
-        sensor,
-        excludedSensors: series
-          .map((ts) => ts.data_source)
-          .filter((name) => !chartData.sensors.has(name)),
-        empties,
-        hidden: useLayoutStore.getState().currentLayout.hidden,
-      });
-      if (target) setImageryAddress(target);
+      visit(clickedTime, hit ? series[hit.datasetIndex % series.length].data_source : undefined);
     },
-    [chartData, catalog, view, series, setImageryAddress]
+    [chartData, series, visit]
   );
 
   const handleResetZoom = useCallback(() => chartRef.current?.resetZoom(), []);
@@ -345,6 +378,16 @@ export function Chart({ series, points }: ChartProps) {
       type: 'line',
       data: { datasets: [] },
       options: { scales: { x: { type: 'linear' } } },
+      plugins: [
+        {
+          id: 'frame',
+          afterUpdate: (updated) =>
+            setFrame((current) => {
+              const next = frameOf(updated);
+              return sameFrame(current, next) ? current : next;
+            }),
+        },
+      ],
     });
     chartRef.current = chart;
     return () => {
@@ -429,8 +472,37 @@ export function Chart({ series, points }: ChartProps) {
         </div>
       </div>
 
-      <div className="relative flex-1 min-h-0 w-full">
+      <TimeLanes
+        frame={frame}
+        lanes={lanes}
+        values={answers.values}
+        onChange={answers.setValues}
+        snapTo={snapTo}
+        onVisit={visit}
+        onGuide={setGuide}
+      />
+
+      <div className="relative flex-1 min-h-16 w-full">
         <canvas ref={canvasRef} />
+        {frame && guide && (
+          <div
+            className="pointer-events-none absolute overflow-hidden"
+            style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
+          >
+            <span
+              className="absolute inset-y-0 border-x"
+              style={{
+                left: xAtTime(frame, dayTime(guide.start)),
+                width: Math.max(
+                  xAtTime(frame, dayTime(guide.end)) - xAtTime(frame, dayTime(guide.start)),
+                  1
+                ),
+                borderColor: guide.color,
+                backgroundColor: `${guide.color}1a`,
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

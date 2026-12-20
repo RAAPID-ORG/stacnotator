@@ -732,6 +732,14 @@
     "hideForNowTip": "Hide for now - your screen split stays saved"
   },
   "formFields": {
+    "timelineHint": "Answered in its lane above the time series.",
+    "timelineNone": "Nothing marked",
+    "timelineMarked_one": "{{count}} marked",
+    "timelineMarked_other": "{{count}} marked",
+    "timelineAnswered": "{{done}} of {{total}} periods answered",
+    "timelineUnanswered": "Not answered",
+    "timelineAdd": "Add to the timeline",
+    "timelineRemove": "Remove {{name}}",
     "from": "From",
     "to": "To",
     "invalidNumber": "Check the number in {{field}}.",

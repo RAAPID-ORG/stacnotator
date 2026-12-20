@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AnnotationOut } from '~/api/client';
 import { Textarea } from '~/shared/ui/forms';
-import type { FormValues } from '../../campaign/annotation';
 import { useLayoutStore } from '~/shared/stores/layout.store';
 import { handleError } from '~/shared/utils/errorHandler';
 import {
@@ -24,7 +23,8 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
   const { t } = useTranslation(['panels', 'annotation']);
   const campaign = useCampaign();
   const [labelId, setLabelId] = useState<number | null>(annotation.label_id);
-  const [values, setValues] = useState<FormValues>(annotation.form_values ?? {});
+  const values = useWorkStore((s) => s.edit?.formValues) ?? {};
+  const setValues = useWorkStore((s) => s.setEditFormValues);
   const [comment, setComment] = useState(annotation.comment ?? '');
   const [flagComment, setFlagComment] = useState(annotation.flag_comment ?? '');
   const [saving, setSaving] = useState(false);

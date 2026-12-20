@@ -111,7 +111,9 @@
       "needsTitle": "Field {{id}} needs a title.",
       "needsOption": "\"{{field}}\" needs at least one option.",
       "unnamedOption": "\"{{field}}\" has an option with no name.",
-      "minAboveMax": "\"{{field}}\" has a min greater than its max."
+      "minAboveMax": "\"{{field}}\" has a min greater than its max.",
+      "periodDates": "{{field}}: every period needs a start and an end, in that order",
+      "periodsOverlap": "{{field}}: periods must not overlap"
     }
   },
   "settingsPage": {
@@ -455,13 +457,15 @@
       "number": "Number",
       "text": "Text",
       "date": "Date",
-      "daterange": "Date range"
+      "daterange": "Date range",
+      "timeline": "Timeline"
     },
     "descriptionPlaceholder": "Description (optional)",
     "required": "Required",
     "removeField": "Remove field",
     "optionName": "Option name",
     "removeOption": "Remove option",
+    "timelineHelp": "Annotators mark dates and periods in a lane above the time series chart, and give each one of these options.",
     "addOption": "+ Add option",
     "maxOptions": "Maximum of {{max}} options reached.",
     "float": "Float",
@@ -470,7 +474,14 @@
     "max": "Max",
     "step": "Step",
     "slider": "Show as slider",
-    "multiline": "Multiline"
+    "multiline": "Multiline",
+    "fixedPeriods": "Fixed periods",
+    "fixedPeriodsHelp": "Annotators give one answer for each of these periods instead of marking their own.",
+    "periodStart": "Period start",
+    "periodEnd": "Period end",
+    "periodName": "Name (optional)",
+    "addPeriod": "Add period",
+    "removePeriod": "Remove period"
   },
   "sampling": {
     "title": "Generate Tasks via Sampling",

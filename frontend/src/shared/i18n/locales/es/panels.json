@@ -219,6 +219,18 @@
     "searching": "Buscando imágenes... {{label}}",
     "slice": "Corte {{n}}"
   },
+  "timeLanes": {
+    "clickDate": "haz clic en su fecha",
+    "dragPeriod": "arrastra sobre un periodo o haz clic en una fecha",
+    "readOnly": "dibuja o selecciona una forma para responder",
+    "answered": "{{done}} de {{total}}",
+    "unanswered": "sin responder",
+    "clear": "Borrar {{name}}",
+    "remove": "Quitar",
+    "clearAnswer": "Borrar respuesta",
+    "snap": "Ajustar marcas a las imágenes",
+    "snapTitle": "Las fechas marcadas se ajustan a las fechas de las imágenes más cercanas al puntero. Desactívalo para marcar cualquier día."
+  },
   "timeseries": {
     "loadFailed": "No se pudieron cargar los datos de la serie temporal",
     "noLocation": "No hay ninguna ubicación seleccionada",

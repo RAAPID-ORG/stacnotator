@@ -740,6 +740,15 @@
     "hideForNowTip": "Ocultar por ahora: tu división de pantallas sigue guardada"
   },
   "formFields": {
+    "timelineHint": "Se responde en su carril, encima de la serie temporal.",
+    "timelineNone": "Nada marcado",
+    "timelineMarked_one": "{{count}} marcado",
+    "timelineMarked_many": "{{count}} marcados",
+    "timelineMarked_other": "{{count}} marcados",
+    "timelineAnswered": "{{done}} de {{total}} periodos respondidos",
+    "timelineUnanswered": "Sin responder",
+    "timelineAdd": "Añadir a la línea de tiempo",
+    "timelineRemove": "Eliminar {{name}}",
     "from": "Desde",
     "to": "Hasta",
     "invalidNumber": "Revisa el número en {{field}}.",

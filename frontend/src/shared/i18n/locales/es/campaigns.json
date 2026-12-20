@@ -117,7 +117,9 @@
       "needsTitle": "El campo {{id}} necesita un título.",
       "needsOption": "\"{{field}}\" necesita al menos una opción.",
       "unnamedOption": "\"{{field}}\" tiene una opción sin nombre.",
-      "minAboveMax": "\"{{field}}\" tiene un mínimo mayor que su máximo."
+      "minAboveMax": "\"{{field}}\" tiene un mínimo mayor que su máximo.",
+      "periodDates": "{{field}}: cada periodo necesita un inicio y un fin, en ese orden",
+      "periodsOverlap": "{{field}}: los periodos no deben solaparse"
     }
   },
   "settingsPage": {
@@ -485,13 +487,15 @@
       "number": "Número",
       "text": "Texto",
       "date": "Fecha",
-      "daterange": "Rango de fechas"
+      "daterange": "Rango de fechas",
+      "timeline": "Línea de tiempo"
     },
     "descriptionPlaceholder": "Descripción (opcional)",
     "required": "Obligatorio",
     "removeField": "Eliminar campo",
     "optionName": "Nombre de la opción",
     "removeOption": "Eliminar opción",
+    "timelineHelp": "Quien anota marca fechas y periodos en un carril encima de la serie temporal y asigna a cada uno una de estas opciones.",
     "addOption": "+ Añadir opción",
     "maxOptions": "Se alcanzó el máximo de {{max}} opciones.",
     "float": "Decimal",
@@ -500,7 +504,14 @@
     "max": "Máx.",
     "step": "Paso",
     "slider": "Mostrar como control deslizante",
-    "multiline": "Varias líneas"
+    "multiline": "Varias líneas",
+    "fixedPeriods": "Periodos fijos",
+    "fixedPeriodsHelp": "Quien anota da una respuesta por cada uno de estos periodos en lugar de marcar los suyos.",
+    "periodStart": "Inicio del periodo",
+    "periodEnd": "Fin del periodo",
+    "periodName": "Nombre (opcional)",
+    "addPeriod": "Añadir periodo",
+    "removePeriod": "Quitar periodo"
   },
   "sampling": {
     "title": "Generar tareas mediante muestreo",

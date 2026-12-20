@@ -1,10 +1,24 @@
 import { useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FormFieldOption } from '~/api/client';
-import { MAX_FIELDS, MAX_OPTIONS, type FormField } from '~/features/campaigns/utils/formFields';
-import { Input, Select, Switch } from '~/shared/ui/forms';
+import type { FormFieldOption, TimelinePeriod } from '~/api/client';
+import {
+  MAX_FIELDS,
+  MAX_OPTIONS,
+  MAX_PERIODS,
+  nextPeriod,
+  type FormField,
+} from '~/features/campaigns/utils/formFields';
+import { DateField, Input, Select, Switch } from '~/shared/ui/forms';
 
-const FIELD_TYPES = ['category', 'multicategory', 'number', 'text', 'date', 'daterange'] as const;
+const FIELD_TYPES = [
+  'category',
+  'multicategory',
+  'number',
+  'text',
+  'date',
+  'daterange',
+  'timeline',
+] as const;
 
 type FieldType = (typeof FIELD_TYPES)[number];
 
@@ -19,6 +33,8 @@ function makeField(type: FieldType, base: FieldBase): FormField {
     case 'category':
     case 'multicategory':
       return { ...base, type, options: [{ id: 1, name: '' }] };
+    case 'timeline':
+      return { ...base, type, options: [{ id: 1, name: '' }], periods: null };
     case 'number':
       return {
         ...base,
@@ -192,10 +208,21 @@ const FieldRow = ({
             label={t('formFields.required')}
           />
 
-          {(field.type === 'category' || field.type === 'multicategory') && (
+          {field.type === 'timeline' && (
+            <p className="text-xs text-neutral-500">{t('formFields.timelineHelp')}</p>
+          )}
+          {'options' in field && (
             <CategoryOptionsConfig
               field={field}
               saved={saved && 'options' in saved ? saved.options : []}
+              answered={answered}
+              onChange={onChange}
+            />
+          )}
+          {field.type === 'timeline' && (
+            <TimelinePeriodsConfig
+              field={field}
+              saved={saved?.type === 'timeline' ? (saved.periods ?? []) : []}
               answered={answered}
               onChange={onChange}
             />
@@ -224,7 +251,7 @@ const CategoryOptionsConfig = ({
   answered,
   onChange,
 }: {
-  field: Extract<FormField, { type: 'category' | 'multicategory' }>;
+  field: Extract<FormField, { options: FormFieldOption[] }>;
   saved: FormFieldOption[];
   answered: boolean;
   onChange: (next: FormField) => void;
@@ -293,6 +320,93 @@ const CategoryOptionsConfig = ({
           </p>
         )}
       </div>
+    </div>
+  );
+};
+
+const samePeriod = (a: TimelinePeriod, b: TimelinePeriod) => a.start === b.start && a.end === b.end;
+
+/** Whether the annotator places a timeline's marks or answers once for each of
+ *  the periods listed here. Answers are stored against a period's dates, so
+ *  once a field is answered its saved periods stay as they are. */
+const TimelinePeriodsConfig = ({
+  field,
+  saved,
+  answered,
+  onChange,
+}: {
+  field: Extract<FormField, { type: 'timeline' }>;
+  saved: TimelinePeriod[];
+  answered: boolean;
+  onChange: (next: FormField) => void;
+}) => {
+  const { t } = useTranslation('campaigns');
+  const periods = field.periods ?? null;
+  const setPeriods = (next: TimelinePeriod[] | null) => onChange({ ...field, periods: next });
+  const patch = (index: number, change: Partial<TimelinePeriod>) =>
+    setPeriods((periods ?? []).map((p, i) => (i === index ? { ...p, ...change } : p)));
+
+  return (
+    <div className="space-y-2">
+      <Switch
+        checked={periods !== null}
+        disabled={answered}
+        onChange={(checked) => setPeriods(checked ? [nextPeriod(undefined)] : null)}
+        label={t('formFields.fixedPeriods')}
+      />
+      {periods && (
+        <div className="pl-4 space-y-1.5 border-l-2 border-neutral-100">
+          <p className="text-xs text-neutral-500">{t('formFields.fixedPeriodsHelp')}</p>
+          {periods.map((period, index) => {
+            const locked = answered && saved.some((p) => samePeriod(p, period));
+            return (
+              <div key={index} className="flex gap-2 items-center">
+                <DateField
+                  size="sm"
+                  value={period.start}
+                  disabled={locked}
+                  aria-label={t('formFields.periodStart')}
+                  onChange={(e) => patch(index, { start: e.target.value })}
+                />
+                <DateField
+                  size="sm"
+                  value={period.end}
+                  disabled={locked}
+                  aria-label={t('formFields.periodEnd')}
+                  onChange={(e) => patch(index, { end: e.target.value })}
+                />
+                <div className="flex-1">
+                  <Input
+                    type="text"
+                    size="sm"
+                    value={period.name ?? ''}
+                    placeholder={t('formFields.periodName')}
+                    onChange={(e) => patch(index, { name: e.target.value || null })}
+                    maxLength={60}
+                  />
+                </div>
+                <button
+                  onClick={() => setPeriods(periods.filter((_, i) => i !== index))}
+                  disabled={locked || periods.length === 1}
+                  className="text-sm text-neutral-400 hover:text-red-600 transition-colors px-1"
+                  type="button"
+                  aria-label={t('formFields.removePeriod')}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+          <button
+            onClick={() => setPeriods([...periods, nextPeriod(periods[periods.length - 1])])}
+            disabled={periods.length >= MAX_PERIODS}
+            className="text-xs text-brand-700 hover:text-brand-900 underline underline-offset-4 decoration-brand-300 hover:decoration-brand-700 transition-colors cursor-pointer disabled:text-neutral-400 disabled:no-underline disabled:cursor-not-allowed"
+            type="button"
+          >
+            {t('formFields.addPeriod')}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

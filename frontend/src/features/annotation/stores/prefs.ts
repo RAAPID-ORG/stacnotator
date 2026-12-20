@@ -44,9 +44,12 @@ interface PrefsState {
   /** How the user redrew or copied a campaign's visualizations, by visualization id. */
   visualizationEdits: Record<number, VisualizationEdit>;
   timeseriesChart: TimeseriesChartOptions;
+  /** Dates marked on a time series chart land on the imagery's own dates. */
+  snapMarks: boolean;
 
   setPreloadTier: (tier: PreloadTier) => void;
   setTimeseriesChart: (patch: Partial<TimeseriesChartOptions>) => void;
+  setSnapMarks: (snap: boolean) => void;
   setSkipConfirmDisabled: (disabled: boolean) => void;
   /** `null` clears the star for that source. */
   setPinnedStart: (sourceId: number, collectionId: number | null) => void;
@@ -77,10 +80,12 @@ export const usePrefsStore = create<PrefsState>()(
       customMapOverrides: {},
       visualizationEdits: {},
       timeseriesChart: DEFAULT_TIMESERIES_CHART,
+      snapMarks: true,
 
       setPreloadTier: (preloadTier) => set({ preloadTier }),
       setTimeseriesChart: (patch) =>
         set((s) => ({ timeseriesChart: { ...s.timeseriesChart, ...patch } })),
+      setSnapMarks: (snapMarks) => set({ snapMarks }),
       setSkipConfirmDisabled: (skipConfirmDisabled) => set({ skipConfirmDisabled }),
 
       setPinnedStart: (sourceId, collectionId) =>
