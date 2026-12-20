@@ -174,12 +174,14 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 ### Custom Forms
 
 - Optional per-campaign form fields configured at creation, answered per annotation alongside the label
-- Field types: category, multi category, number (int/float, optional min/max/step, slider rendering), short/long text, date, date range
+- Field types: category, multi category, number (int/float, optional min/max/step, slider rendering), short/long text, date, date range, timeline
 - Each field has a title, optional description (shown on hover of a "?" icon), and a required flag
 - Required fields block submission while a label is selected; skipping stays ungated
 - Hotkeys: Tab/Shift+Tab cycle fields, number keys toggle options or focus the active input, Esc leaves the field
 - Explore reveals the fields only after a geometry is drawn: the label list is replaced by the questions catalog for that shape, committed by drawing the next shape, Enter, or the Save button; Esc or the x close the draft, committing it when all required fields are answered and discarding it otherwise. Campaigns without fields keep the instant-save draw. Edit mode can change an annotation's answers and its label (same geometry type)
-- Export adds one column per field (`stacnotator_field_<slug>`); multi category values join into one cell; GeoJSON export carries raw values for lossless re-import
+- A **timeline** field holds dates and periods along time, each given one of the field's options. Either the annotator marks them (green-up, peak, harvest; the segments of a disturbance history), or the campaign fixes the periods (2020, 2021, 2022) and each takes one answer; a required timeline with fixed periods needs every period answered. Once answered, a field's saved periods cannot be removed or redated
+- In the controls a timeline is one summary line ("3 marked", "2 of 3 periods answered") that opens to edit by hand; it is answered in its lane above the time series (see Time Series), and starts open in a campaign without a chart
+- Export adds one column per field (`stacnotator_field_<slug>`); multi category values join into one cell; a timeline is written as `start/end: Option; date: Option`; GeoJSON export carries raw values for lossless re-import
 
 ### Navigation
 
@@ -205,6 +207,8 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 
 ## Time Series
 
+- **Dated questions are answered on the chart.** Every date, date range and timeline field of the form gets a lane above the plot, on the plot's own time axis. Click in a date lane to set its date; drag in a date range lane to set the period; in a timeline lane drag a period or click a date and pick its option from the menu, click a mark to change its option or remove it, and drag a mark's edges to adjust it. A timeline with fixed periods shows them as cells that each take one option. The lanes and the form in the controls show the same answers, so either can be used
+- Marks snap to the dates of the imagery nearest the pointer (**Snap marks to imagery** in the chart options, on by default), and the imagery moves to where a mark was placed. Pointing at a mark shows its span on the plot. The lanes sit beside the plot, so clicking, panning and zooming the chart work as before. In Explore the lanes answer for the shape being drafted or edited
 - Three sources via Google Earth Engine: Sentinel-2 (10 m, CloudScore+ and SCL masking), Landsat 5/7/8/9 merged into one 30 m record back to 1984 (QA_PIXEL masking), and MODIS MOD09Q1 (250 m, 8-day)
 - Eight spectral indices, each scoped to the sources carrying the bands it needs: NDVI, EVI2, GCVI, NDMI, TCW (tasseled cap wetness, Crist 1985), NBR, MNDWI, and NDRE (Sentinel-2 only, red edge). Every choice carries a hover showing the exact formula, rendered from the callable that computes it so the two cannot disagree
 - Custom indices: "+ Custom index..." in a series' index dropdown defines one inline, a name, a formula over the bands its source offers (Sentinel-2: `blue green red rededge1 rededge2 rededge3 nir nir08 swir1 swir2`; Landsat 5-9: `blue green red nir swir1 swir2`; MODIS: `red nir`) with `+ - * / **` and `sqrt abs log exp min max`, and the chart range. The formula is stored on the series, parsed against a whitelist and never run as code, and is per-pixel arithmetic only, so it costs Earth Engine what a built-in index does. It is previewed as you type, and formulas a campaign already uses on a source are offered again there
