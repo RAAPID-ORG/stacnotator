@@ -13,6 +13,7 @@ import {
   makeViz,
 } from '~/features/annotation/testing/fixtures';
 import { TilePreloader } from '../../map/preloader';
+import { usePrefsStore } from '../../stores/prefs';
 import { useImageryStore } from '../../stores/imagery';
 import { useCampaignStore } from '../../stores/campaign';
 import {
@@ -277,6 +278,15 @@ describe('usePreloading upcoming centres', () => {
       'preload-t0-c200-s0',
     ]);
     expect(enqueueMany.mock.lastCall?.[0].map((job) => job.zoom)).toEqual([12, 12, 12]);
+
+    // 100 is hidden and switched off; 200 has a window and 300 is where tasks
+    // land, so switching those off changes nothing.
+    act(() => usePrefsStore.setState({ preloadSkipped: [100, 200, 300] }));
+    expect(enqueueMany.mock.lastCall?.[0].map((job) => job.groupId)).toEqual([
+      'preload-t0-c300-s0',
+      'preload-t0-c200-s0',
+    ]);
+    act(() => usePrefsStore.setState({ preloadSkipped: [] }));
     unmount();
   });
 
