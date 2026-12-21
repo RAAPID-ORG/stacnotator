@@ -10,21 +10,17 @@ import {
 } from '~/features/campaigns/utils/formFields';
 import { DateField, Input, Select, Switch } from '~/shared/ui/forms';
 
-const FIELD_TYPES = [
-  'category',
-  'multicategory',
-  'number',
-  'text',
-  'date',
-  'daterange',
-  'timeline',
-] as const;
+/** The form's questions come in two kinds, set up apart: those answered in the
+ *  controls, and those answered with dates, which also get a lane on the time
+ *  series. A field keeps to its kind; its type changes within it. */
+const PLAIN_TYPES = ['category', 'multicategory', 'number', 'text'] as const;
+const DATED_TYPES = ['timeline', 'date', 'daterange'] as const;
 
-type FieldType = (typeof FIELD_TYPES)[number];
+type FieldType = (typeof PLAIN_TYPES)[number] | (typeof DATED_TYPES)[number];
+type FieldTypes = readonly FieldType[];
 
-function isFieldType(value: string): value is FieldType {
-  return FIELD_TYPES.some((type) => type === value);
-}
+const typesOf = (type: FieldType): FieldTypes =>
+  DATED_TYPES.some((dated) => dated === type) ? DATED_TYPES : PLAIN_TYPES;
 
 type FieldBase = Pick<FormField, 'id' | 'title' | 'description' | 'required'>;
 
@@ -77,15 +73,18 @@ export const FormFieldsEditor = ({
   const { t } = useTranslation('campaigns');
   const titleRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
-  const addField = useCallback(() => {
-    const id = nextDefinitionId([...saved, ...value]);
-    const field = makeField('category', { id, title: '', required: false });
-    onChange([...value, field]);
+  const addField = useCallback(
+    (type: FieldType) => {
+      const id = nextDefinitionId([...saved, ...value]);
+      const field = makeField(type, { id, title: '', required: false });
+      onChange([...value, field]);
 
-    requestAnimationFrame(() => {
-      titleRefs.current.get(id)?.focus();
-    });
-  }, [value, saved, onChange]);
+      requestAnimationFrame(() => {
+        titleRefs.current.get(id)?.focus();
+      });
+    },
+    [value, saved, onChange]
+  );
 
   const replaceField = (next: FormField) => {
     onChange(value.map((f) => (f.id === next.id ? next : f)));
@@ -95,38 +94,52 @@ export const FormFieldsEditor = ({
     onChange(value.filter((f) => f.id !== id));
   };
 
-  return (
+  const group = (types: FieldTypes, addLabel: string) => (
     <div className="space-y-3">
-      {value.map((field) => (
-        <FieldRow
-          key={field.id}
-          field={field}
-          saved={saved.find((f) => f.id === field.id)}
-          answered={answeredFieldIds.includes(field.id)}
-          onChange={replaceField}
-          onRemove={() => removeField(field.id)}
-          titleInputRef={(el) => {
-            if (el) titleRefs.current.set(field.id, el);
-            else titleRefs.current.delete(field.id);
-          }}
-        />
-      ))}
+      {value
+        .filter((field) => typesOf(field.type) === types)
+        .map((field) => (
+          <FieldRow
+            key={field.id}
+            field={field}
+            saved={saved.find((f) => f.id === field.id)}
+            answered={answeredFieldIds.includes(field.id)}
+            onChange={replaceField}
+            onRemove={() => removeField(field.id)}
+            titleInputRef={(el) => {
+              if (el) titleRefs.current.set(field.id, el);
+              else titleRefs.current.delete(field.id);
+            }}
+          />
+        ))}
+      <button
+        onClick={() => addField(types[0])}
+        disabled={value.length >= MAX_FIELDS}
+        className="text-sm text-brand-700 hover:text-brand-900 underline underline-offset-4 decoration-brand-300 hover:decoration-brand-700 transition-colors cursor-pointer disabled:text-neutral-400 disabled:no-underline disabled:cursor-not-allowed"
+        type="button"
+      >
+        {addLabel}
+      </button>
+    </div>
+  );
 
-      <div className="space-y-1">
-        <button
-          onClick={addField}
-          disabled={value.length >= MAX_FIELDS}
-          className="text-sm text-brand-700 hover:text-brand-900 underline underline-offset-4 decoration-brand-300 hover:decoration-brand-700 transition-colors cursor-pointer disabled:text-neutral-400 disabled:no-underline disabled:cursor-not-allowed"
-          type="button"
-        >
-          {t('formFields.addField')}
-        </button>
-        {value.length >= MAX_FIELDS && (
-          <p className="text-xs text-neutral-400 italic">
-            {t('formFields.maxFields', { max: MAX_FIELDS })}
-          </p>
-        )}
-      </div>
+  return (
+    <div className="space-y-5">
+      {group(PLAIN_TYPES, t('formFields.addField'))}
+      <section data-dated-fields className="space-y-3 border-t border-neutral-200 pt-4">
+        <div>
+          <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
+            {t('formFields.dated.title')}
+          </h3>
+          <p className="section-description">{t('formFields.dated.description')}</p>
+        </div>
+        {group(DATED_TYPES, t('formFields.dated.add'))}
+      </section>
+      {value.length >= MAX_FIELDS && (
+        <p className="text-xs text-neutral-400 italic">
+          {t('formFields.maxFields', { max: MAX_FIELDS })}
+        </p>
+      )}
     </div>
   );
 };
@@ -147,6 +160,7 @@ const FieldRow = ({
   titleInputRef: (el: HTMLInputElement | null) => void;
 }) => {
   const { t } = useTranslation('campaigns');
+  const types = typesOf(field.type);
   const changeType = (type: FieldType) => {
     if (field.type === type) return;
     onChange(
@@ -181,11 +195,11 @@ const FieldRow = ({
                 value={field.type}
                 disabled={answered}
                 onChange={(e) => {
-                  const next = e.target.value;
-                  if (isFieldType(next)) changeType(next);
+                  const next = types.find((type) => type === e.target.value);
+                  if (next) changeType(next);
                 }}
               >
-                {FIELD_TYPES.map((type) => (
+                {types.map((type) => (
                   <option key={type} value={type}>
                     {t(`formFields.types.${type}`)}
                   </option>

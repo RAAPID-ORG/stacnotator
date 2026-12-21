@@ -511,7 +511,12 @@
     "periodEnd": "Fin del periodo",
     "periodName": "Nombre (opcional)",
     "addPeriod": "Añadir periodo",
-    "removePeriod": "Quitar periodo"
+    "removePeriod": "Quitar periodo",
+    "dated": {
+      "title": "Preguntas con fecha",
+      "description": "Preguntas que se responden con fechas y periodos. Cada una tiene un carril debajo de la serie temporal, donde quien anota marca la respuesta sobre la curva; sin serie temporal se responden en los controles. Usa una línea de tiempo para eventos y fases con una etiqueta cada uno, o para una respuesta por periodo fijo.",
+      "add": "+ Añadir pregunta con fecha"
+    }
   },
   "sampling": {
     "title": "Generar tareas mediante muestreo",

@@ -481,7 +481,12 @@
     "periodEnd": "Period end",
     "periodName": "Name (optional)",
     "addPeriod": "Add period",
-    "removePeriod": "Remove period"
+    "removePeriod": "Remove period",
+    "dated": {
+      "title": "Dated questions",
+      "description": "Questions answered with dates and periods. Each gets a lane under the time series chart, where annotators mark the answer on the curve; without a time series they are answered in the controls. Use a timeline for events and phases with a label each, or for one answer per fixed period.",
+      "add": "+ Add dated question"
+    }
   },
   "sampling": {
     "title": "Generate Tasks via Sampling",
