@@ -228,6 +228,7 @@
     "snapTitle": "Where a marked date lands: on the dates of the nearest imagery, on the nearest observation of the chart, or on any day.",
     "activate": "Select {{name}}: Shift+click or Shift+drag on the chart then answers it (N / Shift+N steps through the lanes)",
     "hintDate": "Shift+click the date",
+    "hintRange": "Shift+drag the period",
     "hintPeriod": "Shift+drag a period, or Shift+click a date",
     "snapImagery": "Imagery",
     "snapPoints": "Points",

@@ -110,6 +110,13 @@ test.describe('Answering dated questions over the time series', () => {
     const inputs = page.locator('[data-form-field-id="2"] input');
     await expect(inputs.nth(0)).toHaveValue(SLICE_2024_01.start_date);
     await expect(inputs.nth(1)).toHaveValue(SLICE_2024_06.end_date);
+
+    // A date range is never a single date: with nothing to snap to, a click
+    // leaves the answer as it was.
+    await turnSnappingOff(page);
+    await dragPlot(page, 0.5);
+    await expect(inputs.nth(0)).toHaveValue(SLICE_2024_01.start_date);
+    await expect(inputs.nth(1)).toHaveValue(SLICE_2024_06.end_date);
   });
 
   test('a click marks one date even where a drag would snap to a whole slice', async ({

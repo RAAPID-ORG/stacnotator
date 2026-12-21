@@ -230,6 +230,7 @@
     "snapTitle": "Dónde cae una fecha marcada: en las fechas de las imágenes más cercanas, en la observación más cercana del gráfico o en cualquier día.",
     "activate": "Selecciona {{name}}: Mayús+clic o Mayús+arrastrar sobre el gráfico la responde (N / Mayús+N recorre los carriles)",
     "hintDate": "Mayús+clic en la fecha",
+    "hintRange": "Mayús+arrastra el periodo",
     "hintPeriod": "Mayús+arrastra un periodo, o Mayús+clic en una fecha",
     "snapImagery": "Imágenes",
     "snapPoints": "Puntos",

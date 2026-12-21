@@ -43,6 +43,12 @@ export interface Guide extends DaySpan {
   strong?: boolean;
 }
 
+const HINTS = {
+  date: 'timeLanes.hintDate',
+  daterange: 'timeLanes.hintRange',
+  timeline: 'timeLanes.hintPeriod',
+} as const;
+
 /** The height of one row of marks in a lane. */
 const ROW = 14;
 const UNANSWERED = '#737373';
@@ -87,8 +93,11 @@ function dragSpan(
 ): DaySpan {
   const dayAt = (time: number, edge: 'start' | 'end') =>
     snapTo?.(time)?.[edge] ?? isoDay(nearestDay(time));
-  // A click places one date, whatever it snaps to; only a drag spans a period.
-  const placesOneDate = drag.lane.field.type === 'date' || (!drag.mark && !drag.moved);
+  // On a timeline a click places one date, whatever it snaps to, and only a
+  // drag spans a period. A date range is never one date: a click takes the
+  // days it snaps to.
+  const { type } = drag.lane.field;
+  const placesOneDate = type === 'date' || (type === 'timeline' && !drag.mark && !drag.moved);
   if (placesOneDate) {
     const day = drag.fixed ?? dayAt(drag.current, 'start');
     return { start: day, end: day };
@@ -241,6 +250,7 @@ export function TimeLanes({
     const span = dragSpan(drag, snapTo);
     const clicked = !mark && !drag.moved ? editableAt(axisX(e)) : null;
     setDrag(null);
+    if (lane.field.type === 'daterange' && span.start === span.end) return;
     if (clicked) choose(e, lane, clicked, activeMarks.find((m) => sameSpan(m, clicked)) ?? null);
     else if (mark) onChange(changeMark(values, mark, span));
     else if (lane.kinds.length === 1)
@@ -458,7 +468,7 @@ export function TimeLanes({
             )}
             {active && !active.periods && activeMarks.length === 0 && !drag && !choice && (
               <span className="absolute bottom-0.5 left-1/2 max-w-full -translate-x-1/2 truncate rounded bg-white/85 px-1 text-[9px] text-neutral-500">
-                {t(active.field.type === 'date' ? 'timeLanes.hintDate' : 'timeLanes.hintPeriod')}
+                {t(HINTS[active.field.type])}
               </span>
             )}
           </div>
