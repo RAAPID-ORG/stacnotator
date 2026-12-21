@@ -48,6 +48,20 @@ const option = (page: Page, name: string) => page.getByRole('menuitemradio', { n
 const mainSliceBtn = (page: Page) =>
   page.locator('[data-tour="map-controls"] button[title^="Select time slice"]');
 
+/** Press at one fraction of the plot's width and release at another. */
+async function dragPlot(page: Page, from: number, to = from, shift = false): Promise<void> {
+  const box = await page.locator('[data-time-plot] canvas').boundingBox();
+  if (!box) throw new Error('the chart has not laid out');
+  // Inside the plot area, clear of the axes around it.
+  const [left, width, y] = [box.x + 60, box.width - 80, box.y + box.height * 0.4];
+  if (shift) await page.keyboard.down('Shift');
+  await page.mouse.move(left + width * from, y);
+  await page.mouse.down();
+  await page.mouse.move(left + width * to, y, { steps: 4 });
+  await page.mouse.up();
+  if (shift) await page.keyboard.up('Shift');
+}
+
 /** Press at one fraction of a lane's width and release at another. */
 async function dragLane(page: Page, title: string, from: number, to = from): Promise<void> {
   const track = lane(page, title).locator('[data-time-lane-track]');
@@ -63,7 +77,7 @@ async function dragLane(page: Page, title: string, from: number, to = from): Pro
 
 async function turnSnappingOff(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Chart options' }).click();
-  await page.getByRole('switch', { name: 'Snap marks to imagery' }).click();
+  await page.getByRole('radio', { name: 'Off' }).click();
   await page.getByRole('button', { name: 'Chart options' }).click();
 }
 
@@ -154,5 +168,42 @@ test.describe('Answering dated questions over the time series', () => {
       { start: H1.start, end: H1.end, option: 1 },
       { start: H2.start, end: H2.end, option: 2 },
     ]);
+  });
+
+  test('the active lane is drawn on the plot, Shift leaves the drag to the chart, and Esc hands the plot back', async ({
+    annotationPage: page,
+  }) => {
+    await loadWithFields(page, [HARVEST, SEASON]);
+    const season = page.locator('[data-form-field-id="2"] input').first();
+
+    await lane(page, 'Season').getByRole('button', { name: 'Season', exact: true }).click();
+    await dragPlot(page, 0.2, 0.5, true);
+    await expect(season).toHaveValue('');
+
+    await dragPlot(page, 0.1, 0.7);
+    await expect(season).toHaveValue(SLICE_2024_01.start_date);
+
+    await page.keyboard.press('Escape');
+    await expect(
+      lane(page, 'Season').getByRole('button', { name: 'Season', exact: true })
+    ).toHaveAttribute('aria-pressed', 'false');
+    await dragPlot(page, 0.9);
+    await expect(season).toHaveValue(SLICE_2024_01.start_date);
+  });
+
+  test('dated questions can be left out of the controls and are still submitted', async ({
+    annotationPage: page,
+  }) => {
+    await loadWithFields(page, [HARVEST]);
+    await page.getByRole('button', { name: 'Chart options' }).click();
+    await page.getByRole('switch', { name: 'Hide dated questions in controls' }).click();
+    await page.getByRole('button', { name: 'Chart options' }).click();
+    await expect(page.locator('[data-form-field-id="1"]')).toHaveCount(0);
+
+    await dragLane(page, 'Harvest', 0.7);
+    await page.locator('[data-label-id="1"]').first().click();
+    const saved = page.waitForRequest(/\/annotate$/);
+    await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    expect((await saved).postDataJSON().form_values['1']).toBe(SLICE_2024_06.start_date);
   });
 });

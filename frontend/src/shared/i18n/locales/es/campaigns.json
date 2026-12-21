@@ -495,7 +495,7 @@
     "removeField": "Eliminar campo",
     "optionName": "Nombre de la opción",
     "removeOption": "Eliminar opción",
-    "timelineHelp": "Quien anota marca fechas y periodos en un carril encima de la serie temporal y asigna a cada uno una de estas opciones.",
+    "timelineHelp": "Quien anota marca fechas y periodos en un carril debajo de la serie temporal y asigna a cada uno una de estas opciones.",
     "addOption": "+ Añadir opción",
     "maxOptions": "Se alcanzó el máximo de {{max}} opciones.",
     "float": "Decimal",

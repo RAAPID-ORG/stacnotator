@@ -29,6 +29,8 @@ export const DEFAULT_TIMESERIES_CHART: TimeseriesChartOptions = {
   smoothing: { window: 7, order: 3 },
 };
 
+export type SnapMarks = 'imagery' | 'points' | 'off';
+
 interface PrefsState {
   preloadTier: PreloadTier;
   /** Whether Skip may proceed without asking. */
@@ -44,12 +46,16 @@ interface PrefsState {
   /** How the user redrew or copied a campaign's visualizations, by visualization id. */
   visualizationEdits: Record<number, VisualizationEdit>;
   timeseriesChart: TimeseriesChartOptions;
-  /** Dates marked on a time series chart land on the imagery's own dates. */
-  snapMarks: boolean;
+  /** What a date marked on a time series lands on: the dates of the imagery,
+   *  the chart's own observations, or any day. */
+  snapMarks: SnapMarks;
+  /** Leave the form's dated questions to their lanes on the time series. */
+  hideDatedFields: boolean;
 
   setPreloadTier: (tier: PreloadTier) => void;
   setTimeseriesChart: (patch: Partial<TimeseriesChartOptions>) => void;
-  setSnapMarks: (snap: boolean) => void;
+  setSnapMarks: (snap: SnapMarks) => void;
+  setHideDatedFields: (hide: boolean) => void;
   setSkipConfirmDisabled: (disabled: boolean) => void;
   /** `null` clears the star for that source. */
   setPinnedStart: (sourceId: number, collectionId: number | null) => void;
@@ -80,12 +86,14 @@ export const usePrefsStore = create<PrefsState>()(
       customMapOverrides: {},
       visualizationEdits: {},
       timeseriesChart: DEFAULT_TIMESERIES_CHART,
-      snapMarks: true,
+      snapMarks: 'imagery',
+      hideDatedFields: false,
 
       setPreloadTier: (preloadTier) => set({ preloadTier }),
       setTimeseriesChart: (patch) =>
         set((s) => ({ timeseriesChart: { ...s.timeseriesChart, ...patch } })),
       setSnapMarks: (snapMarks) => set({ snapMarks }),
+      setHideDatedFields: (hideDatedFields) => set({ hideDatedFields }),
       setSkipConfirmDisabled: (skipConfirmDisabled) => set({ skipConfirmDisabled }),
 
       setPinnedStart: (sourceId, collectionId) =>

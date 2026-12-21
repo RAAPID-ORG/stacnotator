@@ -21,8 +21,8 @@ import { nearestSlice } from '../../campaign/imageryNav';
 import { probeColor } from '../../map/compose';
 import { useImageryStore } from '../../stores/imagery';
 import { useFormAnswers, useWorkStore } from '../../stores/work';
-import { dayTime, markLanes } from '../../campaign/timeMarks';
-import { TimeLanes, type Guide, type SnapTo } from './TimeLanes';
+import { isoDay, markLanes } from '../../campaign/timeMarks';
+import { TimeLanes, type SnapTo } from './TimeLanes';
 import type { TimeSeriesData } from './cache';
 import type { TimeseriesLocation } from '../../campaign/probes';
 import {
@@ -34,7 +34,6 @@ import {
   axisIdFor,
   frameOf,
   sameFrame,
-  xAtTime,
   referenceLinePlugin,
   type ChartFrame,
   seriesAxes,
@@ -103,7 +102,11 @@ export function Chart({ series, points }: ChartProps) {
   const fields = useCampaign().settings.form_fields;
   const answers = useFormAnswers();
   const lanes = useMemo(() => markLanes(fields), [fields]);
-  const [guide, setGuide] = useState<Guide | null>(null);
+  const markLane = useWorkStore((s) => s.markLane);
+  const setMarkLane = useWorkStore((s) => s.setMarkLane);
+  // While a lane is active a press on the plot answers it instead of
+  // navigating, and panning moves to Shift.
+  const marking = answers.setValues !== null && lanes.some((lane) => lane.field.id === markLane);
   const snapMarks = usePrefsStore((s) => s.snapMarks);
 
   const toggleDataset = useCallback((index: number) => {
@@ -243,7 +246,17 @@ export function Chart({ series, points }: ChartProps) {
   );
 
   const snapTo = useMemo<SnapTo | undefined>(() => {
-    if (!snapMarks || catalog.sources.size === 0) return undefined;
+    if (snapMarks === 'points') {
+      const times = chartData.datasets.flatMap((dataset) =>
+        dataset.hidden ? [] : dataset.data.map((sample) => sample.x)
+      );
+      return (time) => {
+        if (times.length === 0) return null;
+        const nearest = times.reduce((a, b) => (Math.abs(b - time) < Math.abs(a - time) ? b : a));
+        return { start: isoDay(nearest), end: isoDay(nearest) };
+      };
+    }
+    if (snapMarks !== 'imagery' || catalog.sources.size === 0) return undefined;
     return (time) => {
       const address = sliceNear(time);
       const slice =
@@ -251,11 +264,11 @@ export function Chart({ series, points }: ChartProps) {
       if (!slice?.start_date || !slice.end_date) return null;
       return { start: slice.start_date.slice(0, 10), end: slice.end_date.slice(0, 10) };
     };
-  }, [snapMarks, catalog, sliceNear]);
+  }, [snapMarks, catalog, sliceNear, chartData]);
 
   const handleChartClick = useCallback(
     (event: ChartEvent, elements: ActiveElement[], chart: ChartJS<'line'>) => {
-      if (!chartData.bounds || event.x == null) return;
+      if (marking || !chartData.bounds || event.x == null) return;
       const hit = elements[0];
       const clickedTime = hit
         ? chartData.datasets[hit.datasetIndex].data[hit.index].x
@@ -263,7 +276,7 @@ export function Chart({ series, points }: ChartProps) {
       if (clickedTime == null || !Number.isFinite(clickedTime)) return;
       visit(clickedTime, hit ? series[hit.datasetIndex % series.length].data_source : undefined);
     },
-    [chartData, series, visit]
+    [chartData, series, marking, visit]
   );
 
   const handleResetZoom = useCallback(() => chartRef.current?.resetZoom(), []);
@@ -283,8 +296,11 @@ export function Chart({ series, points }: ChartProps) {
       onHover: (event) => {
         const target = event.native?.target as HTMLElement | undefined;
         if (target)
-          target.style.cursor =
-            chartData.bounds && catalog.sources.size > 0 ? 'pointer' : 'default';
+          target.style.cursor = marking
+            ? 'crosshair'
+            : chartData.bounds && catalog.sources.size > 0
+              ? 'pointer'
+              : 'default';
       },
       animation: { duration: 400, easing: 'easeInOutQuart' },
       plugins: {
@@ -300,7 +316,12 @@ export function Chart({ series, points }: ChartProps) {
         },
         zoom: {
           limits: { x: { ...chartData.bounds, minRange: 60_000 } },
-          pan: { enabled: true, mode: 'x', onPanComplete: handleZoomOrPanComplete },
+          pan: {
+            enabled: true,
+            mode: 'x',
+            modifierKey: marking ? 'shift' : undefined,
+            onPanComplete: handleZoomOrPanComplete,
+          },
           zoom: {
             wheel: { enabled: true, modifierKey: 'ctrl', speed: 0.15 },
             mode: 'x',
@@ -368,7 +389,7 @@ export function Chart({ series, points }: ChartProps) {
         line: { borderWidth: 1.5 },
       },
     };
-  }, [handleChartClick, catalog, chartData, handleZoomOrPanComplete, axes, axisColor]);
+  }, [handleChartClick, catalog, chartData, handleZoomOrPanComplete, axes, axisColor, marking]);
 
   // Create the chart.js instance once; destroy it on unmount.
   useEffect(() => {
@@ -475,35 +496,15 @@ export function Chart({ series, points }: ChartProps) {
       <TimeLanes
         frame={frame}
         lanes={lanes}
+        activeId={markLane}
+        onActivate={setMarkLane}
         values={answers.values}
         onChange={answers.setValues}
         snapTo={snapTo}
         onVisit={visit}
-        onGuide={setGuide}
-      />
-
-      <div className="relative flex-1 min-h-16 w-full">
+      >
         <canvas ref={canvasRef} />
-        {frame && guide && (
-          <div
-            className="pointer-events-none absolute overflow-hidden"
-            style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
-          >
-            <span
-              className="absolute inset-y-0 border-x"
-              style={{
-                left: xAtTime(frame, dayTime(guide.start)),
-                width: Math.max(
-                  xAtTime(frame, dayTime(guide.end)) - xAtTime(frame, dayTime(guide.start)),
-                  1
-                ),
-                borderColor: guide.color,
-                backgroundColor: `${guide.color}1a`,
-              }}
-            />
-          </div>
-        )}
-      </div>
+      </TimeLanes>
     </div>
   );
 }

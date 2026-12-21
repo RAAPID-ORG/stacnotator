@@ -465,7 +465,7 @@
     "removeField": "Remove field",
     "optionName": "Option name",
     "removeOption": "Remove option",
-    "timelineHelp": "Annotators mark dates and periods in a lane above the time series chart, and give each one of these options.",
+    "timelineHelp": "Annotators mark dates and periods in a lane below the time series chart, and give each one of these options.",
     "addOption": "+ Add option",
     "maxOptions": "Maximum of {{max}} options reached.",
     "float": "Float",

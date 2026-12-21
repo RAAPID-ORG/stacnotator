@@ -175,6 +175,11 @@ interface WorkState {
   setSliceNotes: (notes: SliceNotes) => void;
   openSliceComment: (address: SliceAddress) => void;
   closeSliceComment: () => void;
+  /** The form field a click or drag on a time series plot answers, or null
+   *  while the plot only navigates. Kept across tasks: answering the same
+   *  question on one task after another is the usual run of work. */
+  markLane: number | null;
+  setMarkLane: (fieldId: number | null) => void;
   setEditFormValues: (values: FormValues) => void;
   /** Store one slice's note. Saves straight away while an annotation is open
    *  for editing - it has nothing else pending to ride along with - and drafts
@@ -467,6 +472,8 @@ export const useWorkStore = create<WorkState>((set, get) => {
     setSliceNotes: (sliceNotes) => set({ sliceNotes }),
     openSliceComment: (commenting) => set({ commenting }),
     closeSliceComment: () => set({ commenting: null }),
+    markLane: null,
+    setMarkLane: (markLane) => set({ markLane }),
     setEditFormValues: (formValues) =>
       set((s) => (s.edit ? { edit: { ...s.edit, formValues } } : {})),
     beginSelection: () => {

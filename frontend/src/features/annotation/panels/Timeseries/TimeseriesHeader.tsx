@@ -24,6 +24,8 @@ export function TimeseriesHeader() {
   const setChartOptions = usePrefsStore((s) => s.setTimeseriesChart);
   const snapMarks = usePrefsStore((s) => s.snapMarks);
   const setSnapMarks = usePrefsStore((s) => s.setSnapMarks);
+  const hideDatedFields = usePrefsStore((s) => s.hideDatedFields);
+  const setHideDatedFields = usePrefsStore((s) => s.setHideDatedFields);
   const marksDates = markLanes(useCampaign().settings.form_fields).length > 0;
 
   const [infoOpen, setInfoOpen] = useState(false);
@@ -85,8 +87,16 @@ export function TimeseriesHeader() {
           onSmoothingChange={(smoothing) => setChartOptions({ smoothing })}
           showDots={showDots}
           onShowDotsChange={(showDots) => setChartOptions({ showDots })}
-          snapMarks={marksDates ? snapMarks : undefined}
-          onSnapMarksChange={setSnapMarks}
+          dated={
+            marksDates
+              ? {
+                  snapMarks,
+                  onSnapMarksChange: setSnapMarks,
+                  hideDatedFields,
+                  onHideDatedFieldsChange: setHideDatedFields,
+                }
+              : undefined
+          }
         />
       )}
 

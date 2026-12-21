@@ -16,6 +16,7 @@ import {
   type TimeMark,
 } from '../campaign/timeMarks';
 import { useCampaignStore } from '../stores/campaign';
+import { usePrefsStore } from '../stores/prefs';
 import { scrollableParent } from '~/shared/utils/scroll';
 import { chipGridStyle } from './chipGrid';
 import type { FormField } from '../campaign/annotation';
@@ -598,23 +599,30 @@ export function FormFields({
   activeFieldIndex,
   disabled = false,
 }: FormFieldsProps) {
+  // Dated questions have lanes on the time series, so a campaign with one can
+  // leave them out of the form.
+  const hideDated = usePrefsStore((s) => s.hideDatedFields);
+  const onChart = useCampaignStore((s) => (s.campaign?.time_series.length ?? 0) > 0);
+  const lanes = hideDated && onChart ? markLanes(fields) : [];
   if (fields.length === 0) return null;
 
   return (
     <>
-      {fields.map((field, index) => (
-        <div
-          key={field.id}
-          data-form-field-id={field.id}
-          tabIndex={-1}
-          className={`flex flex-col gap-1.5 p-3 border-r border-b border-neutral-100 flex-1 basis-40 min-w-0 focus:outline-none ${
-            activeFieldIndex === index ? activeGroupClass : ''
-          }`}
-        >
-          <FieldHeader field={field} active={activeFieldIndex === index} />
-          <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
-        </div>
-      ))}
+      {fields.map((field, index) =>
+        lanes.some((lane) => lane.field === field) ? null : (
+          <div
+            key={field.id}
+            data-form-field-id={field.id}
+            tabIndex={-1}
+            className={`flex flex-col gap-1.5 p-3 border-r border-b border-neutral-100 flex-1 basis-40 min-w-0 focus:outline-none ${
+              activeFieldIndex === index ? activeGroupClass : ''
+            }`}
+          >
+            <FieldHeader field={field} active={activeFieldIndex === index} />
+            <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
+          </div>
+        )
+      )}
     </>
   );
 }

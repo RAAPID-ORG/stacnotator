@@ -784,6 +784,13 @@ export function pageKeymap(): Binding[] {
         ? drawTaskBindings()
         : taskBindings();
   return [
+    {
+      key: 'escape',
+      help: t('keymap.stopMarking'),
+      group: 'form',
+      when: () => useWorkStore.getState().markLane !== null && !typingInForm(),
+      run: () => useWorkStore.getState().setMarkLane(null),
+    },
     ...(workMode === 'explore' ? historyBindings() : []),
     ...tag(editing, 'edit'),
     ...tag(formFieldBindings(), 'form'),

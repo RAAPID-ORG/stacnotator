@@ -220,16 +220,25 @@
     "slice": "Corte {{n}}"
   },
   "timeLanes": {
-    "clickDate": "haz clic en su fecha",
-    "dragPeriod": "arrastra sobre un periodo o haz clic en una fecha",
+    "clickDate": "click its date",
+    "dragPeriod": "arrastra un periodo o haz clic en una fecha",
     "readOnly": "dibuja o selecciona una forma para responder",
     "answered": "{{done}} de {{total}}",
     "unanswered": "sin responder",
     "clear": "Borrar {{name}}",
     "remove": "Quitar",
     "clearAnswer": "Borrar respuesta",
-    "snap": "Ajustar marcas a las imágenes",
-    "snapTitle": "Las fechas marcadas se ajustan a las fechas de las imágenes más cercanas al puntero. Desactívalo para marcar cualquier día."
+    "snap": "Ajustar marcas a",
+    "snapTitle": "Dónde cae una fecha marcada: en las fechas de las imágenes más cercanas, en la observación más cercana del gráfico o en cualquier día.",
+    "activate": "Responder {{name}} dibujando sobre el gráfico",
+    "hintDate": "Haz clic en la fecha. Mayús+arrastrar desplaza, Esc termina.",
+    "hintPeriod": "Arrastra un periodo o haz clic en una fecha. Mayús+arrastrar desplaza, Esc termina.",
+    "hintPeriods": "Haz clic en un periodo para responderlo. Mayús+arrastrar desplaza, Esc termina.",
+    "snapImagery": "Imágenes",
+    "snapPoints": "Puntos",
+    "snapOff": "No",
+    "hideInControls": "Ocultar preguntas con fecha en los controles",
+    "hideInControlsTitle": "Las fechas, los intervalos y las líneas de tiempo se responden aquí en sus carriles, así que los controles pueden omitirlos."
   },
   "timeseries": {
     "loadFailed": "No se pudieron cargar los datos de la serie temporal",

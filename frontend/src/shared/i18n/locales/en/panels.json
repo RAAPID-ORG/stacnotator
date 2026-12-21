@@ -219,15 +219,24 @@
   },
   "timeLanes": {
     "clickDate": "click its date",
-    "dragPeriod": "drag across a period, or click a date",
+    "dragPeriod": "drag a period, or click a date",
     "readOnly": "draw or select a shape to answer",
     "answered": "{{done}} of {{total}}",
     "unanswered": "not answered",
     "clear": "Clear {{name}}",
     "remove": "Remove",
     "clearAnswer": "Clear answer",
-    "snap": "Snap marks to imagery",
-    "snapTitle": "Marked dates land on the dates of the imagery nearest the pointer. Turn off to mark any day."
+    "snap": "Snap marks to",
+    "snapTitle": "Where a marked date lands: on the dates of the nearest imagery, on the nearest observation of the chart, or on any day.",
+    "activate": "Answer {{name}} by drawing on the chart",
+    "hintDate": "Click the date. Shift+drag pans, Esc stops.",
+    "hintPeriod": "Drag a period or click a date. Shift+drag pans, Esc stops.",
+    "hintPeriods": "Click a period to answer it. Shift+drag pans, Esc stops.",
+    "snapImagery": "Imagery",
+    "snapPoints": "Points",
+    "snapOff": "Off",
+    "hideInControls": "Hide dated questions in controls",
+    "hideInControlsTitle": "Dates, date ranges and timelines are answered in their lanes here, so the controls can leave them out."
   },
   "timeseries": {
     "loadFailed": "Failed to load time series data",

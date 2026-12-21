@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SmoothingOptions } from '../../stores/prefs';
+import { SegmentedControl } from '~/shared/ui/SegmentedControl';
+import type { SmoothingOptions, SnapMarks } from '../../stores/prefs';
 
 interface ToggleRowProps {
   option: string;
@@ -43,8 +44,13 @@ export interface OptionsPopoverProps {
   showDots: boolean;
   onShowDotsChange: (v: boolean) => void;
   /** Left out where the campaign's form has no dates to mark on the chart. */
-  snapMarks?: boolean;
-  onSnapMarksChange: (v: boolean) => void;
+  /** The form's dated questions, when it has any. */
+  dated?: {
+    snapMarks: SnapMarks;
+    onSnapMarksChange: (snap: SnapMarks) => void;
+    hideDatedFields: boolean;
+    onHideDatedFieldsChange: (hide: boolean) => void;
+  };
 }
 
 export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
@@ -58,8 +64,7 @@ export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
       onSmoothingChange,
       showDots,
       onShowDotsChange,
-      snapMarks,
-      onSnapMarksChange,
+      dated,
     },
     ref
   ) {
@@ -137,14 +142,31 @@ export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
           onChange={onShowDotsChange}
         />
 
-        {snapMarks !== undefined && (
-          <ToggleRow
-            option="snap-marks"
-            label={t('timeLanes.snap')}
-            title={t('timeLanes.snapTitle')}
-            checked={snapMarks}
-            onChange={onSnapMarksChange}
-          />
+        {dated && (
+          <div className="space-y-2 border-t border-neutral-100 pt-2">
+            <div className="space-y-1" title={t('timeLanes.snapTitle')}>
+              <span className="text-[10px] text-neutral-700">{t('timeLanes.snap')}</span>
+              <SegmentedControl
+                size="compact"
+                aria-label={t('timeLanes.snap')}
+                data-testid="snap-marks"
+                value={dated.snapMarks}
+                onChange={dated.onSnapMarksChange}
+                segments={[
+                  { value: 'imagery', label: t('timeLanes.snapImagery') },
+                  { value: 'points', label: t('timeLanes.snapPoints') },
+                  { value: 'off', label: t('timeLanes.snapOff') },
+                ]}
+              />
+            </div>
+            <ToggleRow
+              option="hide-dated-fields"
+              label={t('timeLanes.hideInControls')}
+              title={t('timeLanes.hideInControlsTitle')}
+              checked={dated.hideDatedFields}
+              onChange={dated.onHideDatedFieldsChange}
+            />
+          </div>
         )}
       </div>
     );
