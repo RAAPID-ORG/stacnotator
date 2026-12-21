@@ -110,12 +110,12 @@ export interface TimeLanesProps {
  * The form's dated questions, answered where the time series is read. Each
  * field has a lane under the plot, on its time axis, showing what it holds;
  * a narrow panel can list them in a menu instead. Selecting a lane shows its
- * marks over the plot, where a click marks a date and a drag a period. A
- * timeline asks which option a mark is, a click on a mark changes or removes
- * it, and one with fixed periods takes an option per period.
+ * marks over the plot, where a Shift+click marks a date and a Shift+drag a
+ * period. A timeline asks which option a mark is, a Shift+click on a mark
+ * changes or removes it, and one with fixed periods takes an option per period.
  *
- * While a lane is selected the plot's drag belongs to it and Shift hands the
- * pointer back to the chart; with none selected the chart is left as it was.
+ * Without Shift the chart is left as it always is: a click shows imagery and
+ * a drag pans, whether or not a lane is selected.
  */
 export function TimeLanes({
   children,
@@ -132,6 +132,7 @@ export function TimeLanes({
   const [drag, setDrag] = useState<Drag | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [hovered, setHovered] = useState<Guide | null>(null);
+  const shiftHeld = useShiftHeld();
   /** Where the pointer is on the time axis, in pixels, while it is over the plot. */
   const [pointer, setPointer] = useState<number | null>(null);
 
@@ -193,7 +194,7 @@ export function TimeLanes({
 
   const move = (e: ReactPointerEvent<HTMLElement>) => {
     if (!frame) return;
-    if (!drag) return setPointer(active && !e.shiftKey ? axisX(e) : null);
+    if (!drag) return setPointer(active ? axisX(e) : null);
     setDrag({
       ...drag,
       moved: drag.moved || Math.abs(e.clientX - drag.pressedAt) > CLICK_SLACK,
@@ -240,27 +241,28 @@ export function TimeLanes({
     setChoice(null);
   };
 
-  /** The selected lane takes the press; Shift leaves it to the chart. */
+  /** With Shift the selected lane takes the press; without, the chart does. */
   const pressPlot = (e: ReactPointerEvent<HTMLElement>) => {
-    if (active && !active.periods && !e.shiftKey) begin(e, null, edgeNear(axisX(e)));
+    if (active && !active.periods && e.shiftKey) begin(e, null, edgeNear(axisX(e)));
   };
 
-  /** Fixed periods are not drawn: a click on the plot answers the one under it. */
+  /** Fixed periods are not drawn: a Shift+click on the plot answers the one under it. */
   const clickPlot = (e: ReactMouseEvent<HTMLElement>) => {
-    if (!active?.periods || e.shiftKey) return;
+    if (!active?.periods || !e.shiftKey) return;
     const period = editableAt(axisX(e));
     if (period) choose(e, active, period, activeMarks.find((m) => sameSpan(m, period)) ?? null);
   };
 
   /** A timeline's mark has no colour until its option is picked. */
   const placingColor = active?.kinds.length === 1 ? active.kinds[0].color : UNANSWERED;
-  const underPointer = pointer === null ? null : editableAt(pointer);
+  const aiming = shiftHeld || drag !== null;
+  const underPointer = pointer === null || !aiming ? null : editableAt(pointer);
   /** What a click here would mark: the line that stands in for the cursor. */
-  const joined = pointer === null ? null : edgeNear(pointer);
+  const joined = pointer === null || !aiming ? null : edgeNear(pointer);
   const pointerTime = frame && pointer !== null ? timeAtX(frame, pointer) : null;
   const aim = joined
     ? { start: joined, end: joined }
-    : active && pointerTime !== null && !underPointer && !active.periods
+    : active && aiming && pointerTime !== null && !underPointer && !active.periods
       ? dragSpan({ lane: active, anchor: pointerTime, current: pointerTime, fixed: null }, snapTo)
       : null;
   const dated = (span: DaySpan): Guide => ({
@@ -324,8 +326,12 @@ export function TimeLanes({
     <div data-time-lanes className="relative flex min-h-0 flex-1 flex-col select-none">
       <div
         data-time-plot
-        className={`relative min-h-16 w-full flex-1 ${active ? 'touch-none' : ''} ${
-          underPointer && !joined && !drag ? '[&>canvas]:cursor-pointer!' : ''
+        className={`relative min-h-16 w-full flex-1 ${
+          underPointer && !joined && !drag
+            ? '[&>canvas]:cursor-pointer!'
+            : active && aiming
+              ? '[&>canvas]:cursor-default!'
+              : ''
         }`}
         onPointerDown={pressPlot}
         onClick={clickPlot}
@@ -599,6 +605,25 @@ export function TimeLanes({
       )}
     </div>
   );
+}
+
+/** Whether Shift is down, so the plot can show what a Shift+click would mark
+ *  before the pointer moves again. */
+function useShiftHeld(): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => setHeld(e.shiftKey);
+    const release = () => setHeld(false);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', release);
+    };
+  }, []);
+  return held;
 }
 
 function OptionMenu({

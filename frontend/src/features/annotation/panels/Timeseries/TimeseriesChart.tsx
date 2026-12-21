@@ -104,8 +104,8 @@ export function Chart({ series, points }: ChartProps) {
   const lanes = useMemo(() => markLanes(fields), [fields]);
   const markLane = useWorkStore((s) => s.markLane);
   const setMarkLane = useWorkStore((s) => s.setMarkLane);
-  // While a lane is active a press on the plot answers it instead of
-  // navigating, and panning moves to Shift.
+  // With a lane selected, Shift+click and Shift+drag on the plot answer it;
+  // without Shift the chart shows imagery and pans as it always does.
   const marking = answers.setValues !== null && lanes.some((lane) => lane.field.id === markLane);
   const snapMarks = usePrefsStore((s) => s.snapMarks);
   const lanesAsMenu = usePrefsStore((s) => s.lanesAsMenu);
@@ -269,10 +269,9 @@ export function Chart({ series, points }: ChartProps) {
 
   const handleChartClick = useCallback(
     (event: ChartEvent, elements: ActiveElement[], chart: ChartJS<'line'>) => {
-      // While a lane is active a click answers it; Shift leaves the click, like
-      // the drag, to the chart.
+      // With a lane selected, Shift+click answers it instead of showing imagery.
       const shift = event.native instanceof MouseEvent && event.native.shiftKey;
-      if ((marking && !shift) || !chartData.bounds || event.x == null) return;
+      if ((marking && shift) || !chartData.bounds || event.x == null) return;
       const hit = elements[0];
       const clickedTime = hit
         ? chartData.datasets[hit.datasetIndex].data[hit.index].x
@@ -300,11 +299,8 @@ export function Chart({ series, points }: ChartProps) {
       onHover: (event) => {
         const target = event.native?.target as HTMLElement | undefined;
         if (target)
-          target.style.cursor = marking
-            ? 'default'
-            : chartData.bounds && catalog.sources.size > 0
-              ? 'pointer'
-              : 'default';
+          target.style.cursor =
+            chartData.bounds && catalog.sources.size > 0 ? 'pointer' : 'default';
       },
       animation: { duration: 400, easing: 'easeInOutQuart' },
       plugins: {
@@ -323,7 +319,8 @@ export function Chart({ series, points }: ChartProps) {
           pan: {
             enabled: true,
             mode: 'x',
-            modifierKey: marking ? 'shift' : undefined,
+            // With a lane selected, a Shift+drag draws on it instead of panning.
+            onPanStart: ({ event }) => !(marking && (event.srcEvent as MouseEvent).shiftKey),
             onPanComplete: handleZoomOrPanComplete,
           },
           zoom: {

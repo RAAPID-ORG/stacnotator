@@ -37,6 +37,7 @@ export interface TourOverlayProps {
   variant: TourVariant;
   hasTimeseries: boolean;
   hasFormFields: boolean;
+  hasDatedFields: boolean;
   /** Tasks mode with nothing visible under the current filter: the tour widens
    *  it for its duration so the task steps have something to walk through. */
   needsBroaderFilter?: boolean;
@@ -306,6 +307,7 @@ export function TourOverlay({
   variant,
   hasTimeseries,
   hasFormFields,
+  hasDatedFields,
   needsBroaderFilter = false,
   onBroadenFilter,
   onRestoreFilter,
@@ -313,9 +315,9 @@ export function TourOverlay({
 }: TourOverlayProps) {
   const { t, i18n } = useTranslation(['annotation', 'common']);
   const steps = useMemo(
-    () => buildTourSteps(variant, { hasTimeseries, hasFormFields }),
+    () => buildTourSteps(variant, { hasTimeseries, hasFormFields, hasDatedFields }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [variant, hasTimeseries, hasFormFields, i18n.language]
+    [variant, hasTimeseries, hasFormFields, hasDatedFields, i18n.language]
   );
   const [state, setState] = useState<TourState>(INITIAL_TOUR_STATE);
   const [rects, setRects] = useState<DOMRect[]>([]);

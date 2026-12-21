@@ -48,8 +48,9 @@ const option = (page: Page, name: string) => page.getByRole('menuitemradio', { n
 const mainSliceBtn = (page: Page) =>
   page.locator('[data-tour="map-controls"] button[title^="Select time slice"]');
 
-/** Press at one fraction of the plot's width and release at another. */
-async function dragPlot(page: Page, from: number, to = from, shift = false): Promise<void> {
+/** Press at one fraction of the plot's width and release at another. Shift is
+ *  what makes it a mark on the selected lane rather than a click or pan. */
+async function dragPlot(page: Page, from: number, to = from, shift = true): Promise<void> {
   const canvas = page.locator('[data-time-plot] canvas');
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
@@ -64,11 +65,13 @@ async function dragPlot(page: Page, from: number, to = from, shift = false): Pro
   if (shift) await page.keyboard.up('Shift');
 }
 
-/** Click the middle of what the plot shows of a fixed period. */
+/** Shift+click the middle of what the plot shows of a fixed period. */
 async function clickPlotPeriod(page: Page, label: string): Promise<void> {
   const box = await page.locator(`[data-plot-period="${label}"]`).boundingBox();
   if (!box) throw new Error(`no period ${label} on the plot`);
+  await page.keyboard.down('Shift');
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.up('Shift');
 }
 
 async function turnSnappingOff(page: Page): Promise<void> {
@@ -165,10 +168,12 @@ test.describe('Answering dated questions over the time series', () => {
 
     const first = await page.locator('[data-plot-mark="Green-up"]').boundingBox();
     const [x, y] = [first!.x + first!.width + 3, first!.y + first!.height / 2];
+    await page.keyboard.down('Shift');
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 40, y, { steps: 4 });
     await page.mouse.up();
+    await page.keyboard.up('Shift');
     await option(page, 'Peak').click();
 
     await page.locator('[data-label-id="1"]').first().click();
@@ -210,7 +215,7 @@ test.describe('Answering dated questions over the time series', () => {
     ]);
   });
 
-  test('the active lane is drawn on the plot, Shift leaves the drag to the chart, and Esc hands the plot back', async ({
+  test('with a lane selected only Shift draws, and the chart still clicks through to imagery', async ({
     annotationPage: page,
   }) => {
     await loadWithFields(page, [HARVEST, SEASON]);
@@ -222,11 +227,9 @@ test.describe('Answering dated questions over the time series', () => {
     await expect(
       lane(page, 'Season').getByRole('button', { name: 'Season', exact: true })
     ).toHaveAttribute('aria-pressed', 'true');
-    await dragPlot(page, 0.2, 0.5, true);
-    await expect(season).toHaveValue('');
 
-    // A Shift+click still only shows the imagery of that date.
-    await dragPlot(page, 0.9, 0.9, true);
+    // A plain click still only shows the imagery of that date.
+    await dragPlot(page, 0.9, 0.9, false);
     await expect(mainSliceBtn(page)).toContainText(SLICE_2024_06.name);
     await expect(season).toHaveValue('');
 

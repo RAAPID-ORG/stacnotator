@@ -410,6 +410,8 @@
     },
     "mainMapTitle": "Mapa principal",
     "timeseriesTitle": "Gráfico de serie temporal",
+    "timeseriesNavigate": "En el propio gráfico, haz clic en una fecha para ver sus imágenes, arrastra para desplazar y usa Ctrl+rueda para acercar.",
+    "timeseriesMarking": "Esta campaña pide fechas. Cada una de esas preguntas tiene un carril bajo el gráfico: selecciona uno y, con Mayús pulsada, haz clic en una fecha o arrastra un periodo sobre el gráfico para responderla. Mayús+clic en una marca para cambiarla o quitarla.",
     "minimapTitle": "Minimapa",
     "controlsTitle": "Controles de anotación",
     "completeTitle": "Recorrido completado",

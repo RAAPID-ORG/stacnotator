@@ -33,6 +33,15 @@ export function TimeseriesHeader() {
   const setLanesAsMenu = usePrefsStore((s) => s.setLanesAsMenu);
   const marksDates = markLanes(useCampaign().settings.form_fields).length > 0;
 
+  const infoTopics = [
+    'navigate',
+    ...(marksDates ? (['mark'] as const) : []),
+    'dots',
+    'removeCloudy',
+    'smooth',
+    'showDots',
+  ] as const;
+
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoPos, setInfoPos] = useState<{ top: number; left: number } | null>(null);
   const infoBtnRef = useRef<HTMLButtonElement>(null);
@@ -137,7 +146,7 @@ export function TimeseriesHeader() {
               ),
             }}
           >
-            {(['dots', 'removeCloudy', 'smooth', 'showDots'] as const).map((key) => (
+            {infoTopics.map((key) => (
               <p key={key}>
                 <Trans
                   t={t}

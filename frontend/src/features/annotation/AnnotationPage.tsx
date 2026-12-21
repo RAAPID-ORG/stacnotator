@@ -55,6 +55,7 @@ import {
   type LayoutItem,
 } from './canvas/grid';
 import { reviewFilterPatch, type TaskFilter } from './campaign/tasks';
+import { markLanes } from './campaign/timeMarks';
 import { TASK_STATUSES } from '~/shared/utils/taskStatus';
 import {
   applyCameraTarget,
@@ -742,6 +743,7 @@ export function AnnotationPage() {
         variant={workMode}
         hasTimeseries={campaign.time_series.length > 0}
         hasFormFields={campaign.settings.form_fields.length > 0}
+        hasDatedFields={markLanes(campaign.settings.form_fields).length > 0}
         needsBroaderFilter={workMode === 'tasks' && visibleTasks.length === 0}
         onBroadenFilter={() => {
           filterBeforeTour.current = taskFilter;
