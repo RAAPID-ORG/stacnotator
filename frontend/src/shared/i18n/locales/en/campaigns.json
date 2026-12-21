@@ -111,7 +111,9 @@
       "needsTitle": "Field {{id}} needs a title.",
       "needsOption": "\"{{field}}\" needs at least one option.",
       "unnamedOption": "\"{{field}}\" has an option with no name.",
-      "minAboveMax": "\"{{field}}\" has a min greater than its max."
+      "minAboveMax": "\"{{field}}\" has a min greater than its max.",
+      "periodDates": "{{field}}: every period needs a start and an end, in that order",
+      "periodsOverlap": "{{field}}: periods must not overlap"
     }
   },
   "settingsPage": {
@@ -455,13 +457,18 @@
       "number": "Number",
       "text": "Text",
       "date": "Date",
-      "daterange": "Date range"
+      "daterange": "Date range",
+      "timeline": "Timeline"
     },
     "descriptionPlaceholder": "Description (optional)",
     "required": "Required",
     "removeField": "Remove field",
     "optionName": "Option name",
+    "optionShape": "How {{name}} is marked",
+    "optionPeriod": "Period",
+    "optionDate": "Single date",
     "removeOption": "Remove option",
+    "timelineHelp": "Annotators mark dates and periods in a lane below the time series chart, and give each one of these options. An option is marked as a period unless you set it to a single date.",
     "addOption": "+ Add option",
     "maxOptions": "Maximum of {{max}} options reached.",
     "float": "Float",
@@ -470,7 +477,19 @@
     "max": "Max",
     "step": "Step",
     "slider": "Show as slider",
-    "multiline": "Multiline"
+    "multiline": "Multiline",
+    "fixedPeriods": "Fixed periods",
+    "fixedPeriodsHelp": "Annotators give one answer for each of these periods instead of marking their own.",
+    "periodStart": "Period start",
+    "periodEnd": "Period end",
+    "periodName": "Name (optional)",
+    "addPeriod": "Add period",
+    "removePeriod": "Remove period",
+    "dated": {
+      "title": "Dated questions",
+      "description": "Questions answered with dates and periods. Each gets a lane under the time series chart, where annotators mark the answer on the curve; without a time series they are answered in the controls. Use a timeline for events and phases with a label each, or for one answer per fixed period.",
+      "add": "+ Add dated question"
+    }
   },
   "sampling": {
     "title": "Generate Tasks via Sampling",

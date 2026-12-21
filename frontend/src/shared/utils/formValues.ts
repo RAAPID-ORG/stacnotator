@@ -1,4 +1,4 @@
-import type { AnnotationOut, CampaignSettingsOut } from '~/api/client';
+import type { AnnotationOut, CampaignSettingsOut, TimelineEntry } from '~/api/client';
 
 export type FormField = NonNullable<CampaignSettingsOut['form_fields']>[number];
 export type FormValues = NonNullable<AnnotationOut['form_values']>;
@@ -15,6 +15,15 @@ export function isDateRangeValue(value: unknown): value is { start: string; end:
   );
 }
 
+/** A timeline answer: the dates and periods marked, each with its option. */
+export function isTimelineValue(value: unknown): value is TimelineEntry[] {
+  return Array.isArray(value) && value.every((entry) => isDateRangeValue(entry));
+}
+
+/** One date for a single day, "start/end" for a period - as the export writes it. */
+export const formatDateSpan = (start: string, end: string): string =>
+  start === end ? start : `${start}/${end}`;
+
 /**
  * One stored answer as text. Mirrors the backend's export formatting
  * (annotation/export.py format_form_value) so a review table, a CSV and a
@@ -28,6 +37,17 @@ export function formatFormValue(
   value: FormValue | null | undefined
 ): string | null {
   if (value === null || value === undefined || value === '') return null;
+
+  if (field.type === 'timeline') {
+    if (!isTimelineValue(value) || value.length === 0) return null;
+    const names = new Map(field.options.map((option) => [option.id, option.name]));
+    return value
+      .map(
+        (entry) =>
+          `${formatDateSpan(entry.start, entry.end)}: ${names.get(entry.option) ?? entry.option}`
+      )
+      .join('; ');
+  }
 
   if (field.type === 'category' || field.type === 'multicategory') {
     const names = new Map(field.options.map((option) => [option.id, option.name]));

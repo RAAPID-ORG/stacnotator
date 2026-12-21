@@ -67,7 +67,10 @@
     "recenter": "Recentrar el mapa en la tarea (tareas) / ajustar a todas las anotaciones (explorar)",
     "switchSaveFailed": "No se pudo guardar la anotación abierta: sigue aquí, vuelve a intentarlo antes de cambiar.",
     "previousAnnotation": "Anotación anterior",
-    "nextAnnotation": "Siguiente anotación"
+    "nextAnnotation": "Siguiente anotación",
+    "stopMarking": "Dejar de responder sobre la serie temporal",
+    "nextLane": "Responder la siguiente pregunta con fecha sobre la serie temporal",
+    "previousLane": "Responder la pregunta con fecha anterior sobre la serie temporal"
   },
   "page": {
     "breadcrumb": "Anotar",
@@ -407,6 +410,8 @@
     },
     "mainMapTitle": "Mapa principal",
     "timeseriesTitle": "Gráfico de serie temporal",
+    "timeseriesNavigate": "En el propio gráfico, haz clic en una fecha para ver sus imágenes, arrastra para desplazar y usa Ctrl+rueda para acercar.",
+    "timeseriesMarking": "Esta campaña pide fechas. Cada una de esas preguntas tiene un carril bajo el gráfico: selecciona uno y, con Mayús pulsada, haz clic en una fecha o arrastra un periodo sobre el gráfico para responderla. Mayús+clic en una marca para cambiarla o quitarla.",
     "minimapTitle": "Minimapa",
     "controlsTitle": "Controles de anotación",
     "completeTitle": "Recorrido completado",
@@ -745,6 +750,15 @@
     "hideForNowTip": "Ocultar por ahora: tu división de pantallas sigue guardada"
   },
   "formFields": {
+    "timelineHint": "Se responde en su carril, debajo de la serie temporal.",
+    "timelineNone": "Nada marcado",
+    "timelineMarked_one": "{{count}} marcado",
+    "timelineMarked_many": "{{count}} marcados",
+    "timelineMarked_other": "{{count}} marcados",
+    "timelineAnswered": "{{done}} de {{total}} periodos respondidos",
+    "timelineUnanswered": "Sin responder",
+    "timelineAdd": "Añadir a la línea de tiempo",
+    "timelineRemove": "Eliminar {{name}}",
     "from": "Desde",
     "to": "Hasta",
     "invalidNumber": "Revisa el número en {{field}}.",

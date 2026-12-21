@@ -30,6 +30,8 @@ export const DEFAULT_TIMESERIES_CHART: TimeseriesChartOptions = {
   smoothing: { window: 7, order: 3 },
 };
 
+export type SnapMarks = 'imagery' | 'points' | 'off';
+
 interface PrefsState {
   preloadTier: PreloadTier;
   /** Hidden collections the user took out of upcoming-task preloading, by id. */
@@ -47,12 +49,23 @@ interface PrefsState {
   /** How the user redrew or copied a campaign's visualizations, by visualization id. */
   visualizationEdits: Record<number, VisualizationEdit>;
   timeseriesChart: TimeseriesChartOptions;
+  /** What a date marked on a time series lands on: the dates of the imagery,
+   *  the chart's own observations, or any day. */
+  snapMarks: SnapMarks;
+  /** Leave the form's dated questions to their lanes on the time series. */
+  hideDatedFields: boolean;
+  /** Pick the lane to answer from a menu under the time series, in place of
+   *  listing every lane there. */
+  lanesAsMenu: boolean;
   /** Pixels between the panels of the canvas. */
   panelSpacing: number;
 
   setPreloadTier: (tier: PreloadTier) => void;
   setPreloadSkipped: (collectionId: number, skipped: boolean) => void;
   setTimeseriesChart: (patch: Partial<TimeseriesChartOptions>) => void;
+  setSnapMarks: (snap: SnapMarks) => void;
+  setHideDatedFields: (hide: boolean) => void;
+  setLanesAsMenu: (asMenu: boolean) => void;
   setPanelSpacing: (px: number) => void;
   setSkipConfirmDisabled: (disabled: boolean) => void;
   /** `null` clears the star for that source. */
@@ -85,6 +98,9 @@ export const usePrefsStore = create<PrefsState>()(
       customMapOverrides: {},
       visualizationEdits: {},
       timeseriesChart: DEFAULT_TIMESERIES_CHART,
+      snapMarks: 'imagery',
+      hideDatedFields: false,
+      lanesAsMenu: false,
       panelSpacing: DEFAULT_SPACING,
 
       setPreloadTier: (preloadTier) => set({ preloadTier }),
@@ -95,6 +111,9 @@ export const usePrefsStore = create<PrefsState>()(
         }),
       setTimeseriesChart: (patch) =>
         set((s) => ({ timeseriesChart: { ...s.timeseriesChart, ...patch } })),
+      setSnapMarks: (snapMarks) => set({ snapMarks }),
+      setHideDatedFields: (hideDatedFields) => set({ hideDatedFields }),
+      setLanesAsMenu: (lanesAsMenu) => set({ lanesAsMenu }),
       setPanelSpacing: (px) => set({ panelSpacing: Math.min(MAX_SPACING, Math.max(0, px)) }),
       setSkipConfirmDisabled: (skipConfirmDisabled) => set({ skipConfirmDisabled }),
 

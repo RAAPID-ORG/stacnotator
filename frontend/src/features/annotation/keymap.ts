@@ -18,6 +18,7 @@ import {
   type FormKeyContext,
 } from './campaign/annotation';
 import { readyCustomMaps } from './campaign/imagery';
+import { markLanes, stepLane } from './campaign/timeMarks';
 import { rememberAddress, type SliceAddress } from './campaign/imageryNav';
 import { fitAnnotations, mainCamera, minimapCamera, pan, zoom } from './map/camera';
 import { tasksModeTarget } from '~/shared/map/minimap/follow';
@@ -773,7 +774,8 @@ function historyBindings(): Binding[] {
 }
 
 export function pageKeymap(): Binding[] {
-  const { workMode, isMobile } = campaignState();
+  const { campaign, workMode, isMobile } = campaignState();
+  const lanes = markLanes(campaign.settings.form_fields);
   // Drawing is the one surface that edits data by pointer - mobile gets the
   // read-only canvas instead.
   const editing = drawsShapes() && !isMobile ? editBindings() : [];
@@ -784,6 +786,25 @@ export function pageKeymap(): Binding[] {
         ? drawTaskBindings()
         : taskBindings();
   return [
+    {
+      key: 'escape',
+      help: t('keymap.stopMarking'),
+      group: 'form',
+      when: () => useWorkStore.getState().markLane !== null && !typingInForm(),
+      run: () => useWorkStore.getState().setMarkLane(null),
+    },
+    ...([1, -1] as const).map(
+      (by): Binding => ({
+        key: by === 1 ? 'n' : 'shift+n',
+        help: t(by === 1 ? 'keymap.nextLane' : 'keymap.previousLane'),
+        group: 'form',
+        when: () => campaign.time_series.length > 0 && lanes.length > 0,
+        run: () => {
+          const work = useWorkStore.getState();
+          work.setMarkLane(stepLane(lanes, work.markLane, by));
+        },
+      })
+    ),
     ...(workMode === 'explore' ? historyBindings() : []),
     ...tag(editing, 'edit'),
     ...tag(formFieldBindings(), 'form'),

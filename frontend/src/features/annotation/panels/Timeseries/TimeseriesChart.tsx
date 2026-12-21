@@ -1,4 +1,4 @@
-import { useCampaignStore, useCatalog } from '../../stores/campaign';
+import { useCampaign, useCampaignStore, useCatalog } from '../../stores/campaign';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,7 +20,9 @@ import type { TimeseriesOut } from '~/api/client';
 import { nearestSlice } from '../../campaign/imageryNav';
 import { probeColor } from '../../map/compose';
 import { useImageryStore } from '../../stores/imagery';
-import { useWorkStore } from '../../stores/work';
+import { useFormAnswers, useWorkStore } from '../../stores/work';
+import { isoDay, markLanes } from '../../campaign/timeMarks';
+import { TimeLanes, type SnapTo } from './TimeLanes';
 import type { TimeSeriesData } from './cache';
 import type { TimeseriesLocation } from '../../campaign/probes';
 import {
@@ -30,7 +32,10 @@ import {
   formatDateLabel,
   monthTicks,
   axisIdFor,
+  frameOf,
+  sameFrame,
   referenceLinePlugin,
+  type ChartFrame,
   seriesAxes,
   setSliceMarker,
   sliceMarkerFor,
@@ -91,6 +96,19 @@ export function Chart({ series, points }: ChartProps) {
   );
   const [hiddenDatasets, setHiddenDatasets] = useState<Set<number>>(new Set());
   const [isZoomed, setIsZoomed] = useState(false);
+  const [frame, setFrame] = useState<ChartFrame | null>(null);
+
+  // The form's dated questions are answered in lanes over this chart's axis.
+  const fields = useCampaign().settings.form_fields;
+  const answers = useFormAnswers();
+  const lanes = useMemo(() => markLanes(fields), [fields]);
+  const markLane = useWorkStore((s) => s.markLane);
+  const setMarkLane = useWorkStore((s) => s.setMarkLane);
+  // With a lane selected, Shift+click and Shift+drag on the plot answer it;
+  // without Shift the chart shows imagery and pans as it always does.
+  const marking = answers.setValues !== null && lanes.some((lane) => lane.field.id === markLane);
+  const snapMarks = usePrefsStore((s) => s.snapMarks);
+  const lanesAsMenu = usePrefsStore((s) => s.lanesAsMenu);
 
   const toggleDataset = useCallback((index: number) => {
     setHiddenDatasets((prev) => {
@@ -203,34 +221,65 @@ export function Chart({ series, points }: ChartProps) {
 
   // Reads the address off the store rather than closing over it, so a slice
   // change leaves the chart's options - and with them its datasets - alone.
-  const handleChartClick = useCallback(
-    (event: ChartEvent, elements: ActiveElement[], chart: ChartJS<'line'>) => {
-      if (!chartData.bounds || event.x == null) return;
-      const hit = elements[0];
-      const clickedTime = hit
-        ? chartData.datasets[hit.datasetIndex].data[hit.index].x
-        : chart.scales.x.getValueForPixel(event.x);
-      if (clickedTime == null || !Number.isFinite(clickedTime)) return;
-
+  const sliceNear = useCallback(
+    (time: number, sensor?: string) => {
       const { address, empties } = useImageryStore.getState();
-      const sensor = hit
-        ? series[hit.datasetIndex % series.length].data_source
-        : chartData.sensors.size === 1
-          ? [...chartData.sensors][0]
-          : undefined;
       // Slice dates include their entire final UTC day, not just midnight.
-      const clickedDay = Math.floor(clickedTime / DAY) * DAY;
-      const target = nearestSlice(catalog, clickedDay, address, view, {
-        sensor,
+      const day = Math.floor(time / DAY) * DAY;
+      return nearestSlice(catalog, day, address, view, {
+        sensor: sensor ?? (chartData.sensors.size === 1 ? [...chartData.sensors][0] : undefined),
         excludedSensors: series
           .map((ts) => ts.data_source)
           .filter((name) => !chartData.sensors.has(name)),
         empties,
         hidden: useLayoutStore.getState().currentLayout.hidden,
       });
+    },
+    [chartData, catalog, view, series]
+  );
+
+  const visit = useCallback(
+    (time: number, sensor?: string) => {
+      const target = sliceNear(time, sensor);
       if (target) setImageryAddress(target);
     },
-    [chartData, catalog, view, series, setImageryAddress]
+    [sliceNear, setImageryAddress]
+  );
+
+  const snapTo = useMemo<SnapTo | undefined>(() => {
+    if (snapMarks === 'points') {
+      const times = chartData.datasets.flatMap((dataset) =>
+        dataset.hidden ? [] : dataset.data.map((sample) => sample.x)
+      );
+      return (time) => {
+        if (times.length === 0) return null;
+        const nearest = times.reduce((a, b) => (Math.abs(b - time) < Math.abs(a - time) ? b : a));
+        return { start: isoDay(nearest), end: isoDay(nearest) };
+      };
+    }
+    if (snapMarks !== 'imagery' || catalog.sources.size === 0) return undefined;
+    return (time) => {
+      const address = sliceNear(time);
+      const slice =
+        address && catalog.collections.get(address.collectionId)?.slices[address.sliceIndex];
+      if (!slice?.start_date || !slice.end_date) return null;
+      return { start: slice.start_date.slice(0, 10), end: slice.end_date.slice(0, 10) };
+    };
+  }, [snapMarks, catalog, sliceNear, chartData]);
+
+  const handleChartClick = useCallback(
+    (event: ChartEvent, elements: ActiveElement[], chart: ChartJS<'line'>) => {
+      // With a lane selected, Shift+click answers it instead of showing imagery.
+      const shift = event.native instanceof MouseEvent && event.native.shiftKey;
+      if ((marking && shift) || !chartData.bounds || event.x == null) return;
+      const hit = elements[0];
+      const clickedTime = hit
+        ? chartData.datasets[hit.datasetIndex].data[hit.index].x
+        : chart.scales.x.getValueForPixel(event.x);
+      if (clickedTime == null || !Number.isFinite(clickedTime)) return;
+      visit(clickedTime, hit ? series[hit.datasetIndex % series.length].data_source : undefined);
+    },
+    [chartData, series, marking, visit]
   );
 
   const handleResetZoom = useCallback(() => chartRef.current?.resetZoom(), []);
@@ -267,7 +316,13 @@ export function Chart({ series, points }: ChartProps) {
         },
         zoom: {
           limits: { x: { ...chartData.bounds, minRange: 60_000 } },
-          pan: { enabled: true, mode: 'x', onPanComplete: handleZoomOrPanComplete },
+          pan: {
+            enabled: true,
+            mode: 'x',
+            // With a lane selected, a Shift+drag draws on it instead of panning.
+            onPanStart: ({ event }) => !(marking && (event.srcEvent as MouseEvent).shiftKey),
+            onPanComplete: handleZoomOrPanComplete,
+          },
           zoom: {
             wheel: { enabled: true, modifierKey: 'ctrl', speed: 0.15 },
             mode: 'x',
@@ -335,7 +390,7 @@ export function Chart({ series, points }: ChartProps) {
         line: { borderWidth: 1.5 },
       },
     };
-  }, [handleChartClick, catalog, chartData, handleZoomOrPanComplete, axes, axisColor]);
+  }, [handleChartClick, catalog, chartData, handleZoomOrPanComplete, axes, axisColor, marking]);
 
   // Create the chart.js instance once; destroy it on unmount.
   useEffect(() => {
@@ -345,6 +400,16 @@ export function Chart({ series, points }: ChartProps) {
       type: 'line',
       data: { datasets: [] },
       options: { scales: { x: { type: 'linear' } } },
+      plugins: [
+        {
+          id: 'frame',
+          afterUpdate: (updated) =>
+            setFrame((current) => {
+              const next = frameOf(updated);
+              return sameFrame(current, next) ? current : next;
+            }),
+        },
+      ],
     });
     chartRef.current = chart;
     return () => {
@@ -429,9 +494,18 @@ export function Chart({ series, points }: ChartProps) {
         </div>
       </div>
 
-      <div className="relative flex-1 min-h-0 w-full">
+      <TimeLanes
+        frame={frame}
+        lanes={lanes}
+        asMenu={lanesAsMenu}
+        activeId={markLane}
+        onActivate={setMarkLane}
+        values={answers.values}
+        onChange={answers.setValues}
+        snapTo={snapTo}
+      >
         <canvas ref={canvasRef} />
-      </div>
+      </TimeLanes>
     </div>
   );
 }

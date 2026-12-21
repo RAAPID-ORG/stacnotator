@@ -15,8 +15,11 @@ from src.campaigns.form_fields import (
     FormField,
     NumberFormField,
     TextFormField,
+    TimelineFormField,
 )
 from src.campaigns.models import Campaign
+
+MAX_TIMELINE_ENTRIES = 200
 
 FORM_FIELDS_ADAPTER: TypeAdapter[list[FormField]] = TypeAdapter(list[FormField])
 
@@ -38,6 +41,60 @@ def _parse_iso_date(raw: object, field_title: str) -> str:
         return date.fromisoformat(raw).isoformat()
     except ValueError as exc:
         raise FormValidationError(f"'{field_title}' has an invalid date: {raw}") from exc
+
+
+def _parse_date_range(raw: object, field_title: str) -> tuple[str, str]:
+    if not isinstance(raw, dict) or not {"start", "end"} <= set(raw):
+        raise FormValidationError(f"'{field_title}' expects {{start, end}}")
+    start = _parse_iso_date(raw["start"], field_title)
+    end = _parse_iso_date(raw["end"], field_title)
+    if start > end:
+        raise FormValidationError(f"'{field_title}' start must not be after end")
+    return start, end
+
+
+def _validate_timeline(field: TimelineFormField, raw: object) -> list[dict] | None:
+    """Entries come back ordered by date with repeats dropped, so two annotators
+    who marked the same things store the same value."""
+    if not isinstance(raw, list) or len(raw) > MAX_TIMELINE_ENTRIES:
+        raise FormValidationError(
+            f"'{field.title}' expects a list of at most {MAX_TIMELINE_ENTRIES} entries"
+        )
+    single_date = {option.id: option.single_date for option in field.options}
+    entries: set[tuple[str, str, int]] = set()
+    for item in raw:
+        if not isinstance(item, dict) or set(item) != {"start", "end", "option"}:
+            raise FormValidationError(f"'{field.title}' entries expect {{start, end, option}}")
+        option = item["option"]
+        if isinstance(option, bool) or not isinstance(option, int) or option not in single_date:
+            raise FormValidationError(f"'{field.title}' has an unknown option: {option}")
+        start, end = _parse_date_range(item, field.title)
+        if field.periods is None and (start == end) != single_date[option]:
+            shape = "a single date" if single_date[option] else "a period of more than one day"
+            raise FormValidationError(f"'{field.title}' option {option} takes {shape}")
+        entries.add((start, end, option))
+    if field.period_spans is not None:
+        _check_period_answers(field, field.period_spans, entries)
+    return [
+        {"start": start, "end": end, "option": option} for start, end, option in sorted(entries)
+    ] or None
+
+
+def _check_period_answers(
+    field: TimelineFormField, spans: set[tuple[str, str]], entries: set[tuple[str, str, int]]
+) -> None:
+    answered = [(start, end) for start, end, _ in entries]
+    if not spans.issuperset(answered):
+        raise FormValidationError(f"'{field.title}' only takes answers for its own periods")
+    if len(set(answered)) != len(answered):
+        raise FormValidationError(f"'{field.title}' takes one answer per period")
+
+
+def _is_answered(field: FormField, value: object) -> bool:
+    """A timeline with fixed periods is answered once every period is."""
+    if isinstance(field, TimelineFormField) and field.periods is not None:
+        return isinstance(value, list) and len(value) == len(field.periods)
+    return value is not None
 
 
 def _validate_number(field: NumberFormField, raw: object) -> int | float | None:
@@ -78,6 +135,8 @@ def _validate_category(field: CategoryFormField, raw: object) -> int | list[int]
 def _validate_one(field: FormField, raw: object) -> object | None:
     if isinstance(field, CategoryFormField):
         return _validate_category(field, raw)
+    if isinstance(field, TimelineFormField):
+        return _validate_timeline(field, raw)
     if isinstance(field, NumberFormField):
         return _validate_number(field, raw)
     if isinstance(field, TextFormField):
@@ -92,10 +151,7 @@ def _validate_one(field: FormField, raw: object) -> object | None:
         return _parse_iso_date(raw, field.title)
     if not isinstance(raw, dict) or set(raw) != {"start", "end"}:
         raise FormValidationError(f"'{field.title}' expects {{start, end}}")
-    start = _parse_iso_date(raw["start"], field.title)
-    end = _parse_iso_date(raw["end"], field.title)
-    if start > end:
-        raise FormValidationError(f"'{field.title}' start must not be after end")
+    start, end = _parse_date_range(raw, field.title)
     return {"start": start, "end": end}
 
 
@@ -117,7 +173,9 @@ def validate_form_values(
             normalized[str(key)] = value
     if enforce_required:
         missing = [
-            field.title for field in fields if field.required and str(field.id) not in normalized
+            field.title
+            for field in fields
+            if field.required and not _is_answered(field, normalized.get(str(field.id)))
         ]
         if missing:
             raise FormValidationError(f"required form fields missing: {', '.join(missing)}")

@@ -300,3 +300,40 @@ export const referenceLinePlugin: Plugin<'line'> = {
     ctx.restore();
   },
 };
+
+/** Where the plot sits inside its canvas and the span of time across it: what
+ *  turns a pointer position into a moment and a moment back into a position,
+ *  for anything laid over the chart. */
+export interface ChartFrame {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  min: number;
+  max: number;
+}
+
+interface Framed {
+  chartArea: { left: number; top: number; width: number; height: number };
+  scales: { x?: { min: number; max: number } };
+}
+
+export function frameOf(chart: Framed): ChartFrame | null {
+  const { chartArea, scales } = chart;
+  if (!scales.x || !chartArea || !(scales.x.max > scales.x.min)) return null;
+  const { left, top, width, height } = chartArea;
+  return { left, top, width, height, min: scales.x.min, max: scales.x.max };
+}
+
+export const sameFrame = (a: ChartFrame | null, b: ChartFrame | null): boolean =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    (Object.keys(a) as (keyof ChartFrame)[]).every((k) => a[k] === b[k]));
+
+/** `x` and the result are measured from the plot's left edge. */
+export const timeAtX = (frame: ChartFrame, x: number): number =>
+  frame.min + (Math.min(Math.max(x, 0), frame.width) / frame.width) * (frame.max - frame.min);
+
+export const xAtTime = (frame: ChartFrame, time: number): number =>
+  ((time - frame.min) / (frame.max - frame.min)) * frame.width;

@@ -219,6 +219,30 @@
     "searching": "Buscando imágenes... {{label}}",
     "slice": "Corte {{n}}"
   },
+  "timeLanes": {
+    "readOnly": "dibuja o selecciona una forma para responder",
+    "answered": "{{done}} de {{total}}",
+    "unanswered": "sin responder",
+    "clear": "Borrar {{name}}",
+    "remove": "Quitar",
+    "clearAnswer": "Borrar respuesta",
+    "snap": "Ajustar marcas a",
+    "snapTitle": "Dónde cae una fecha marcada: en las fechas de las imágenes más cercanas, en la observación más cercana del gráfico o en cualquier día.",
+    "activate": "Selecciona {{name}}: Mayús+clic o Mayús+arrastrar sobre el gráfico la responde (N / Mayús+N recorre los carriles)",
+    "hintDate": "Mayús+clic en la fecha",
+    "hintRange": "Mayús+arrastra el periodo",
+    "hintPeriod": "Mayús+arrastra un periodo, o Mayús+clic en una fecha",
+    "snapImagery": "Imágenes",
+    "snapPoints": "Puntos",
+    "snapOff": "No",
+    "asMenu": "Elegir el carril desde un menú",
+    "asMenuTitle": "Omite los carriles y ofrece las preguntas con fecha en un menú bajo el gráfico; la elegida se responde sobre el gráfico.",
+    "pickLane": "Pregunta con fecha a responder",
+    "noLane": "Ninguna",
+    "moveEdge": "Arrastra para mover este borde",
+    "hideInControls": "Ocultar preguntas con fecha en los controles",
+    "hideInControlsTitle": "Las fechas, los intervalos y las líneas de tiempo se responden aquí en sus carriles, así que los controles pueden omitirlos."
+  },
   "timeseries": {
     "loadFailed": "No se pudieron cargar los datos de la serie temporal",
     "noLocation": "No hay ninguna ubicación seleccionada",
@@ -248,7 +272,9 @@
       "dots": "Cada punto es una observación. Los <strong>puntos de color</strong> son observaciones de días despejados (un color por serie). Los <strong>puntos grises</strong> son observaciones marcadas como nubosas.",
       "removeCloudy": "<strong>Quitar nubosos</strong> elimina las observaciones grises tanto de la serie original como de la línea suavizada.",
       "smooth": "<strong>Suavizar</strong> aplica un filtro Savitzky-Golay. Si dejas los puntos nubosos, el filtro atrae la línea suavizada hacia ellos; normalmente lo que quieres es Quitar nubosos + Suavizar a la vez.",
-      "showDots": "<strong>Puntos</strong> activa o desactiva los marcadores de cada observación."
+      "showDots": "<strong>Puntos</strong> activa o desactiva los marcadores de cada observación.",
+      "navigate": "<strong>Haz clic</strong> en una fecha para ver sus imágenes, <strong>arrastra</strong> para desplazar y usa <strong>Ctrl+rueda</strong> para acercar. «Restablecer zoom» vuelve a mostrar toda la serie.",
+      "mark": "Para responder una <strong>pregunta con fecha</strong>, selecciona su carril bajo el gráfico y, con <strong>Mayús</strong> pulsada, haz clic en una fecha o arrastra un periodo. Mayús+clic en una marca para cambiarla o quitarla, arrastra el pequeño tirador en lo alto de su borde para ajustarla y empieza a arrastrar en un borde para continuar desde esa fecha."
     }
   },
   "task": {

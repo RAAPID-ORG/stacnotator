@@ -50,3 +50,21 @@ it('does not reuse saved field or option IDs after deletion in the same draft', 
   fireEvent.click(screen.getByText('+ Add field'));
   expect(draft[0].id).toBe(2);
 });
+
+it('marks a timeline label as a period unless it is switched to a single date', () => {
+  const field: FormField = {
+    id: 1,
+    type: 'timeline',
+    title: 'Phenology',
+    options: [{ id: 1, name: 'Harvest' }],
+    periods: null,
+  };
+  const change = vi.fn();
+  render(<FormFieldsEditor value={[field]} saved={[]} onChange={change} answeredFieldIds={[]} />);
+  const shape = screen.getByLabelText('How Harvest is marked');
+  expect((shape as HTMLSelectElement).value).toBe('period');
+  fireEvent.change(shape, { target: { value: 'date' } });
+  expect(change).toHaveBeenCalledWith([
+    { ...field, options: [{ id: 1, name: 'Harvest', single_date: true }] },
+  ]);
+});
