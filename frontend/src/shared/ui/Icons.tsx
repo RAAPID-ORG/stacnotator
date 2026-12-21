@@ -371,6 +371,14 @@ export const IconBook = ({ className = 'w-4 h-4' }: IconProps) => (
   </svg>
 );
 
+export const IconMegaphone = ({ className = 'w-4 h-4' }: IconProps) => (
+  <svg {...defaults} className={className}>
+    <path d="M3 8v4h2.5l5.5 3.5v-11L5.5 8H3z" />
+    <path d="M14 7.5a3.5 3.5 0 010 5" />
+    <path d="M6 12v4" />
+  </svg>
+);
+
 export const IconKeyboard = ({ className = 'w-4 h-4' }: IconProps) => (
   <svg {...defaults} className={className} strokeWidth={1.2} strokeLinecap="butt">
     <rect x="2" y="5" width="16" height="11" rx="2" />

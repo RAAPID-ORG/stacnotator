@@ -6,6 +6,7 @@ import {
   ANNOTATION_ROUTE,
   campaignPath,
   helpPath,
+  updatesPath,
   platformAdminPath,
   projectPath,
   projectsPath,
@@ -29,6 +30,7 @@ import {
   IconGear,
   IconHome,
   IconMap,
+  IconMegaphone,
   IconOverview,
   IconPencil,
   IconRobot,
@@ -316,6 +318,13 @@ export const AppSidebar = ({
             icon={<IconBook />}
             label={t('sidebar.helpGuides')}
             active={pathname === helpPath()}
+            {...item}
+          />
+          <NavItem
+            to={updatesPath()}
+            icon={<IconMegaphone />}
+            label={t('sidebar.whatsNew')}
+            active={pathname === updatesPath()}
             {...item}
           />
           {isPlatformAdmin && (

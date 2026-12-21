@@ -11,6 +11,8 @@ import { ErrorFallback } from '~/shared/ui/ErrorFallback';
 import { useLayoutStore } from '~/shared/stores/layout.store';
 import { ANNOTATION_ROUTE } from '~/app/routes';
 import { useOrgScope } from '~/app/useOrgScope';
+import { AnnouncementBanner } from '~/features/announcements/AnnouncementBanner';
+import { WhatsNewDialog } from '~/features/updates/components/WhatsNewDialog';
 
 // Toasts start below the clear-all button so the two never overlap.
 const TOAST_TOP_OFFSET = 48;
@@ -123,6 +125,8 @@ export const AppLayout = () => {
         {!isFullscreen && (
           <Breadcrumbs items={breadcrumbs} onMenuClick={() => setMobileSidebarOpen(true)} />
         )}
+        {!isFullscreen && <AnnouncementBanner />}
+        <WhatsNewDialog />
 
         {/*Second ErrorBoundary to catch errors within page components*/}
         <ErrorBoundary FallbackComponent={ErrorFallback}>

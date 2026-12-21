@@ -61,7 +61,8 @@
       "annotations": "Anotaciones",
       "agents": "Agentes",
       "settings": "Configuración de la campaña"
-    }
+    },
+    "whatsNew": "Novedades"
   },
   "toasts": {
     "clearAll": "Borrar todo ({{count}})"
@@ -180,5 +181,9 @@
     "yoursLabel": "Tus tareas asignadas completadas",
     "allTooltip": "Tareas completadas en total: {{count}}",
     "yoursTooltip": "Tus tareas asignadas respondidas: {{count}}"
+  },
+  "announcements": {
+    "dismiss": "Cerrar anuncio",
+    "loadFailed": "No se pudieron cargar los anuncios"
   }
 }

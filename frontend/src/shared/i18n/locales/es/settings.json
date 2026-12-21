@@ -7,7 +7,8 @@
   "tabs": {
     "organizations": "Organizaciones",
     "users": "Usuarios",
-    "organizationsToReview": "organizaciones por revisar"
+    "organizationsToReview": "organizaciones por revisar",
+    "announcements": "Anuncios"
   },
   "profile": {
     "title": "Información del perfil",
@@ -40,7 +41,7 @@
   },
   "platformAdmin": {
     "title": "Administración de la plataforma",
-    "subtitle": "Aprueba organizaciones y gestiona a los administradores de la plataforma."
+    "subtitle": "Aprueba organizaciones, gestiona a los administradores de la plataforma y publica anuncios."
   },
   "platform": {
     "usersHeading": "Usuarios de la plataforma <count>({{count}})</count>",
@@ -113,5 +114,41 @@
       "approveDescription": "Los miembros podrán crear proyectos y campañas en esta organización.",
       "rejectDescription": "Los miembros pierden el acceso a esta organización hasta que se vuelva a aprobar."
     }
+  },
+  "announcements": {
+    "heading": "Anuncios",
+    "description": "Se muestran como un aviso en la parte superior de cada página a todas las personas con sesión iniciada, hasta que lo cierran.",
+    "new": "Nuevo anuncio",
+    "edit": "Editar anuncio",
+    "delete": "Eliminar anuncio",
+    "deleteTitle": "¿Eliminar este anuncio?",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "empty": "Aún no hay anuncios.",
+    "message": "Mensaje",
+    "messageHint": "{{count}} de {{limit}} caracteres",
+    "level": "Tipo",
+    "levels": {
+      "info": "Información",
+      "warning": "Advertencia"
+    },
+    "startsAt": "Mostrar desde",
+    "startsHint": "Vacío lo muestra de inmediato.",
+    "endsAt": "Mostrar hasta",
+    "endsHint": "Vacío lo mantiene hasta que se elimine.",
+    "endsBeforeStart": "Debe ser posterior al inicio.",
+    "status": {
+      "live": "Visible ahora",
+      "scheduled": "Programado",
+      "ended": "Finalizado"
+    },
+    "shownAlways": "Hasta que se elimine",
+    "shownFrom": "Desde {{from}}",
+    "shownUntil": "Hasta {{until}}",
+    "shownBetween": "{{from}} a {{until}}",
+    "saved": "Anuncio guardado",
+    "loadFailed": "No se pudieron cargar los anuncios",
+    "saveFailed": "No se pudo guardar el anuncio",
+    "deleteFailed": "No se pudo eliminar el anuncio"
   }
 }

@@ -1,0 +1,17 @@
+{
+  "dialog": {
+    "title": "Novedades",
+    "gotIt": "Entendido",
+    "allUpdates": "Todas las novedades"
+  },
+  "page": {
+    "title": "Novedades",
+    "subtitle": "Cambios en STACNotator, del más reciente al más antiguo."
+  },
+  "entries": {
+    "whatsNew": {
+      "title": "Novedades y anuncios",
+      "body": "Las funciones nuevas se presentan aquí la primera vez que abres STACNotator después de una versión, y quedan en la sección Novedades de la barra lateral.\n\nLos administradores de la plataforma también pueden publicar anuncios, por ejemplo sobre un mantenimiento previsto. Aparecen como un aviso en la parte superior de cada página hasta que los cierras."
+    }
+  }
+}

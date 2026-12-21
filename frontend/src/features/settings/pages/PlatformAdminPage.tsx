@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PlatformUsersTable } from '~/features/settings/components/PlatformUsersTable';
+import { PlatformAnnouncements } from '~/features/settings/components/PlatformAnnouncements';
 import { PlatformOrganizationsTable } from '~/features/settings/components/PlatformOrganizationsTable';
 import { LoadingOverlay } from '~/shared/ui/LoadingOverlay';
 import { Button } from '~/shared/ui/forms';
@@ -56,7 +57,9 @@ const RefreshButton = ({ onClick, busy }: { onClick: () => void; busy: boolean }
 export const PlatformAdminPage = () => {
   const { t } = useTranslation('settings');
   const queryClient = useQueryClient();
-  const [platformTab, setPlatformTab] = useState<'organizations' | 'users'>('organizations');
+  const [platformTab, setPlatformTab] = useState<'organizations' | 'users' | 'announcements'>(
+    'organizations'
+  );
 
   const setBreadcrumbs = useLayoutStore((state) => state.setBreadcrumbs);
   const showAlert = useLayoutStore((state) => state.showAlert);
@@ -205,12 +208,14 @@ export const PlatformAdminPage = () => {
                   ),
                 },
                 { id: 'users', label: t('tabs.users') },
+                { id: 'announcements', label: t('tabs.announcements') },
               ]}
               activeId={platformTab}
               onChange={setPlatformTab}
               className="!mb-0 !border-neutral-200 px-6"
             />
             <div className="p-6">
+              {platformTab === 'announcements' && <PlatformAnnouncements />}
               {platformTab === 'users' && (
                 <section id="tab-users" role="tabpanel" className="space-y-4">
                   <div className="flex items-center justify-between">

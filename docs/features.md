@@ -245,6 +245,11 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 - Research data sharing: a campaign admin can allow the annotations created in their campaign to be published as open research data, always without annotator names. Off by default, set under Campaign Settings > General, and covered by the Terms of Service
 - Interface language: English or Spanish, picked from the browser and switchable in Settings or on the sign-in card (remembered per browser)
 
+## Updates & Announcements
+
+- What's new: release notes ship with the frontend (`frontend/src/features/updates/entries.ts`, texts in the `updates` locale files, optional screenshot per entry). The first time someone opens the app after a release, a dialog shows the entries they have not seen until they click "Got it"; it does not open on the annotation page. All entries stay listed under What's new in the sidebar. What was seen is remembered per browser
+- Announcements: platform admins write them under Platform admin > Announcements (message, information or warning, optional start and end time). A live announcement shows as a banner at the top of every page to everyone signed in, until that person closes it
+
 ## Task Management
 
 - CSV upload (id, lon, lat)

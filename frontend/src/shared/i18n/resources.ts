@@ -11,6 +11,7 @@ import panels from './locales/en/panels.json';
 import areaEstimation from './locales/en/areaEstimation.json';
 import visualizers from './locales/en/visualizers.json';
 import members from './locales/en/members.json';
+import updates from './locales/en/updates.json';
 import esCommon from './locales/es/common.json';
 import esAuth from './locales/es/auth.json';
 import esSettings from './locales/es/settings.json';
@@ -24,6 +25,7 @@ import esPanels from './locales/es/panels.json';
 import esAreaEstimation from './locales/es/areaEstimation.json';
 import esVisualizers from './locales/es/visualizers.json';
 import esMembers from './locales/es/members.json';
+import esUpdates from './locales/es/updates.json';
 
 export const resources = {
   en: {
@@ -40,6 +42,7 @@ export const resources = {
     areaEstimation,
     visualizers,
     members,
+    updates,
   },
   es: {
     common: esCommon,
@@ -55,5 +58,6 @@ export const resources = {
     areaEstimation: esAreaEstimation,
     visualizers: esVisualizers,
     members: esMembers,
+    updates: esUpdates,
   },
 } as const;

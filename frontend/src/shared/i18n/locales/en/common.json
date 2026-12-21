@@ -61,7 +61,8 @@
       "annotations": "Annotations",
       "agents": "Agents",
       "settings": "Campaign settings"
-    }
+    },
+    "whatsNew": "What's new"
   },
   "toasts": {
     "clearAll": "Clear all ({{count}})"
@@ -180,5 +181,9 @@
     "yoursLabel": "Your assigned tasks completed",
     "allTooltip": "All tasks done: {{count}}",
     "yoursTooltip": "Your assigned tasks answered: {{count}}"
+  },
+  "announcements": {
+    "dismiss": "Dismiss announcement",
+    "loadFailed": "Failed to load announcements"
   }
 }
