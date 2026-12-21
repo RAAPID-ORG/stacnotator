@@ -55,7 +55,6 @@
       "settings": "Project settings"
     },
     "campaignSections": {
-      "overview": "Overview",
       "annotate": "Annotate",
       "tasks": "Tasks",
       "annotations": "Annotations",

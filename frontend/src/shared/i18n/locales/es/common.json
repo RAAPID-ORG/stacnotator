@@ -55,7 +55,6 @@
       "settings": "Configuración del proyecto"
     },
     "campaignSections": {
-      "overview": "Resumen",
       "annotate": "Anotar",
       "tasks": "Tareas",
       "annotations": "Anotaciones",

@@ -63,8 +63,6 @@ const CAMPAIGN_SECTION_ICON = {
   settings: <IconGear />,
 };
 
-type CampaignSectionKey = keyof typeof CAMPAIGN_SECTION_ICON;
-
 const projectSectionPath = (projectId: number, section: ProjectSection) =>
   section === 'campaigns' ? projectPath(projectId) : `${projectPath(projectId)}?tab=${section}`;
 
@@ -281,30 +279,29 @@ export const AppSidebar = ({
                   ))}
                 {campaignId !== null && campaign && (
                   <>
-                    {collapsed ? (
-                      <div className="mx-2 my-1.5 border-t border-neutral-200" />
-                    ) : (
-                      <div
-                        className="pl-5 pr-2 pt-0.5 pb-0.5 text-[13px] font-medium leading-[1.3] break-words text-neutral-900"
-                        title={campaign.name}
-                      >
-                        {capitalizeFirst(campaign.name)}
-                      </div>
+                    <NavItem
+                      to={campaignPath(projectId, campaignId)}
+                      depth={1}
+                      active={openCampaignSection === null}
+                      icon={CAMPAIGN_SECTION_ICON.overview}
+                      label={capitalizeFirst(campaign.name)}
+                      emphasis
+                      {...item}
+                    />
+                    {campaignSections(campaign).map(
+                      (section) =>
+                        section && (
+                          <NavItem
+                            key={section}
+                            to={campaignPath(projectId, campaignId, section)}
+                            depth={2}
+                            active={openCampaignSection === section}
+                            icon={CAMPAIGN_SECTION_ICON[section]}
+                            label={t(`sidebar.campaignSections.${section}`)}
+                            {...item}
+                          />
+                        )
                     )}
-                    {campaignSections(campaign).map((section) => {
-                      const key: CampaignSectionKey = section ?? 'overview';
-                      return (
-                        <NavItem
-                          key={key}
-                          to={campaignPath(projectId, campaignId, section ?? undefined)}
-                          depth={2}
-                          active={openCampaignSection === section}
-                          icon={CAMPAIGN_SECTION_ICON[key]}
-                          label={t(`sidebar.campaignSections.${key}`)}
-                          {...item}
-                        />
-                      );
-                    })}
                   </>
                 )}
               </div>
