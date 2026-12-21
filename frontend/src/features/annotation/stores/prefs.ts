@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { DEFAULT_SPACING, MAX_SPACING } from '../canvas/grid';
 import type { LabelStyle } from '../campaign/labelStyle';
 import type { RenderOverride } from '~/shared/imagery/tileColors';
 import type { VisualizationEdit } from '../campaign/visualizationEdits';
@@ -33,6 +34,8 @@ export type SnapMarks = 'imagery' | 'points' | 'off';
 
 interface PrefsState {
   preloadTier: PreloadTier;
+  /** Hidden collections the user took out of upcoming-task preloading, by id. */
+  preloadSkipped: number[];
   /** Whether Skip may proceed without asking. */
   skipConfirmDisabled: boolean;
   /** Each source's starred starting collection, by source id. Absent means
@@ -54,12 +57,16 @@ interface PrefsState {
   /** Pick the lane to answer from a menu under the time series, in place of
    *  listing every lane there. */
   lanesAsMenu: boolean;
+  /** Pixels between the panels of the canvas. */
+  panelSpacing: number;
 
   setPreloadTier: (tier: PreloadTier) => void;
+  setPreloadSkipped: (collectionId: number, skipped: boolean) => void;
   setTimeseriesChart: (patch: Partial<TimeseriesChartOptions>) => void;
   setSnapMarks: (snap: SnapMarks) => void;
   setHideDatedFields: (hide: boolean) => void;
   setLanesAsMenu: (asMenu: boolean) => void;
+  setPanelSpacing: (px: number) => void;
   setSkipConfirmDisabled: (disabled: boolean) => void;
   /** `null` clears the star for that source. */
   setPinnedStart: (sourceId: number, collectionId: number | null) => void;
@@ -83,6 +90,7 @@ export const usePrefsStore = create<PrefsState>()(
   persist(
     (set) => ({
       preloadTier: 'auto',
+      preloadSkipped: [],
       skipConfirmDisabled: false,
       pinnedStart: {},
       toursSeen: [],
@@ -93,13 +101,20 @@ export const usePrefsStore = create<PrefsState>()(
       snapMarks: 'imagery',
       hideDatedFields: false,
       lanesAsMenu: false,
+      panelSpacing: DEFAULT_SPACING,
 
       setPreloadTier: (preloadTier) => set({ preloadTier }),
+      setPreloadSkipped: (collectionId, skipped) =>
+        set((s) => {
+          const others = s.preloadSkipped.filter((id) => id !== collectionId);
+          return { preloadSkipped: skipped ? [...others, collectionId] : others };
+        }),
       setTimeseriesChart: (patch) =>
         set((s) => ({ timeseriesChart: { ...s.timeseriesChart, ...patch } })),
       setSnapMarks: (snapMarks) => set({ snapMarks }),
       setHideDatedFields: (hideDatedFields) => set({ hideDatedFields }),
       setLanesAsMenu: (lanesAsMenu) => set({ lanesAsMenu }),
+      setPanelSpacing: (px) => set({ panelSpacing: Math.min(MAX_SPACING, Math.max(0, px)) }),
       setSkipConfirmDisabled: (skipConfirmDisabled) => set({ skipConfirmDisabled }),
 
       setPinnedStart: (sourceId, collectionId) =>

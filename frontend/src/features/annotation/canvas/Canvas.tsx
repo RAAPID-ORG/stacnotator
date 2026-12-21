@@ -3,7 +3,8 @@ import ReactGridLayout, { getCompactor } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import { PANEL_DRAG_CANCEL_SELECTOR, PANEL_DRAG_HANDLE_CLASS, PanelHost } from './PanelHost';
-import { GRID_COLS, GRID_MARGIN, ROW_HEIGHT, type LayoutItem } from '../canvas/grid';
+import { gridConfig, type LayoutItem } from '../canvas/grid';
+import { usePrefsStore } from '../stores/prefs';
 import type { PanelDef } from '../panels/panels';
 import { useContainerSize } from '~/shared/hooks/useContainerSize';
 import { useGridGestureRecovery } from './useGridGestureRecovery';
@@ -29,12 +30,6 @@ const DRAG_HANDLE_SELECTOR = `.${PANEL_DRAG_HANDLE_CLASS}`;
 // Free positioning (no auto-compaction), overlap disallowed, and dragging
 // into occupied space blocked - panels stay exactly where the user puts them.
 const CANVAS_COMPACTOR = getCompactor(null, false, true);
-const GRID_CONFIG = {
-  cols: GRID_COLS,
-  rowHeight: ROW_HEIGHT,
-  margin: GRID_MARGIN,
-  containerPadding: GRID_MARGIN,
-};
 
 /** The rearrangeable panel grid: wraps react-grid-layout with free
  *  positioning (no auto-compaction, so panels stay exactly where the user
@@ -67,6 +62,8 @@ export function Canvas({
 
   // react-grid-layout memoizes against the *identity* of these config props, so
   // keep them stable across renders to avoid needlessly re-firing its effects.
+  const spacing = usePrefsStore((s) => s.panelSpacing);
+  const grid = useMemo(() => gridConfig(spacing), [spacing]);
   const dragConfig = useMemo(
     () => ({
       enabled: editingActive,
@@ -94,7 +91,7 @@ export function Canvas({
         <ReactGridLayout
           width={width}
           layout={effectiveLayout}
-          gridConfig={GRID_CONFIG}
+          gridConfig={grid}
           dragConfig={dragConfig}
           resizeConfig={resizeConfig}
           compactor={CANVAS_COMPACTOR}

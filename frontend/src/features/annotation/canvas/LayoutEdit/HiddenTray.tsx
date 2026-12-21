@@ -56,6 +56,8 @@ function clampOffset({ dx, dy }: PanelOffset, width: number, height: number): Pa
 export interface HiddenTrayItem {
   id: string;
   content: ReactNode;
+  /** A control of the row's own, beside the part that restores the panel. */
+  trailing?: ReactNode;
 }
 
 export interface HiddenTrayProps {
@@ -282,11 +284,11 @@ export function HiddenTray({
           ) : (
             <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
               {items.map((item) => (
-                <li key={item.id}>
+                <li key={item.id} className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => onAdd(item.id)}
-                    className="group flex w-full items-center gap-1.5 rounded-md border border-dashed border-neutral-200 px-2 py-1 text-left transition-colors hover:border-brand-300 hover:bg-brand-50/60"
+                    className="group flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-dashed border-neutral-200 px-2 py-1 text-left transition-colors hover:border-brand-300 hover:bg-brand-50/60"
                     data-testid={`hidden-tray-item-${item.id}`}
                   >
                     <span
@@ -297,6 +299,7 @@ export function HiddenTray({
                     </span>
                     <span className="min-w-0 flex-1">{item.content}</span>
                   </button>
+                  {item.trailing}
                 </li>
               ))}
             </ul>
