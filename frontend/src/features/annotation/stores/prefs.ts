@@ -31,6 +31,8 @@ export const DEFAULT_TIMESERIES_CHART: TimeseriesChartOptions = {
 
 interface PrefsState {
   preloadTier: PreloadTier;
+  /** Hidden collections the user took out of upcoming-task preloading, by id. */
+  preloadSkipped: number[];
   /** Whether Skip may proceed without asking. */
   skipConfirmDisabled: boolean;
   /** Each source's starred starting collection, by source id. Absent means
@@ -46,6 +48,7 @@ interface PrefsState {
   timeseriesChart: TimeseriesChartOptions;
 
   setPreloadTier: (tier: PreloadTier) => void;
+  setPreloadSkipped: (collectionId: number, skipped: boolean) => void;
   setTimeseriesChart: (patch: Partial<TimeseriesChartOptions>) => void;
   setSkipConfirmDisabled: (disabled: boolean) => void;
   /** `null` clears the star for that source. */
@@ -70,6 +73,7 @@ export const usePrefsStore = create<PrefsState>()(
   persist(
     (set) => ({
       preloadTier: 'auto',
+      preloadSkipped: [],
       skipConfirmDisabled: false,
       pinnedStart: {},
       toursSeen: [],
@@ -79,6 +83,11 @@ export const usePrefsStore = create<PrefsState>()(
       timeseriesChart: DEFAULT_TIMESERIES_CHART,
 
       setPreloadTier: (preloadTier) => set({ preloadTier }),
+      setPreloadSkipped: (collectionId, skipped) =>
+        set((s) => {
+          const others = s.preloadSkipped.filter((id) => id !== collectionId);
+          return { preloadSkipped: skipped ? [...others, collectionId] : others };
+        }),
       setTimeseriesChart: (patch) =>
         set((s) => ({ timeseriesChart: { ...s.timeseriesChart, ...patch } })),
       setSkipConfirmDisabled: (skipConfirmDisabled) => set({ skipConfirmDisabled }),

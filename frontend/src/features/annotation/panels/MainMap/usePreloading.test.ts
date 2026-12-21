@@ -17,6 +17,7 @@ import { useImageryStore } from '../../stores/imagery';
 import { useCampaignStore } from '../../stores/campaign';
 import {
   PRIORITY_UPCOMING,
+  preloadedCollectionIds,
   taskPercents,
   usePreloading,
   upcomingAddresses,
@@ -156,6 +157,13 @@ describe('visibleSliceJobs', () => {
       'https://t.test/ndvi/{z}/{x}/{y}.png',
       'https://t.test/other-later/{z}/{x}/{y}.png',
     ]);
+  });
+});
+
+describe('preloadedCollectionIds', () => {
+  it('drops a hidden collection the user switched off, never one with a window', () => {
+    expect(preloadedCollectionIds([100, 200, 300], [200], [])).toEqual([100, 200, 300]);
+    expect(preloadedCollectionIds([100, 200, 300], [200], [200, 300])).toEqual([100, 200]);
   });
 });
 

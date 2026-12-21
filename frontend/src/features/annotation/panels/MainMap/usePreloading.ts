@@ -219,11 +219,23 @@ export function visibleAddresses(
   return addresses;
 }
 
+/** The view's collections worth warming: every one with a window on the
+ *  canvas, and every hidden one the user has not switched preloading off for. */
+export function preloadedCollectionIds(
+  viewCollectionIds: readonly number[],
+  visibleCollectionIds: readonly number[],
+  skipped: readonly number[]
+): number[] {
+  return viewCollectionIds.filter(
+    (id) => visibleCollectionIds.includes(id) || !skipped.includes(id)
+  );
+}
+
 /**
- * The addresses the *next* task will open at: the cover slice of every
- * collection of the view's sources, landing collection first. Whether a
- * collection has a window on the canvas does not matter - the main map can be
- * switched to any of them.
+ * The addresses the *next* task will open at: the cover slice of each given
+ * collection of the view's sources, landing collection first. A collection
+ * without a window on the canvas counts too - the main map can be switched to
+ * any of them.
  *
  * A task transition resets imagery to the view's landing collection at its
  * cover slice and drops per-window slice memory (imagery.resetForTask), so
@@ -261,9 +273,9 @@ export interface PreloadingOptions {
   /** Centres the user is about to be shown, most imminent first. */
   upcoming?: LonLat[];
   viewportPx?: [number, number] | null;
-  /** Collection panels currently mounted on the canvas. Only decides which
-   *  in-flight requests survive a task change; upcoming tasks warm every
-   *  collection of the view regardless. */
+  /** Collection panels currently mounted on the canvas. They decide which
+   *  in-flight requests survive a task change and are always warmed; hidden
+   *  collections are warmed unless the user switched that off. */
   visibleCollectionIds: number[];
 }
 
@@ -330,6 +342,7 @@ export function usePreloading(options: PreloadingOptions): void {
   const windowSlices = useImageryStore((s) => s.windowSlices);
   const configuredStart = useCampaignStore((s) => s.taskStartCollectionId);
   const view = useCampaignStore((s) => s.view);
+  const preloadSkipped = usePrefsStore((s) => s.preloadSkipped);
   const upcomingKey = JSON.stringify(upcoming ?? []);
   const visibleCollectionsKey = visibleCollectionIds.join(',');
   const viewportKey = viewportTileKey(viewportPx);
@@ -341,9 +354,15 @@ export function usePreloading(options: PreloadingOptions): void {
         catalog,
         address,
         taskLandingCollectionId(configuredStart, address?.collectionId ?? null),
-        collectionsInView(catalog, view).map((c) => c.id)
+        preloadedCollectionIds(
+          collectionsInView(catalog, view).map((c) => c.id),
+          visibleCollectionIds,
+          preloadSkipped
+        )
       ),
-    [catalog, address, configuredStart, view]
+    // visibleCollectionsKey stands in for the array, rebuilt each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [catalog, address, configuredStart, view, visibleCollectionsKey, preloadSkipped]
   );
   const warmKey = JSON.stringify(warmAddresses);
 
