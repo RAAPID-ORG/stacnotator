@@ -19,6 +19,9 @@ import {
 import { useOrganizations } from '~/features/organizations/hooks/useOrganizations';
 import { pendingAdminActions } from '~/features/organizations/utils/organizations';
 import { projectSections, type ProjectSection } from '~/features/projects/projectSections';
+import { UPDATES } from '~/features/updates/entries';
+import { unseenUpdates } from '~/features/updates/unseen';
+import { useUpdatesStore } from '~/features/updates/updates.store';
 import { useAccountStore } from '~/shared/stores/account.store';
 import { CountBadge } from '~/shared/ui/Badge';
 import { capitalizeFirst } from '~/shared/utils/utility';
@@ -31,7 +34,6 @@ import {
   IconHome,
   IconMap,
   IconMegaphone,
-  IconOverview,
   IconPencil,
   IconRobot,
   IconShield,
@@ -55,7 +57,6 @@ const PROJECT_SECTION_ICON: Record<ProjectSection, ReactNode> = {
 };
 
 const CAMPAIGN_SECTION_ICON = {
-  overview: <IconOverview />,
   annotate: <IconPencil />,
   tasks: <IconTaskList />,
   annotations: <IconChart />,
@@ -67,8 +68,12 @@ const projectSectionPath = (projectId: number, section: ProjectSection) =>
   section === 'campaigns' ? projectPath(projectId) : `${projectPath(projectId)}?tab=${section}`;
 
 /** The name's first letter on a tile, standing in for a logo the app does not have. */
-const Monogram = ({ name }: { name: string }) => (
-  <span className="flex w-5 h-5 items-center justify-center rounded bg-neutral-100 text-[10px] font-semibold text-neutral-600">
+const Monogram = ({ name, tone = 'neutral' }: { name: string; tone?: 'neutral' | 'brand' }) => (
+  <span
+    className={`flex w-5 h-5 items-center justify-center rounded text-[10px] font-semibold ${
+      tone === 'brand' ? 'bg-brand-700 text-white' : 'bg-neutral-100 text-neutral-600'
+    }`}
+  >
     {name.trim().charAt(0).toUpperCase() || '?'}
   </span>
 );
@@ -79,13 +84,13 @@ type NavItemProps = {
   label: string;
   collapsed: boolean;
   active?: boolean;
-  depth?: 0 | 1 | 2;
+  depth?: 0 | 1;
   emphasis?: boolean;
   trailing?: ReactNode;
   onNavigate?: () => void;
 };
 
-const DEPTH_PADDING = ['pl-2', 'pl-5', 'pl-8'] as const;
+const DEPTH_PADDING = ['pl-2', 'pl-1.5'] as const;
 
 const NavItem = ({
   to,
@@ -113,7 +118,9 @@ const NavItem = ({
         {icon}
       </span>
       {!collapsed && (
-        <span className={`flex-1 min-w-0 ${emphasis ? 'break-words leading-[1.3]' : 'truncate'}`}>
+        <span
+          className={`flex-1 min-w-0 ${emphasis ? 'line-clamp-2 break-words leading-[1.3]' : 'truncate'}`}
+        >
           {label}
         </span>
       )}
@@ -134,11 +141,44 @@ const NavItem = ({
   );
 };
 
+/** The pages of the project or campaign above them, hung on a guide line. */
+const Pages = ({ children, collapsed }: { children: ReactNode; collapsed: boolean }) => (
+  <div
+    className={`flex flex-col gap-px ${collapsed ? '' : 'ml-[17px] border-l border-neutral-200 pl-1'}`}
+  >
+    {children}
+  </div>
+);
+
+/** A footer link shown as its icon alone; its name is the tooltip. */
+const IconLink = ({
+  to,
+  icon,
+  label,
+  active,
+  onNavigate,
+}: Pick<NavItemProps, 'to' | 'icon' | 'label' | 'active' | 'onNavigate'>) => (
+  <Link
+    to={to}
+    title={label}
+    aria-label={label}
+    aria-current={active ? 'page' : undefined}
+    onClick={onNavigate}
+    className={`relative flex h-8 w-8 items-center justify-center rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 [&>svg]:h-4 [&>svg]:w-4 ${
+      active
+        ? 'bg-brand-50 text-brand-800'
+        : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'
+    }`}
+  >
+    {icon}
+  </Link>
+);
+
 const SectionLabel = ({ children, collapsed }: { children: string; collapsed: boolean }) =>
   collapsed ? (
-    <div className="mx-2 my-2 border-t border-neutral-200" />
+    <div className="mx-2 my-1 border-t border-neutral-200" />
   ) : (
-    <div className="px-2 pt-5 pb-1 text-[11px] font-medium text-neutral-400">{children}</div>
+    <div className="px-2 pt-3 pb-1 text-[11px] font-medium text-neutral-400">{children}</div>
   );
 
 /**
@@ -158,6 +198,11 @@ export const AppSidebar = ({
   const isPlatformAdmin = useAccountStore((s) => s.account?.is_platform_admin ?? false);
   const { orgs } = useOrganizations();
   const approvals = pendingAdminActions(orgs, isPlatformAdmin).organizationApprovals;
+  const hasUnseenUpdates =
+    unseenUpdates(
+      UPDATES,
+      useUpdatesStore((s) => s.seenThrough)
+    ).length > 0;
 
   const match = PROJECT_ROUTE.exec(pathname);
   const projectId = match ? Number(match[1]) : null;
@@ -236,7 +281,10 @@ export const AppSidebar = ({
           )}
         </div>
 
-        <nav aria-label={t('nav.main')} className="flex-1 overflow-y-auto px-2 py-2">
+        <nav
+          aria-label={t('nav.main')}
+          className={`flex-1 overflow-y-auto px-2 ${collapsed ? 'py-1' : 'py-2'}`}
+        >
           <div className="flex flex-col gap-px">
             <NavItem
               to="/"
@@ -256,7 +304,7 @@ export const AppSidebar = ({
 
           {project && projectId !== null && (
             <>
-              <SectionLabel collapsed={collapsed}>{t('sidebar.currentProject')}</SectionLabel>
+              <SectionLabel collapsed={collapsed}>{t('sidebar.project')}</SectionLabel>
               <div className="flex flex-col gap-px" data-testid="sidebar-project">
                 <NavItem
                   to={projectPath(projectId)}
@@ -265,89 +313,105 @@ export const AppSidebar = ({
                   emphasis
                   {...item}
                 />
-                {campaignId === null &&
-                  projectSections(project).map((section) => (
-                    <NavItem
-                      key={section}
-                      to={projectSectionPath(projectId, section)}
-                      depth={1}
-                      active={onProjectPage && openProjectSection === section}
-                      icon={PROJECT_SECTION_ICON[section]}
-                      label={t(`sidebar.projectSections.${section}`)}
-                      {...item}
-                    />
-                  ))}
-                {campaignId !== null && campaign && (
-                  <>
+                {campaignId === null && (
+                  <Pages collapsed={collapsed}>
+                    {projectSections(project).map((section) => (
+                      <NavItem
+                        key={section}
+                        to={projectSectionPath(projectId, section)}
+                        depth={1}
+                        active={onProjectPage && openProjectSection === section}
+                        icon={PROJECT_SECTION_ICON[section]}
+                        label={t(`sidebar.projectSections.${section}`)}
+                        {...item}
+                      />
+                    ))}
+                  </Pages>
+                )}
+              </div>
+              {campaignId !== null && campaign && (
+                <>
+                  <SectionLabel collapsed={collapsed}>{t('sidebar.campaign')}</SectionLabel>
+                  <div className="flex flex-col gap-px" data-testid="sidebar-campaign">
                     <NavItem
                       to={campaignPath(projectId, campaignId)}
-                      depth={1}
                       active={openCampaignSection === null}
-                      icon={CAMPAIGN_SECTION_ICON.overview}
+                      icon={<Monogram name={campaign.name} tone="brand" />}
                       label={capitalizeFirst(campaign.name)}
                       emphasis
                       {...item}
                     />
-                    {campaignSections(campaign).map(
-                      (section) =>
-                        section && (
-                          <NavItem
-                            key={section}
-                            to={campaignPath(projectId, campaignId, section)}
-                            depth={2}
-                            active={openCampaignSection === section}
-                            icon={CAMPAIGN_SECTION_ICON[section]}
-                            label={t(`sidebar.campaignSections.${section}`)}
-                            {...item}
-                          />
-                        )
-                    )}
-                  </>
-                )}
-              </div>
+                    <Pages collapsed={collapsed}>
+                      {campaignSections(campaign).map(
+                        (section) =>
+                          section && (
+                            <NavItem
+                              key={section}
+                              to={campaignPath(projectId, campaignId, section)}
+                              depth={1}
+                              active={openCampaignSection === section}
+                              icon={CAMPAIGN_SECTION_ICON[section]}
+                              label={t(`sidebar.campaignSections.${section}`)}
+                              {...item}
+                            />
+                          )
+                      )}
+                    </Pages>
+                  </div>
+                </>
+              )}
             </>
           )}
         </nav>
 
-        <div className="flex flex-col gap-px px-2 pb-2">
-          <NavItem
+        <div
+          className={`flex gap-0.5 border-t border-neutral-200 px-2 py-1.5 ${
+            collapsed ? 'flex-col items-center' : 'items-center'
+          }`}
+          data-testid="sidebar-utilities"
+        >
+          <IconLink
             to={helpPath()}
             icon={<IconBook />}
             label={t('sidebar.helpGuides')}
             active={pathname === helpPath()}
-            {...item}
+            onNavigate={close}
           />
-          <NavItem
+          <IconLink
             to={updatesPath()}
-            icon={<IconMegaphone />}
+            icon={
+              <>
+                <IconMegaphone />
+                {hasUnseenUpdates && (
+                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-600 ring-2 ring-white" />
+                )}
+              </>
+            }
             label={t('sidebar.whatsNew')}
             active={pathname === updatesPath()}
-            {...item}
+            onNavigate={close}
           />
           {isPlatformAdmin && (
-            <NavItem
+            <IconLink
               to={platformAdminPath()}
               icon={
                 <>
                   <IconShield />
-                  {collapsed && (
-                    <CountBadge
-                      count={approvals}
-                      label={t('sidebar.awaitingApproval')}
-                      className="absolute -right-2 -top-1.5 ring-2 ring-white"
-                    />
-                  )}
+                  <CountBadge
+                    count={approvals}
+                    label={t('sidebar.awaitingApproval')}
+                    className="absolute -right-1 -top-1 ring-2 ring-white"
+                  />
                 </>
               }
               label={t('sidebar.platformAdmin')}
               active={pathname === platformAdminPath()}
-              trailing={<CountBadge count={approvals} label={t('sidebar.awaitingApproval')} />}
-              {...item}
+              onNavigate={close}
             />
           )}
         </div>
 
-        <div className="px-2 py-2 border-t border-neutral-200">
+        <div className="px-2 pb-2">
           <AccountMenu collapsed={collapsed} onNavigate={close} />
         </div>
       </aside>
