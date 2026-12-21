@@ -20,6 +20,7 @@
   "pageOf": "Page {{page}} of {{pages}}",
   "answers": {
     "none": "No answers recorded",
+    "confidence": "confidence {{value}}/5",
     "noneRecorded": "No answers recorded.",
     "hide": "Hide answers",
     "show": "Show answers",

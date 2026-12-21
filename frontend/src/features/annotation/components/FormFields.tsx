@@ -25,9 +25,11 @@ import {
   isDateRangeValue,
   isOptionIds,
   numberError,
+  setFieldExtra,
   setFieldValue,
   type FormValues,
 } from '../campaign/annotation';
+import { FIELD_CONFIDENCES, fieldComment, fieldConfidence } from '~/shared/utils/formValues';
 
 /** Keeps keyboard navigation legible inside scrollable panels. The focus call
  *  suppresses its own browser scroll so it cannot undo the centred reveal. */
@@ -549,6 +551,92 @@ function TimelineEntries({ lane, marks, values, onChange, disabled }: TimelineBo
   );
 }
 
+/** The comment and confidence a field asks for beside its answer. The
+ *  confidence is one click; the comment opens on a click and stays open once
+ *  it holds text. */
+function FieldExtras({
+  field,
+  values,
+  onChange,
+  disabled,
+}: {
+  field: FormField;
+  values: FormValues;
+  onChange: (next: FormValues) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation('annotation');
+  const comment = fieldComment(values, field.id);
+  const confidence = fieldConfidence(values, field.id);
+  const [commenting, setCommenting] = useState(false);
+
+  return (
+    <div data-field-extras className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {field.ask_confidence && (
+        <div
+          role="radiogroup"
+          aria-label={t('formFields.confidenceOf', { name: field.title })}
+          className="flex items-center gap-1 text-[10px] text-neutral-500"
+        >
+          {t('formFields.confidence')}
+          <span className="flex overflow-hidden rounded border border-neutral-300">
+            {FIELD_CONFIDENCES.map((level) => (
+              <button
+                key={level}
+                type="button"
+                role="radio"
+                aria-checked={confidence === level}
+                disabled={disabled}
+                className={`h-4.5 w-4.5 border-l border-neutral-300 text-[10px] tabular-nums first:border-l-0 enabled:cursor-pointer disabled:opacity-60 ${
+                  confidence === level
+                    ? 'bg-brand-600 font-semibold text-white'
+                    : 'bg-white text-neutral-600 enabled:hover:bg-neutral-100'
+                }`}
+                onClick={() =>
+                  onChange(
+                    setFieldExtra(
+                      values,
+                      field.id,
+                      'confidence',
+                      confidence === level ? null : level
+                    )
+                  )
+                }
+              >
+                {level}
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+      {field.ask_comment &&
+        (comment || commenting ? (
+          <input
+            type="text"
+            autoFocus={commenting && !comment}
+            value={comment}
+            maxLength={2000}
+            disabled={disabled}
+            aria-label={t('formFields.commentOn', { name: field.title })}
+            placeholder={t('formFields.comment')}
+            className="h-5 min-w-24 flex-1 rounded border border-neutral-300 bg-white px-1 text-[10px] text-neutral-900 disabled:opacity-60"
+            onChange={(e) => onChange(setFieldExtra(values, field.id, 'comment', e.target.value))}
+            onBlur={() => setCommenting(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            disabled={disabled}
+            className="text-[10px] text-neutral-500 underline-offset-2 enabled:cursor-pointer enabled:hover:text-neutral-800 enabled:hover:underline"
+            onClick={() => setCommenting(true)}
+          >
+            {t('formFields.addComment')}
+          </button>
+        ))}
+    </div>
+  );
+}
+
 function FieldInput({
   field,
   values,
@@ -608,8 +696,12 @@ export function FormFields({
 
   return (
     <>
-      {fields.map((field, index) =>
-        lanes.some((lane) => lane.field === field) ? null : (
+      {fields.map((field, index) => {
+        const asksExtras = field.ask_comment || field.ask_confidence;
+        const onLane = lanes.some((lane) => lane.field === field);
+        // A field answered in its lane still needs a place for what it asks beside the answer.
+        if (onLane && !asksExtras) return null;
+        return (
           <div
             key={field.id}
             data-form-field-id={field.id}
@@ -619,10 +711,15 @@ export function FormFields({
             }`}
           >
             <FieldHeader field={field} active={activeFieldIndex === index} />
-            <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
+            {!onLane && (
+              <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
+            )}
+            {asksExtras && (
+              <FieldExtras field={field} values={values} onChange={onChange} disabled={disabled} />
+            )}
           </div>
-        )
-      )}
+        );
+      })}
     </>
   );
 }

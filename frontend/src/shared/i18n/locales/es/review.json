@@ -22,6 +22,7 @@
   "pageOf": "Página {{page}} de {{pages}}",
   "answers": {
     "none": "No hay respuestas registradas",
+    "confidence": "confianza {{value}}/5",
     "noneRecorded": "No hay respuestas registradas.",
     "hide": "Ocultar respuestas",
     "show": "Mostrar respuestas",

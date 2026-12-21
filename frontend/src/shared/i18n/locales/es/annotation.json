@@ -745,6 +745,11 @@
     "hideForNowTip": "Ocultar por ahora: tu división de pantallas sigue guardada"
   },
   "formFields": {
+    "confidence": "Confianza",
+    "confidenceOf": "Confianza en {{name}}",
+    "comment": "Comentario",
+    "commentOn": "Comentario sobre {{name}}",
+    "addComment": "Añadir comentario",
     "timelineHint": "Se responde en su carril, debajo de la serie temporal.",
     "timelineNone": "Nada marcado",
     "timelineMarked_one": "{{count}} marcado",

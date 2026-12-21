@@ -24,10 +24,19 @@ export function FormAnswers({
 
   return (
     <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5" data-testid="form-answers">
-      {answered.map(({ field, text }) => (
+      {answered.map(({ field, text, comment, confidence }) => (
         <div key={field.id} className="contents">
           <dt className="text-[11px] font-medium text-neutral-500">{field.title}</dt>
-          <dd className="text-xs break-words text-neutral-800">{text}</dd>
+          <dd className="text-xs break-words text-neutral-800">
+            {text}
+            {(comment || confidence !== null) && (
+              <span className="block text-[11px] text-neutral-500">
+                {confidence !== null && t('answers.confidence', { value: confidence })}
+                {confidence !== null && comment && ' · '}
+                {comment}
+              </span>
+            )}
+          </dd>
         </div>
       ))}
     </dl>
