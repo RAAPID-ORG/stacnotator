@@ -4,7 +4,8 @@ import { sameValue } from '~/shared/utils/equality';
 
 export const GRID_COLS = 60;
 export const ROW_HEIGHT = 15;
-export const GRID_MARGIN: [number, number] = [6, 6];
+export const DEFAULT_SPACING = 6;
+export const MAX_SPACING = 16;
 /** A horizontal timeline is one track and its date chip: two rows hold it. */
 export const TIMELINE_HORIZONTAL_ROWS = 2;
 
@@ -45,6 +46,14 @@ export const EMPTY_LAYOUT: WorkspaceLayout = {
   windows: {},
   hidden: [],
 };
+
+/** `spacing` is the pixels between panels, and between the panels and the canvas edge. */
+export const gridConfig = (spacing: number) => ({
+  cols: GRID_COLS,
+  rowHeight: ROW_HEIGHT,
+  margin: [spacing, spacing] as [number, number],
+  containerPadding: [spacing, spacing] as [number, number],
+});
 
 export function toGridLayout(l: WorkspaceLayout): LayoutItem[] {
   return [

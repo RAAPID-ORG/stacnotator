@@ -655,13 +655,15 @@
   },
   "tray": {
     "hiddenPanels": "Hidden imagery panels ({{count}})",
-    "newSize": "Size new panels are added at",
+    "newSize": "Size of new panels, and spacing",
     "hideAll": "Hide all",
     "restoreHint": "Click a collection to add it back to the screen.",
     "perRow": "Per row",
     "perRowLabel": "Panels per row",
     "height": "Height",
     "heightLabel": "Panel height",
+    "spacing": "Spacing",
+    "spacingLabel": "Spacing between panels in pixels",
     "setup": {
       "title": "Setting up the workspace",
       "body": "Drag and resize panels into your team's starting arrangement, then select <strong>Save layout</strong> at the bottom of this panel to show imagery. Everyone can rearrange their own copy later through Edit Layout.",

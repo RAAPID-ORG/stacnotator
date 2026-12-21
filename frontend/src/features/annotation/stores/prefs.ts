@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { DEFAULT_SPACING, MAX_SPACING } from '../canvas/grid';
 import type { LabelStyle } from '../campaign/labelStyle';
 import type { RenderOverride } from '~/shared/imagery/tileColors';
 import type { VisualizationEdit } from '../campaign/visualizationEdits';
@@ -44,9 +45,12 @@ interface PrefsState {
   /** How the user redrew or copied a campaign's visualizations, by visualization id. */
   visualizationEdits: Record<number, VisualizationEdit>;
   timeseriesChart: TimeseriesChartOptions;
+  /** Pixels between the panels of the canvas. */
+  panelSpacing: number;
 
   setPreloadTier: (tier: PreloadTier) => void;
   setTimeseriesChart: (patch: Partial<TimeseriesChartOptions>) => void;
+  setPanelSpacing: (px: number) => void;
   setSkipConfirmDisabled: (disabled: boolean) => void;
   /** `null` clears the star for that source. */
   setPinnedStart: (sourceId: number, collectionId: number | null) => void;
@@ -77,10 +81,12 @@ export const usePrefsStore = create<PrefsState>()(
       customMapOverrides: {},
       visualizationEdits: {},
       timeseriesChart: DEFAULT_TIMESERIES_CHART,
+      panelSpacing: DEFAULT_SPACING,
 
       setPreloadTier: (preloadTier) => set({ preloadTier }),
       setTimeseriesChart: (patch) =>
         set((s) => ({ timeseriesChart: { ...s.timeseriesChart, ...patch } })),
+      setPanelSpacing: (px) => set({ panelSpacing: Math.min(MAX_SPACING, Math.max(0, px)) }),
       setSkipConfirmDisabled: (skipConfirmDisabled) => set({ skipConfirmDisabled }),
 
       setPinnedStart: (sourceId, collectionId) =>

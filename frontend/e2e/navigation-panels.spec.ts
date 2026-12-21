@@ -825,3 +825,21 @@ test.describe('touch devices', () => {
     await expect(page.getByTestId('slice-navigation')).toBeVisible();
   });
 });
+
+test('panel spacing goes down to zero and stays after a reload', async ({
+  annotationPage: page,
+}) => {
+  const main = page.locator('[data-panel-id="main"]');
+  const before = await main.boundingBox();
+  if (!before) throw new Error('Main map is missing');
+
+  await page.getByTestId('edit-layout-trigger').click();
+  await page.getByTestId('toggle-new-window-size').click();
+  await page.getByLabel('Spacing between panels in pixels').fill('0');
+  await expect.poll(async () => (await main.boundingBox())?.x).toBe(before.x - 6);
+  await expect.poll(async () => (await main.boundingBox())?.y).toBe(before.y - 6);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+
+  await page.reload();
+  await expect.poll(async () => (await main.boundingBox())?.x).toBe(before.x - 6);
+});
