@@ -2,7 +2,8 @@ import { useMemo, type ComponentType, type ReactNode } from 'react';
 import ReactGridLayout, { getCompactor } from 'react-grid-layout';
 import { useTranslation } from 'react-i18next';
 import { PANEL_DRAG_CANCEL_SELECTOR, PANEL_DRAG_HANDLE_CLASS, PanelHost } from '../PanelHost';
-import { GRID_COLS, GRID_MARGIN, ROW_HEIGHT, type LayoutItem } from '../grid';
+import { gridConfig, type LayoutItem } from '../grid';
+import { usePrefsStore } from '../../stores/prefs';
 import type { PanelDef } from '../../panels/panels';
 import { useContainerSize } from '~/shared/hooks/useContainerSize';
 import { useGridGestureRecovery } from '../useGridGestureRecovery';
@@ -13,12 +14,6 @@ const DRAG_HANDLE_SELECTOR = `.${PANEL_DRAG_HANDLE_CLASS}`;
 // Free positioning (no auto-compaction), overlap disallowed, and dragging
 // into occupied space blocked - panels stay exactly where the user puts them.
 const SCREEN_COMPACTOR = getCompactor(null, false, true);
-const GRID_CONFIG = {
-  cols: GRID_COLS,
-  rowHeight: ROW_HEIGHT,
-  margin: GRID_MARGIN,
-  containerPadding: GRID_MARGIN,
-};
 
 export interface ScreenWindowBounds {
   width: number;
@@ -92,6 +87,8 @@ function ScreenGrid({
 
   // react-grid-layout memoizes against the *identity* of these config props, so
   // keep them stable across renders to avoid needlessly re-firing its effects.
+  const spacing = usePrefsStore((s) => s.panelSpacing);
+  const grid = useMemo(() => gridConfig(spacing), [spacing]);
   const dragConfig = useMemo(
     () => ({ enabled: editing, handle: DRAG_HANDLE_SELECTOR, cancel: PANEL_DRAG_CANCEL_SELECTOR }),
     [editing]
@@ -118,7 +115,7 @@ function ScreenGrid({
           <ReactGridLayout
             width={width}
             layout={renderableLayout}
-            gridConfig={GRID_CONFIG}
+            gridConfig={grid}
             dragConfig={dragConfig}
             resizeConfig={resizeConfig}
             compactor={SCREEN_COMPACTOR}
