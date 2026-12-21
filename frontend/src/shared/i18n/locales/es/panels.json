@@ -235,6 +235,10 @@
     "snapImagery": "Imágenes",
     "snapPoints": "Puntos",
     "snapOff": "No",
+    "asMenu": "Elegir el carril desde un menú",
+    "asMenuTitle": "Omite los carriles y ofrece las preguntas con fecha en un menú bajo el gráfico; la elegida se responde sobre el gráfico.",
+    "pickLane": "Pregunta con fecha a responder",
+    "noLane": "Ninguna",
     "hideInControls": "Ocultar preguntas con fecha en los controles",
     "hideInControlsTitle": "Las fechas, los intervalos y las líneas de tiempo se responden aquí en sus carriles, así que los controles pueden omitirlos."
   },

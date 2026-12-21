@@ -43,13 +43,14 @@ export interface OptionsPopoverProps {
   onSmoothingChange: (next: SmoothingOptions) => void;
   showDots: boolean;
   onShowDotsChange: (v: boolean) => void;
-  /** Left out where the campaign's form has no dates to mark on the chart. */
   /** The form's dated questions, when it has any. */
   dated?: {
     snapMarks: SnapMarks;
     onSnapMarksChange: (snap: SnapMarks) => void;
     hideDatedFields: boolean;
     onHideDatedFieldsChange: (hide: boolean) => void;
+    lanesAsMenu: boolean;
+    onLanesAsMenuChange: (asMenu: boolean) => void;
   };
 }
 
@@ -165,6 +166,13 @@ export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
               title={t('timeLanes.hideInControlsTitle')}
               checked={dated.hideDatedFields}
               onChange={dated.onHideDatedFieldsChange}
+            />
+            <ToggleRow
+              option="lanes-as-menu"
+              label={t('timeLanes.asMenu')}
+              title={t('timeLanes.asMenuTitle')}
+              checked={dated.lanesAsMenu}
+              onChange={dated.onLanesAsMenuChange}
             />
           </div>
         )}

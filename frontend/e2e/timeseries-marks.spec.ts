@@ -123,7 +123,8 @@ test.describe('Answering dated questions over the time series', () => {
     await page.keyboard.press('Escape');
 
     await expect(lane(page, 'Phenology').locator('[data-time-mark]')).toHaveCount(2);
-    await page.locator('[data-plot-mark]').nth(1).getByRole('button').click();
+    // A click on a mark edits it instead of placing another.
+    await dragPlot(page, 0.6);
     await option(page, 'Peak').click();
     await expect(page.locator('[data-form-field-id="3"] [data-timeline-summary]')).toHaveText(
       '2 marked'
@@ -213,6 +214,23 @@ test.describe('Answering dated questions over the time series', () => {
     ).toHaveAttribute('aria-pressed', 'false');
     await dragPlot(page, 0.9);
     await expect(season).toHaveValue(SLICE_2024_01.start_date);
+  });
+
+  test('the lanes can be swapped for a menu that picks the one to answer', async ({
+    annotationPage: page,
+  }) => {
+    await loadWithFields(page, [HARVEST, SEASON]);
+    await page.getByRole('button', { name: 'Chart options' }).click();
+    await page.getByRole('switch', { name: 'Pick the lane from a menu' }).click();
+    await page.getByRole('button', { name: 'Chart options' }).click();
+    await expect(page.locator('[data-time-lane]')).toHaveCount(0);
+
+    await page.getByLabel('Dated question to answer').selectOption({ label: 'Harvest *' });
+    await dragPlot(page, 0.7);
+    await expect(page.locator('[data-form-field-id="1"] input')).toHaveValue(
+      SLICE_2024_06.start_date
+    );
+    await expect(page.locator('[data-plot-mark="Harvest"]')).toBeVisible();
   });
 
   test('dated questions can be left out of the controls and are still submitted', async ({

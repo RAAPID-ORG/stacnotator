@@ -26,6 +26,8 @@ export function TimeseriesHeader() {
   const setSnapMarks = usePrefsStore((s) => s.setSnapMarks);
   const hideDatedFields = usePrefsStore((s) => s.hideDatedFields);
   const setHideDatedFields = usePrefsStore((s) => s.setHideDatedFields);
+  const lanesAsMenu = usePrefsStore((s) => s.lanesAsMenu);
+  const setLanesAsMenu = usePrefsStore((s) => s.setLanesAsMenu);
   const marksDates = markLanes(useCampaign().settings.form_fields).length > 0;
 
   const [infoOpen, setInfoOpen] = useState(false);
@@ -94,6 +96,8 @@ export function TimeseriesHeader() {
                   onSnapMarksChange: setSnapMarks,
                   hideDatedFields,
                   onHideDatedFieldsChange: setHideDatedFields,
+                  lanesAsMenu,
+                  onLanesAsMenuChange: setLanesAsMenu,
                 }
               : undefined
           }

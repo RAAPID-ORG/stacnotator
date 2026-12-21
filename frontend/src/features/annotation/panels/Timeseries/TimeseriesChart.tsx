@@ -108,6 +108,7 @@ export function Chart({ series, points }: ChartProps) {
   // navigating, and panning moves to Shift.
   const marking = answers.setValues !== null && lanes.some((lane) => lane.field.id === markLane);
   const snapMarks = usePrefsStore((s) => s.snapMarks);
+  const lanesAsMenu = usePrefsStore((s) => s.lanesAsMenu);
 
   const toggleDataset = useCallback((index: number) => {
     setHiddenDatasets((prev) => {
@@ -499,6 +500,7 @@ export function Chart({ series, points }: ChartProps) {
       <TimeLanes
         frame={frame}
         lanes={lanes}
+        asMenu={lanesAsMenu}
         activeId={markLane}
         onActivate={setMarkLane}
         values={answers.values}

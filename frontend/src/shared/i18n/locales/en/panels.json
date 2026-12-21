@@ -233,6 +233,10 @@
     "snapImagery": "Imagery",
     "snapPoints": "Points",
     "snapOff": "Off",
+    "asMenu": "Pick the lane from a menu",
+    "asMenuTitle": "Leaves the lanes out and offers the dated questions in a menu under the chart; the chosen one is answered on the plot.",
+    "pickLane": "Dated question to answer",
+    "noLane": "None",
     "hideInControls": "Hide dated questions in controls",
     "hideInControlsTitle": "Dates, date ranges and timelines are answered in their lanes here, so the controls can leave them out."
   },

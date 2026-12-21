@@ -51,11 +51,15 @@ interface PrefsState {
   snapMarks: SnapMarks;
   /** Leave the form's dated questions to their lanes on the time series. */
   hideDatedFields: boolean;
+  /** Pick the lane to answer from a menu under the time series, in place of
+   *  listing every lane there. */
+  lanesAsMenu: boolean;
 
   setPreloadTier: (tier: PreloadTier) => void;
   setTimeseriesChart: (patch: Partial<TimeseriesChartOptions>) => void;
   setSnapMarks: (snap: SnapMarks) => void;
   setHideDatedFields: (hide: boolean) => void;
+  setLanesAsMenu: (asMenu: boolean) => void;
   setSkipConfirmDisabled: (disabled: boolean) => void;
   /** `null` clears the star for that source. */
   setPinnedStart: (sourceId: number, collectionId: number | null) => void;
@@ -88,12 +92,14 @@ export const usePrefsStore = create<PrefsState>()(
       timeseriesChart: DEFAULT_TIMESERIES_CHART,
       snapMarks: 'imagery',
       hideDatedFields: false,
+      lanesAsMenu: false,
 
       setPreloadTier: (preloadTier) => set({ preloadTier }),
       setTimeseriesChart: (patch) =>
         set((s) => ({ timeseriesChart: { ...s.timeseriesChart, ...patch } })),
       setSnapMarks: (snapMarks) => set({ snapMarks }),
       setHideDatedFields: (hideDatedFields) => set({ hideDatedFields }),
+      setLanesAsMenu: (lanesAsMenu) => set({ lanesAsMenu }),
       setSkipConfirmDisabled: (skipConfirmDisabled) => set({ skipConfirmDisabled }),
 
       setPinnedStart: (sourceId, collectionId) =>

@@ -38,15 +38,20 @@ export interface Guide extends DaySpan {
   color: string;
 }
 
-/** The height of one row of marks, in a lane and at the top of the plot. */
+/** The height of one row of marks in a lane. */
 const ROW = 14;
 const UNANSWERED = '#737373';
+/** How far the pointer may stray, in pixels, and still click rather than drag. */
+const CLICK_SLACK = 3;
+const MENU_WIDTH = 144;
 
 /** A mark being placed on the plot, or one of its edges being moved. `anchor`
  *  is where the drag began, `fixed` the edge that stays put when there is one. */
 interface Drag {
   /** Where the time axis starts on screen. */
   origin: number;
+  pressedAt: number;
+  moved: boolean;
   lane: Lane;
   mark: TimeMark | null;
   anchor: number;
@@ -83,6 +88,8 @@ export interface TimeLanesProps {
   /** Null until the chart has laid itself out; the lanes share its time axis. */
   frame: ChartFrame | null;
   lanes: Lane[];
+  /** Offer the lanes in a menu under the plot, in place of listing them. */
+  asMenu: boolean;
   /** The lane a click or drag on the plot answers, by field id. */
   activeId: number | null;
   onActivate: (fieldId: number | null) => void;
@@ -96,18 +103,20 @@ export interface TimeLanesProps {
 
 /**
  * The form's dated questions, answered where the time series is read. Each
- * field has a lane under the plot, on its time axis, showing what it holds.
- * Clicking a lane makes it the active one: its marks are then drawn over the
- * plot, where a click marks a date and a drag a period. A timeline asks which
- * option a mark is, and one with fixed periods takes an option per period.
+ * field has a lane under the plot, on its time axis, showing what it holds;
+ * a narrow panel can list them in a menu instead. Selecting a lane shows its
+ * marks over the plot, where a click marks a date and a drag a period. A
+ * timeline asks which option a mark is, a click on a mark changes or removes
+ * it, and one with fixed periods takes an option per period.
  *
- * While a lane is active the plot's drag belongs to it and Shift hands the
- * pointer back to the chart; with none active the chart is left as it was.
+ * While a lane is selected the plot's drag belongs to it and Shift hands the
+ * pointer back to the chart; with none selected the chart is left as it was.
  */
 export function TimeLanes({
   children,
   frame,
   lanes,
+  asMenu,
   activeId,
   onActivate,
   values,
@@ -119,13 +128,29 @@ export function TimeLanes({
   const [drag, setDrag] = useState<Drag | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [hovered, setHovered] = useState<Guide | null>(null);
+  const [overMark, setOverMark] = useState(false);
 
   const active = (onChange && lanes.find((lane) => lane.field.id === activeId)) || null;
+  const activeMarks = active ? laneMarks(active, values) : [];
   const x = (day: string) => (frame ? xAtTime(frame, dayTime(day)) : 0);
   const box = (span: DaySpan) => ({
     left: x(span.start),
     width: Math.max(x(span.end) - x(span.start), 0),
   });
+  const axisX = (e: { clientX: number; currentTarget: Element }) =>
+    e.clientX - e.currentTarget.getBoundingClientRect().left - (frame?.left ?? 0);
+
+  /** What a click at this point of the time axis edits: the narrowest mark of
+   *  the selected timeline there, or its fixed period. */
+  const editableAt = (at: number): DaySpan | null => {
+    const within = (span: DaySpan) =>
+      x(span.start) - CLICK_SLACK <= at && at <= x(span.end) + CLICK_SLACK;
+    if (active?.periods) return active.periods.find(within) ?? null;
+    if (active?.field.type !== 'timeline') return null;
+    const hits = activeMarks.filter(within);
+    const days = (span: DaySpan) => dayTime(span.end) - dayTime(span.start);
+    return hits.sort((a, b) => days(a) - days(b))[0] ?? null;
+  };
 
   const begin = (
     e: ReactPointerEvent<HTMLElement>,
@@ -139,34 +164,56 @@ export function TimeLanes({
     const origin = plot.getBoundingClientRect().left + frame.left;
     const time = timeAtX(frame, e.clientX - origin);
     setChoice(null);
-    setDrag({ lane: active, mark, fixed, origin, anchor: time, current: time });
+    setDrag({
+      lane: active,
+      mark,
+      fixed,
+      origin,
+      pressedAt: e.clientX,
+      moved: false,
+      anchor: time,
+      current: time,
+    });
   };
 
   const move = (e: ReactPointerEvent<HTMLElement>) => {
-    if (frame && drag) setDrag({ ...drag, current: timeAtX(frame, e.clientX - drag.origin) });
+    if (!frame) return;
+    if (!drag) return setOverMark(editableAt(axisX(e)) !== null);
+    setDrag({
+      ...drag,
+      moved: drag.moved || Math.abs(e.clientX - drag.pressedAt) > CLICK_SLACK,
+      current: timeAtX(frame, e.clientX - drag.origin),
+    });
   };
 
-  /** Ask which option a span of `lane` is, in a menu under its row of the plot. */
-  const choose = (lane: Lane, span: DaySpan, mark: TimeMark | null, row = 0) => {
-    if (!frame) return;
+  /** Ask which option a span of `lane` is, in a menu where the pointer is. */
+  const choose = (
+    e: { clientX: number; clientY: number; currentTarget: Element },
+    lane: Lane,
+    span: DaySpan,
+    mark: TimeMark | null
+  ) => {
+    const plot = e.currentTarget.getBoundingClientRect();
     setChoice({
       lane,
       span,
       mark,
-      left: frame.left + Math.min(Math.max(x(span.start), 0), Math.max(frame.width - 144, 0)),
-      top: frame.top + (row + 1) * ROW + 2,
+      left: Math.min(e.clientX - plot.left, Math.max(plot.width - MENU_WIDTH, 0)),
+      top: Math.min(e.clientY - plot.top + 4, Math.max(plot.height - 96, 0)),
     });
   };
 
-  const finish = () => {
+  const finish = (e: ReactPointerEvent<HTMLElement>) => {
     if (!drag || !onChange) return;
     const { lane, mark } = drag;
     const span = dragSpan(drag, snapTo);
+    const clicked = !mark && !drag.moved ? editableAt(axisX(e)) : null;
     setDrag(null);
-    if (mark) onChange(changeMark(values, mark, span));
+    if (clicked) choose(e, lane, clicked, activeMarks.find((m) => sameSpan(m, clicked)) ?? null);
+    else if (mark) onChange(changeMark(values, mark, span));
     else if (lane.kinds.length === 1)
       onChange(addMark(values, lane.kinds[0], span.start, span.end));
-    else choose(lane, span, null);
+    else choose(e, lane, span, null);
     onVisit(drag.current);
   };
 
@@ -179,20 +226,16 @@ export function TimeLanes({
     setChoice(null);
   };
 
-  /** The active lane takes the press; Shift leaves it to the chart. */
+  /** The selected lane takes the press; Shift leaves it to the chart. */
   const pressPlot = (e: ReactPointerEvent<HTMLElement>) => {
     if (active && !active.periods && !e.shiftKey) begin(e, null, null);
   };
 
   /** Fixed periods are not drawn: a click on the plot answers the one under it. */
   const clickPlot = (e: ReactMouseEvent<HTMLElement>) => {
-    if (!frame || !active?.periods || e.shiftKey) return;
-    const origin = e.currentTarget.getBoundingClientRect().left + frame.left;
-    const day = isoDay(timeAtX(frame, e.clientX - origin));
-    const period = active.periods.find((p) => p.start <= day && day <= p.end);
-    if (!period) return;
-    const answer = laneMarks(active, values).find((mark) => sameSpan(mark, period));
-    choose(active, period, answer ?? null);
+    if (!active?.periods || e.shiftKey) return;
+    const period = editableAt(axisX(e));
+    if (period) choose(e, active, period, activeMarks.find((m) => sameSpan(m, period)) ?? null);
   };
 
   const guide: Guide | null = drag
@@ -201,18 +244,50 @@ export function TimeLanes({
       ? { ...choice.span, color: choice.mark?.kind.color ?? UNANSWERED }
       : hovered;
 
-  const activeMarks = active ? laneMarks(active, values) : [];
-  const activeRows = markRows(activeMarks);
-  const single = active?.field.type !== 'timeline';
+  const statusOf = (lane: Lane, marks: TimeMark[]) =>
+    drag && lane === active
+      ? spanDates(dragSpan(drag, snapTo))
+      : lane.periods
+        ? t('timeLanes.answered', { done: marks.length, total: lane.periods.length })
+        : lane.field.type !== 'timeline' && marks[0]
+          ? spanDates(marks[0])
+          : !onChange
+            ? t('timeLanes.readOnly')
+            : marks.length === 0
+              ? t('timeLanes.unanswered')
+              : '';
+
+  /** A date or date range holds one answer, cleared here; a timeline's marks
+   *  are removed one by one on the plot. */
+  const clearButton = (lane: Lane, marks: TimeMark[]) =>
+    lane.field.type !== 'timeline' &&
+    marks[0] &&
+    onChange && (
+      <button
+        type="button"
+        aria-label={t('timeLanes.clear', { name: lane.field.title })}
+        title={t('timeLanes.clear', { name: lane.field.title })}
+        className="rounded text-neutral-400 hover:bg-neutral-100 hover:text-red-600 cursor-pointer"
+        onClick={(e) => {
+          e.stopPropagation();
+          onChange(removeMark(values, marks[0]));
+        }}
+      >
+        <IconClose className="h-2.5 w-2.5" />
+      </button>
+    );
 
   return (
     <div data-time-lanes className="relative flex min-h-0 flex-1 flex-col select-none">
       <div
         data-time-plot
-        className={`relative min-h-16 w-full flex-1 ${active ? 'touch-none' : ''}`}
+        className={`relative min-h-16 w-full flex-1 ${active ? 'touch-none' : ''} ${
+          overMark && !drag ? '[&>canvas]:cursor-pointer!' : ''
+        }`}
         onPointerDown={pressPlot}
         onClick={clickPlot}
         onPointerMove={move}
+        onPointerLeave={() => setOverMark(false)}
         onPointerUp={finish}
         onPointerCancel={() => setDrag(null)}
       >
@@ -223,10 +298,9 @@ export function TimeLanes({
             style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
           >
             {active?.periods?.map((period) => {
-              const mark = activeMarks.find((m) => sameSpan(m, period));
-              const color = mark?.kind.color;
+              const color = activeMarks.find((m) => sameSpan(m, period))?.kind.color;
               return (
-                <div
+                <span
                   key={period.start}
                   data-plot-period={periodLabel(period)}
                   className={`absolute inset-y-0 border-x ${color ? '' : 'border-dashed border-neutral-300'}`}
@@ -235,29 +309,15 @@ export function TimeLanes({
                     borderColor: color,
                     backgroundColor: color && `${color}14`,
                   }}
-                >
-                  <div
-                    className={`flex items-center gap-1 overflow-hidden px-1 text-[9px] leading-none whitespace-nowrap ${
-                      color ? 'font-semibold text-white' : 'bg-white/80 text-neutral-500'
-                    }`}
-                    style={{ height: ROW, backgroundColor: color }}
-                  >
-                    <span className={color ? 'font-normal opacity-80' : ''}>
-                      {periodLabel(period)}
-                    </span>
-                    {mark?.kind.name}
-                  </div>
-                </div>
+                />
               );
             })}
 
             {active &&
               !active.periods &&
-              activeMarks.map((mark, index) => {
+              activeMarks.map((mark) => {
                 if (drag?.mark && drag.mark.entry === mark.entry) return null;
-                const isDate = mark.start === mark.end;
                 const { color, name } = mark.kind;
-                const row = activeRows[index];
                 const edge = (side: 'start' | 'end') => (
                   <span
                     data-plot-mark-edge={side}
@@ -266,41 +326,21 @@ export function TimeLanes({
                     onPointerDown={(e) => begin(e, mark, side === 'start' ? mark.end : mark.start)}
                   />
                 );
-                const label = `flex items-center px-1 text-[9px] font-semibold leading-none whitespace-nowrap text-white ${
-                  isDate ? 'absolute left-0 rounded-r-sm' : 'w-full overflow-hidden'
-                }`;
                 return (
-                  <div
+                  <span
                     key={`${mark.start}:${mark.end}:${mark.kind.option}`}
                     data-plot-mark={name}
-                    className="absolute bottom-0 border-x"
+                    className="absolute inset-y-0 border-x"
                     style={{
                       ...box(mark),
-                      top: row * ROW,
                       minWidth: 1,
                       borderColor: color,
                       backgroundColor: `${color}14`,
                     }}
                   >
-                    {single ? (
-                      <div className={label} style={{ height: ROW, backgroundColor: color }}>
-                        {spanDates(mark)}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        title={`${name}: ${spanDates(mark)}`}
-                        className={`${label} pointer-events-auto cursor-pointer text-left`}
-                        style={{ height: ROW, backgroundColor: color }}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => choose(active, mark, mark, row)}
-                      >
-                        {name}
-                      </button>
-                    )}
-                    {!isDate && edge('start')}
-                    {!isDate && edge('end')}
-                  </div>
+                    {mark.start !== mark.end && edge('start')}
+                    {mark.start !== mark.end && edge('end')}
+                  </span>
                 );
               })}
 
@@ -330,26 +370,57 @@ export function TimeLanes({
         )}
       </div>
 
-      {frame && lanes.length > 0 && (
-        <div className="flex max-h-36 flex-shrink-0 flex-col gap-0.5 overflow-y-auto [scrollbar-width:thin]">
+      {frame && lanes.length > 0 && asMenu && (
+        <div
+          className="flex h-5 flex-shrink-0 items-center gap-1.5 text-[9px] leading-none"
+          style={{ paddingLeft: frame.left }}
+        >
+          <select
+            aria-label={t('timeLanes.pickLane')}
+            title={t('timeLanes.pickLane')}
+            value={active?.field.id ?? ''}
+            disabled={!onChange}
+            className="h-4.5 max-w-[45%] rounded border border-neutral-300 bg-white px-0.5 text-[10px] text-neutral-800 disabled:opacity-60"
+            onChange={(e) => onActivate(e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">{t('timeLanes.noLane')}</option>
+            {lanes.map(({ field }) => (
+              <option key={field.id} value={field.id}>
+                {field.required ? `${field.title} *` : field.title}
+              </option>
+            ))}
+          </select>
+          {active && (
+            <>
+              <span data-time-lane-status className="shrink-0 tabular-nums text-neutral-400">
+                {statusOf(active, activeMarks)}
+              </span>
+              {clearButton(active, activeMarks)}
+              {active.field.type === 'timeline' && (
+                <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-neutral-600">
+                  {active.kinds.map((kind) => (
+                    <span key={kind.option} className="flex items-center gap-0.5">
+                      <span
+                        className="h-1.5 w-1.5 rounded-sm"
+                        style={{ backgroundColor: kind.color }}
+                      />
+                      {kind.name}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {frame && lanes.length > 0 && !asMenu && (
+        <div className="flex max-h-36 min-h-7 flex-col gap-0.5 overflow-y-auto [scrollbar-width:thin]">
           {lanes.map((lane) => {
             const { field } = lane;
             const isActive = active === lane;
             const marks = laneMarks(lane, values);
             const rows = markRows(marks);
-            const placing = drag && isActive ? dragSpan(drag, snapTo) : null;
-            const oneAnswer = field.type !== 'timeline';
-            const status = placing
-              ? spanDates(placing)
-              : lane.periods
-                ? t('timeLanes.answered', { done: marks.length, total: lane.periods.length })
-                : oneAnswer && marks[0]
-                  ? spanDates(marks[0])
-                  : !onChange
-                    ? t('timeLanes.readOnly')
-                    : marks.length === 0
-                      ? t('timeLanes.unanswered')
-                      : '';
             const point = (span: DaySpan, color: string) => ({
               onPointerEnter: () => setHovered({ ...span, color }),
               onPointerLeave: () => setHovered(null),
@@ -359,7 +430,7 @@ export function TimeLanes({
               <div
                 key={field.id}
                 data-time-lane={field.title}
-                className={onChange ? 'cursor-pointer' : ''}
+                className={`shrink-0 ${onChange ? 'cursor-pointer' : ''}`}
                 style={{ paddingLeft: frame.left, width: frame.left + frame.width }}
                 onClick={() => onChange && onActivate(isActive ? null : field.id)}
               >
@@ -382,22 +453,9 @@ export function TimeLanes({
                   </button>
                   {field.required && <span className="text-red-500">*</span>}
                   <span data-time-lane-status className="truncate tabular-nums text-neutral-400">
-                    {status}
+                    {statusOf(lane, marks)}
                   </span>
-                  {oneAnswer && marks[0] && onChange && (
-                    <button
-                      type="button"
-                      aria-label={t('timeLanes.clear', { name: field.title })}
-                      title={t('timeLanes.clear', { name: field.title })}
-                      className="rounded text-neutral-400 hover:bg-neutral-100 hover:text-red-600 cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onChange(removeMark(values, marks[0]));
-                      }}
-                    >
-                      <IconClose className="h-2.5 w-2.5" />
-                    </button>
-                  )}
+                  {clearButton(lane, marks)}
                 </div>
 
                 <div
@@ -452,7 +510,7 @@ export function TimeLanes({
                           }}
                           {...point(mark, color)}
                         >
-                          {!oneAnswer && name}
+                          {field.type === 'timeline' && name}
                         </span>
                       );
                     })}
