@@ -45,6 +45,7 @@ import {
 import {
   coversPanels,
   defaultWindowItem,
+  startingLayout,
   fromGridLayout,
   mergeLayoutChange,
   mobileStack,
@@ -61,6 +62,9 @@ import {
   focusCameraTarget,
   focusFirstViewSetup,
   loadCameraTarget,
+  mainCamera,
+  rememberedExplorePlace,
+  rememberExplorePlace,
 } from './map/camera';
 import { buildPanels, MAIN_MAP_PANEL, type PanelDef } from './panels/panels';
 import { loadCampaign } from './loadCampaign';
@@ -256,6 +260,7 @@ export function AnnotationPage() {
             campaignBbox: cat?.bbox ?? null,
             workingZoom,
             deepLinkCenter: link.center,
+            explorePlace: rememberedExplorePlace(campaignId),
           })
         );
 
@@ -294,6 +299,15 @@ export function AnnotationPage() {
     // A new campaign is a whole new page; nothing else re-runs the load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, currentUserId]);
+
+  // Unsubscribed in the same commit that leaves Explore, so the move to the
+  // task the annotator returns to never overwrites where Explore was.
+  useEffect(() => {
+    if (load !== 'ready' || workMode !== 'explore') return;
+    return mainCamera.onChange(({ center, zoom }) =>
+      rememberExplorePlace(campaignId, { center, zoom })
+    );
+  }, [load, workMode, campaignId]);
 
   // The task and its set stay in the address, read back by the load above, so
   // a reload or a return through the browser's history lands where the user
@@ -564,7 +578,10 @@ export function AnnotationPage() {
   if (load === 'loading') return <LoadingGate />;
   if (load === 'failed' || !campaign || !catalog) return <NotFoundGate />;
 
-  if (isSettingUp && !bypassRegistering) {
+  // An admin lays out the first view while imagery registers; the panels show
+  // it is still registering once there is one.
+  const awaitsFirstView = policy.isAdmin && campaign.imagery_views.length === 0;
+  if (isSettingUp && !bypassRegistering && !awaitsFirstView) {
     return (
       <RegisteringGate
         campaign={campaign}
@@ -581,7 +598,7 @@ export function AnnotationPage() {
         campaign={campaign}
         isCampaignAdmin={policy.isAdmin}
         onNavigateSettings={goTo('settings')}
-        onCreateFirstView={() => {
+        onCreateFirstView={(startWith) => {
           void createImageryView({
             path: { campaign_id: campaign.id },
             body: {
@@ -593,9 +610,19 @@ export function AnnotationPage() {
               const currentCampaign = useCampaignStore.getState().campaign;
               if (!res.data || currentCampaign?.id !== campaign.id) return;
               setSettingUpFirstView(true);
+              setBypassRegistering(true);
               useCampaignStore
                 .getState()
                 .setCampaign({ ...currentCampaign, imagery_views: [res.data] });
+              const layout = useLayoutStore.getState();
+              layout.setLayout(
+                startingLayout(
+                  layout.currentLayout,
+                  startWith,
+                  currentCampaign.imagery_sources.flatMap((s) => s.collections.map((c) => c.id)),
+                  groupTimeseriesIntoWindows(currentCampaign.time_series).map((w) => w.key)
+                )
+              );
               focusFirstViewSetup(currentCampaign.imagery_sources[0]?.default_zoom ?? null);
               useLayoutStore.getState().startEditing();
             })

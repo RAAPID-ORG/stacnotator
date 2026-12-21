@@ -41,24 +41,35 @@ function withBase(field: FormField, patch: Partial<FieldBase>): FormField {
   return { ...field, ...patch };
 }
 
+function nextDefinitionId(items: { id: number }[]): number {
+  return items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+}
+
 interface FormFieldsEditorProps {
   value: FormField[];
   onChange: (fields: FormField[]) => void;
+  answeredFieldIds?: number[];
+  saved?: FormField[];
 }
 
-export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => {
+export const FormFieldsEditor = ({
+  value,
+  onChange,
+  answeredFieldIds = [],
+  saved = [],
+}: FormFieldsEditorProps) => {
   const { t } = useTranslation('campaigns');
   const titleRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
   const addField = useCallback(() => {
-    const nextId = value.length === 0 ? 1 : Math.max(...value.map((f) => f.id)) + 1;
-    const field = makeField('category', { id: nextId, title: '', required: false });
+    const id = nextDefinitionId([...saved, ...value]);
+    const field = makeField('category', { id, title: '', required: false });
     onChange([...value, field]);
 
     requestAnimationFrame(() => {
-      titleRefs.current.get(nextId)?.focus();
+      titleRefs.current.get(id)?.focus();
     });
-  }, [value, onChange]);
+  }, [value, saved, onChange]);
 
   const replaceField = (next: FormField) => {
     onChange(value.map((f) => (f.id === next.id ? next : f)));
@@ -74,6 +85,8 @@ export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => 
         <FieldRow
           key={field.id}
           field={field}
+          saved={saved.find((f) => f.id === field.id)}
+          answered={answeredFieldIds.includes(field.id)}
           onChange={replaceField}
           onRemove={() => removeField(field.id)}
           titleInputRef={(el) => {
@@ -104,11 +117,15 @@ export const FormFieldsEditor = ({ value, onChange }: FormFieldsEditorProps) => 
 
 const FieldRow = ({
   field,
+  saved,
+  answered,
   onChange,
   onRemove,
   titleInputRef,
 }: {
   field: FormField;
+  saved?: FormField;
+  answered: boolean;
   onChange: (next: FormField) => void;
   onRemove: () => void;
   titleInputRef: (el: HTMLInputElement | null) => void;
@@ -146,6 +163,7 @@ const FieldRow = ({
             <div className="w-40">
               <Select
                 value={field.type}
+                disabled={answered}
                 onChange={(e) => {
                   const next = e.target.value;
                   if (isFieldType(next)) changeType(next);
@@ -175,7 +193,12 @@ const FieldRow = ({
           />
 
           {(field.type === 'category' || field.type === 'multicategory') && (
-            <CategoryOptionsConfig field={field} onChange={onChange} />
+            <CategoryOptionsConfig
+              field={field}
+              saved={saved && 'options' in saved ? saved.options : []}
+              answered={answered}
+              onChange={onChange}
+            />
           )}
           {field.type === 'number' && <NumberConfig field={field} onChange={onChange} />}
           {field.type === 'text' && <TextConfig field={field} onChange={onChange} />}
@@ -183,6 +206,7 @@ const FieldRow = ({
 
         <button
           onClick={onRemove}
+          disabled={answered}
           className="text-sm text-neutral-400 hover:text-red-600 transition-colors px-1"
           type="button"
           aria-label={t('formFields.removeField')}
@@ -196,17 +220,23 @@ const FieldRow = ({
 
 const CategoryOptionsConfig = ({
   field,
+  saved,
+  answered,
   onChange,
 }: {
   field: Extract<FormField, { type: 'category' | 'multicategory' }>;
+  saved: FormFieldOption[];
+  answered: boolean;
   onChange: (next: FormField) => void;
 }) => {
   const { t } = useTranslation('campaigns');
   const setOptions = (options: FormFieldOption[]) => onChange({ ...field, options });
 
   const addOption = () => {
-    const nextId = field.options.length === 0 ? 1 : Math.max(...field.options.map((o) => o.id)) + 1;
-    setOptions([...field.options, { id: nextId, name: '' }]);
+    setOptions([
+      ...field.options,
+      { id: nextDefinitionId([...saved, ...field.options]), name: '' },
+    ]);
   };
 
   return (
@@ -238,6 +268,7 @@ const CategoryOptionsConfig = ({
           </div>
           <button
             onClick={() => setOptions(field.options.filter((o) => o.id !== option.id))}
+            disabled={answered && saved.some((o) => o.id === option.id)}
             className="text-sm text-neutral-400 hover:text-red-600 transition-colors px-1"
             type="button"
             aria-label={t('formFields.removeOption')}

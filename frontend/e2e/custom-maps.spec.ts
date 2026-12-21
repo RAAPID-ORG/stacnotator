@@ -167,7 +167,7 @@ test.describe('custom map overlay', () => {
     await expect(appPage.getByRole('button', { name: 'Save map' })).toBeHidden();
 
     await appPage.getByLabel('Edit custom map').click();
-    await appPage.getByLabel('Private Azure storage (own SAS token)').uncheck();
+    await appPage.getByLabel('Public URL', { exact: true }).check();
     const remove = appPage.waitForRequest(
       (req) => req.method() === 'PATCH' && req.url().endsWith('/custom-maps/1')
     );

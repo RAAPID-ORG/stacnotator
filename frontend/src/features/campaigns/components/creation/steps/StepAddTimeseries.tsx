@@ -18,11 +18,38 @@ import { CustomIndexForm } from './CustomIndexForm';
 // Never a valid index key: custom names start with a letter.
 const NEW_CUSTOM_INDEX = '__new_custom__';
 
-const emptyTimeseries = (windowName: string): TimeseriesCreate => ({
+type SeriesPeriod = Pick<TimeseriesCreate, 'start_ym' | 'end_ym'>;
+
+const NO_PERIOD: SeriesPeriod = { start_ym: '', end_ym: '' };
+
+const toYm = (isoDate: string) => isoDate.slice(0, 7).replace('-', '');
+
+/** The months a set of imagery slices covers, as YYYYMM, or null when none is dated. */
+export function imageryPeriod(slices: { start: string; end: string }[]): SeriesPeriod | null {
+  const starts = slices
+    .map((slice) => slice.start)
+    .filter(Boolean)
+    .sort();
+  const ends = slices
+    .map((slice) => slice.end)
+    .filter(Boolean)
+    .sort();
+  if (starts.length === 0 || ends.length === 0) return null;
+  return { start_ym: toYm(starts[0]), end_ym: toYm(ends[ends.length - 1]) };
+}
+
+/** A new series covers what the last dated series does, so series added together
+ *  line up; the first one covers the campaign's imagery. */
+function defaultPeriod(series: SeriesPeriod[], imagery: SeriesPeriod | null): SeriesPeriod {
+  const previous = [...series].reverse().find((s) => s.start_ym && s.end_ym);
+  if (previous) return { start_ym: previous.start_ym, end_ym: previous.end_ym };
+  return imagery ?? NO_PERIOD;
+}
+
+const emptyTimeseries = (windowName: string, period: SeriesPeriod): TimeseriesCreate => ({
   name: '',
   window_name: windowName,
-  start_ym: '',
-  end_ym: '',
+  ...period,
   data_source: '',
   ts_type: '',
 });
@@ -70,6 +97,7 @@ export const StepAddTimeseries = ({
   existingTimeseries = [],
   onRemoveExisting,
   onRenameExistingPanel,
+  imagery = null,
   saving = false,
 }: {
   /** The series being added. */
@@ -80,6 +108,8 @@ export const StepAddTimeseries = ({
   existingTimeseries?: TimeseriesOut[];
   onRemoveExisting?: (id: number) => void;
   onRenameExistingPanel?: (oldName: string, newName: string) => Promise<void>;
+  /** The months the first imagery source covers: the first series' default period. */
+  imagery?: SeriesPeriod | null;
   saving?: boolean;
 }) => {
   const { t } = useTranslation(['campaigns', 'common']);
@@ -136,7 +166,10 @@ export const StepAddTimeseries = ({
     setItems(next);
   };
 
-  const addItem = (windowName: string) => setItems([...items, emptyTimeseries(windowName)]);
+  const newSeries = (windowName: string) =>
+    emptyTimeseries(windowName, defaultPeriod(allSeries, imagery));
+
+  const addItem = (windowName: string) => setItems([...items, newSeries(windowName)]);
 
   const removeItem = (index: number) => {
     setDefining(null);
@@ -172,7 +205,7 @@ export const StepAddTimeseries = ({
     if (!name || windowOptions.includes(name)) return;
     setAddedGroups([...addedGroups, name]);
     setNewGroupName(null);
-    setItems([...items, emptyTimeseries(name)]);
+    setItems([...items, newSeries(name)]);
   };
 
   const editedName = editingGroup?.name.trim() ?? '';

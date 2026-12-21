@@ -51,8 +51,8 @@ def get_annotation_ids_in_bbox(
     maxx: float,
     maxy: float,
     include_tasks: bool = True,
-) -> list[int]:
-    """Return ids of a campaign's annotations whose geometry intersects a bbox.
+) -> dict[int, datetime]:
+    """Return ids and revisions of a campaign's annotations whose geometry intersects a bbox.
 
     Backs box/multi-select against the tiled display: the geometry never leaves
     the server, only the ids needed to highlight and bulk-delete. The filter
@@ -60,7 +60,7 @@ def get_annotation_ids_in_bbox(
     """
     sql = text(
         f"""
-        SELECT a.id
+        SELECT a.id, a.updated_at
         FROM data.annotations a
         WHERE a.campaign_id = :campaign_id
           AND a.geometry && ST_MakeEnvelope(:minx, :miny, :maxx, :maxy, 4326)
@@ -76,8 +76,8 @@ def get_annotation_ids_in_bbox(
             "maxx": maxx,
             "maxy": maxy,
         },
-    ).scalars()
-    return list(rows)
+    ).all()
+    return {row[0]: row[1] for row in rows}
 
 
 def get_campaign_annotations_extent(
@@ -242,8 +242,7 @@ def get_annotation_density(
 def server_now(db: Session) -> datetime:
     """The database clock. Cursors are compared against ``updated_at``, which
     the database stamps, so the app's clock is never the one that decides."""
-    # Transaction start, which is what makes it a safe cursor: anything
-    # committed after this poll began is stamped at or after it.
+    # Transactions already open can commit later with older timestamps.
     now: datetime = db.execute(text("SELECT now()")).scalar_one()
     return now
 

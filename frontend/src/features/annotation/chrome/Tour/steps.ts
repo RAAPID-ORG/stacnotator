@@ -22,6 +22,8 @@ const slicePickerMenu = { kind: 'anchor', name: 'slice-picker-menu' } as const;
 const viewSync = { kind: 'anchor', name: 'view-sync' } as const;
 const canvas = { kind: 'anchor', name: 'canvas' } as const;
 const layerSelector = { kind: 'anchor', name: 'layer-selector' } as const;
+const vizEditor = { kind: 'anchor', name: 'viz-editor' } as const;
+const sendToScreen = { kind: 'anchor', name: 'send-to-screen' } as const;
 const reviewToggle = { kind: 'anchor', name: 'review-toggle' } as const;
 const layoutControls = { kind: 'anchor', name: 'layout-controls' } as const;
 const campaignGuide = { kind: 'anchor', name: 'campaign-guide' } as const;
@@ -136,6 +138,18 @@ const sourcePracticeStep = (): TourStep => ({
   effect: 'imagery-sandbox',
 });
 
+const adjustVisualizationStep = (): TourStep => ({
+  id: 'adjust-visualization',
+  target: [vizEditor, mainMap],
+  avoid: mapControls,
+  title: t('tour.adjustVisualization.title'),
+  body: t('tour.adjustVisualization.body', { returnObjects: true }),
+  hint: t('tour.adjustVisualization.hint'),
+  placement: 'left',
+  requiredKeys: ['k'],
+  effect: 'visualization-sandbox',
+});
+
 const visualizationPracticeStep = (): TourStep => ({
   id: 'visualizations',
   target: [layerSelector, mainMap],
@@ -153,6 +167,14 @@ const layoutStep = (): TourStep => ({
   target: layoutControls,
   title: t('tour.layout.title'),
   body: t('tour.layout.body', { returnObjects: true }),
+  placement: 'bottom',
+});
+
+const screensStep = (): TourStep => ({
+  id: 'screens',
+  target: sendToScreen,
+  title: t('tour.screens.title'),
+  body: t('tour.screens.body', { returnObjects: true }),
   placement: 'bottom',
 });
 
@@ -193,6 +215,7 @@ const cheat = (
     | 'toggleCrosshair'
     | 'cycleImagery'
     | 'cycleVisualization'
+    | 'adjustVisualization'
     | 'toggleViewSync'
     | 'selectLabel'
     | 'focusComment'
@@ -322,6 +345,7 @@ function taskModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourStep[]
     zoomAndPanStep(),
     sourcePracticeStep(),
     visualizationPracticeStep(),
+    adjustVisualizationStep(),
     {
       id: 'review-mode',
       target: reviewToggle,
@@ -344,6 +368,7 @@ function taskModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourStep[]
       placement: 'bottom',
     },
     layoutStep(),
+    screensStep(),
     resizeStep(),
     guideStep(),
     helpStep(),
@@ -362,6 +387,7 @@ function taskModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourStep[]
         { label: cheat('toggleCrosshair'), keys: ['x'] },
         { label: cheat('cycleImagery'), keys: ['i'] },
         { label: cheat('cycleVisualization'), keys: ['shift+i'] },
+        { label: cheat('adjustVisualization'), keys: ['k'] },
         { label: cheat('toggleViewSync'), keys: ['l'] },
         { label: cheat('selectLabel'), text: '1-9' },
         { label: cheat('focusComment'), keys: ['c'] },
@@ -406,6 +432,7 @@ function exploreModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourSte
     practiceWindowsStep(t('tour.explore.practiceWindows')),
     sourcePracticeStep(),
     visualizationPracticeStep(),
+    adjustVisualizationStep(),
     viewSyncStep(),
     {
       id: 'controls',
@@ -496,6 +523,7 @@ function exploreModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourSte
       placement: 'bottom',
     },
     layoutStep(),
+    screensStep(),
     resizeStep(),
     guideStep(),
     helpStep(),
@@ -522,6 +550,7 @@ function exploreModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourSte
         ...(hasFormFields ? [{ label: cheat('cycleFormFields'), keys: ['tab'] }] : []),
         { label: cheat('cycleImagery'), keys: ['i'] },
         { label: cheat('cycleVisualization'), keys: ['shift+i'] },
+        { label: cheat('adjustVisualization'), keys: ['k'] },
         { label: cheat('toggleViewSync'), keys: ['l'] },
       ],
       placement: 'bottom',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -12,7 +12,7 @@ import type {
 import { renderWithQuery } from '~/shared/testing/renderWithQuery';
 import { DEFAULT_TIMESERIES_WINDOW_NAME } from '~/shared/utils/constants';
 import { validateTimeseriesStep } from '../../../utils/campaignValidation';
-import { StepAddTimeseries } from './StepAddTimeseries';
+import { StepAddTimeseries, imageryPeriod } from './StepAddTimeseries';
 
 vi.mock('~/api/client/sdk.gen', async () => ({
   ...(await vi.importActual<typeof import('~/api/client/sdk.gen')>('~/api/client/sdk.gen')),
@@ -95,7 +95,15 @@ const redEdge: CustomIndexOut = {
   source_keys: ['sentinel'],
 };
 
-function Editor({ existingTimeseries = [] }: { existingTimeseries?: TimeseriesOut[] }) {
+const IMAGERY_2024 = { start_ym: '202401', end_ym: '202412' };
+
+function Editor({
+  existingTimeseries = [],
+  imagery = null,
+}: {
+  existingTimeseries?: TimeseriesOut[];
+  imagery?: { start_ym: string; end_ym: string } | null;
+}) {
   const [form, setForm] = useState(initialForm);
   const [saved, setSaved] = useState(existingTimeseries);
   return (
@@ -107,6 +115,7 @@ function Editor({ existingTimeseries = [] }: { existingTimeseries?: TimeseriesOu
         setForm(next);
       }}
       existingTimeseries={saved}
+      imagery={imagery}
       onRemoveExisting={onRemoveExisting}
       onRenameExistingPanel={async (oldName, newName) => {
         await onRenameExistingPanel(oldName, newName);
@@ -120,8 +129,11 @@ function Editor({ existingTimeseries = [] }: { existingTimeseries?: TimeseriesOu
   );
 }
 
-async function openEditor(existingTimeseries: TimeseriesOut[] = []) {
-  renderWithQuery(<Editor existingTimeseries={existingTimeseries} />);
+async function openEditor(
+  existingTimeseries: TimeseriesOut[] = [],
+  imagery: { start_ym: string; end_ym: string } | null = null
+) {
+  renderWithQuery(<Editor existingTimeseries={existingTimeseries} imagery={imagery} />);
   await waitFor(() =>
     expect(screen.getAllByRole('button', { name: 'Add series' })[0]).toHaveProperty(
       'disabled',
@@ -450,5 +462,53 @@ describe('Panel-first timeseries setup', () => {
       await screen.findByText('Landsat does not have the bands this formula reads.')
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add index' })).toHaveProperty('disabled', true);
+  });
+});
+
+describe('default period of a new series', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getTimeseriesCreationOptions).mockResolvedValue({ data: options } as Awaited<
+      ReturnType<typeof getTimeseriesCreationOptions>
+    >);
+  });
+
+  const addSeries = async () => {
+    const group = screen.getByRole('region', { name: `${DEFAULT_TIMESERIES_WINDOW_NAME} panel` });
+    await userEvent.click(within(group).getByRole('button', { name: 'Add series' }));
+  };
+
+  it('covers the first imagery source, then follows the series before it', async () => {
+    await openEditor([], IMAGERY_2024);
+    await addSeries();
+    expect(lastConfigs()[0]).toMatchObject(IMAGERY_2024);
+
+    const group = screen.getByRole('region', { name: `${DEFAULT_TIMESERIES_WINDOW_NAME} panel` });
+    fireEvent.change(within(group).getAllByLabelText('From')[0], { target: { value: '2023-06' } });
+    await addSeries();
+    expect(lastConfigs()[1]).toMatchObject({ start_ym: '202306', end_ym: '202412' });
+  });
+
+  it('follows a saved series over the imagery', async () => {
+    await openEditor([savedSeries], IMAGERY_2024);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add series' })[0]);
+    expect(lastConfigs()[0]).toMatchObject({ start_ym: '202001', end_ym: '202012' });
+  });
+});
+
+describe('imageryPeriod', () => {
+  it('spans the earliest start to the latest end, in months', () => {
+    expect(
+      imageryPeriod([
+        { start: '2024-03-08', end: '2024-03-14' },
+        { start: '2024-01-01', end: '2024-01-31' },
+        { start: '2024-12-01', end: '2024-12-31' },
+      ])
+    ).toEqual({ start_ym: '202401', end_ym: '202412' });
+  });
+
+  it('is null when nothing is dated', () => {
+    expect(imageryPeriod([{ start: '', end: '' }])).toBeNull();
+    expect(imageryPeriod([])).toBeNull();
   });
 });

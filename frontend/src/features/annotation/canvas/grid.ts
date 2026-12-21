@@ -4,7 +4,8 @@ import { sameValue } from '~/shared/utils/equality';
 
 export const GRID_COLS = 60;
 export const ROW_HEIGHT = 15;
-export const GRID_MARGIN: [number, number] = [6, 6];
+export const DEFAULT_SPACING = 6;
+export const MAX_SPACING = 16;
 /** A horizontal timeline is one track and its date chip: two rows hold it. */
 export const TIMELINE_HORIZONTAL_ROWS = 2;
 
@@ -45,6 +46,14 @@ export const EMPTY_LAYOUT: WorkspaceLayout = {
   windows: {},
   hidden: [],
 };
+
+/** `spacing` is the pixels between panels, and between the panels and the canvas edge. */
+export const gridConfig = (spacing: number) => ({
+  cols: GRID_COLS,
+  rowHeight: ROW_HEIGHT,
+  margin: [spacing, spacing] as [number, number],
+  containerPadding: [spacing, spacing] as [number, number],
+});
 
 export function toGridLayout(l: WorkspaceLayout): LayoutItem[] {
   return [
@@ -147,7 +156,8 @@ export function defaultWindowItem(perRow: number, rows: number) {
   return { w: Math.floor(GRID_COLS / perRow), h: rows };
 }
 
-const bottomOf = (items: LayoutItem[]) => items.reduce((max, it) => Math.max(max, it.y + it.h), 0);
+export const bottomOf = (items: LayoutItem[]) =>
+  items.reduce((max, it) => Math.max(max, it.y + it.h), 0);
 
 /** Continue the bottom row while it has room, else start a new one. */
 function nextSlot(
@@ -201,6 +211,69 @@ export function hideAllWindows(
     windows,
     hidden: [...new Set([...layout.hidden, ...collectionIds])],
   };
+}
+
+export type StartingLayout = 'single' | 'windows';
+
+/** The main map both starting layouts give it: about half the canvas, so each
+ *  task's first screenful of imagery stays small enough to load quickly. */
+export const STARTING_MAIN = { w: 30, h: 25 };
+/** Rows of the strip of imagery windows under the main map. */
+export const STARTING_WINDOW_ROWS = 9;
+/** Narrower than this a window stops reading as a map, so the strip holds at most
+ *  GRID_COLS / this many; the rest start hidden, one click away in the tray. */
+const STARTING_WINDOW_MIN_COLS = 10;
+
+/** Time-series windows stacked under the minimap, each its size; any further
+ *  ones are left for the client to place. */
+const STARTING_TIMESERIES = 2;
+
+/**
+ * The layout first-view setup starts from, before the admin fine-tunes it. Both
+ * centre the main map, both ways, in the room left of the side panels and stack the first
+ * time-series windows under the minimap, with the controls running down beside them. `single` hides every imagery window;
+ * `windows` lines the first ones up in one full-width row under everything else,
+ * in the order given, and hides the ones that do not fit.
+ */
+export function startingLayout(
+  layout: WorkspaceLayout,
+  choice: StartingLayout,
+  collectionIds: readonly number[],
+  timeseriesKeys: readonly string[]
+): WorkspaceLayout {
+  const chrome = layout.main;
+  const room = Math.min(chrome.controls.x, chrome.minimap.x);
+  const x = Math.max(0, Math.floor((room - STARTING_MAIN.w) / 2));
+  const { minimap } = chrome;
+  const top = minimap.y + minimap.h;
+  const timeseries = Object.fromEntries(
+    timeseriesKeys
+      .slice(0, STARTING_TIMESERIES)
+      .map((i, index) => [i, { ...minimap, i, y: top + index * minimap.h }])
+  );
+  const sideBottom = bottomOf([minimap, ...Object.values(timeseries)]);
+  const { controls } = chrome;
+  const main = {
+    ...chrome,
+    main: {
+      ...chrome.main,
+      ...STARTING_MAIN,
+      x,
+      y: Math.max(0, Math.floor((sideBottom - STARTING_MAIN.h) / 2)),
+    },
+    controls: { ...controls, h: Math.max(controls.h, sideBottom - controls.y) },
+    timeseries,
+  };
+  if (choice === 'single') return hideAllWindows({ ...layout, main }, collectionIds);
+
+  const fits = Math.floor(GRID_COLS / STARTING_WINDOW_MIN_COLS);
+  const shown = collectionIds.slice(0, fits);
+  const w = Math.floor(GRID_COLS / Math.max(shown.length, 1));
+  const y = bottomOf(toGridLayout({ main, windows: {}, hidden: [] }));
+  const windows = Object.fromEntries(
+    shown.map((id, index) => [id, { i: String(id), x: index * w, y, w, h: STARTING_WINDOW_ROWS }])
+  );
+  return { main, windows, hidden: collectionIds.slice(fits) };
 }
 
 export const overlaps = (

@@ -89,6 +89,7 @@ def _make_annotation(ann_id=1, task_id=1, campaign_id=1, user_id=None, label_id=
     ann.comment = None
     ann.confidence = None
     ann.is_authoritative = False
+    ann.updated_at = datetime.now(UTC)
     # A real Annotation always has this as a dict or None; leaving it as a
     # bare MagicMock attribute makes the stand-in lie to form validation.
     ann.form_values = None
@@ -120,7 +121,12 @@ class TestAddAnnotationForTask:
         existing.imagery_slice_id = 42
         db.execute.return_value.scalar_one_or_none.return_value = existing
         for label, expected in [(1, 42), (2, None)]:
-            payload = TaskAnswerCreate(label_id=label, comment="Reviewed", imagery_slice_id=99)
+            payload = TaskAnswerCreate(
+                label_id=label,
+                comment="Reviewed",
+                imagery_slice_id=99,
+                expected_updated_at=existing.updated_at,
+            )
             add_annotation_for_task(db, _make_task(), payload, existing.created_by_user_id)
             assert existing.imagery_slice_id == expected
 
@@ -206,7 +212,11 @@ class TestAddAnnotationForTask:
         db.execute.return_value.scalar_one_or_none.side_effect = [existing, None]
 
         payload = TaskAnswerCreate(
-            label_id=5, comment="revised", confidence=4, is_authoritative=True
+            label_id=5,
+            comment="revised",
+            confidence=4,
+            is_authoritative=True,
+            expected_updated_at=existing.updated_at,
         )
         add_annotation_for_task(db, task, payload, user_id)
 
@@ -226,7 +236,9 @@ class TestAddAnnotationForTask:
 
         db.execute.return_value.scalar_one_or_none.return_value = existing
 
-        payload = TaskAnswerCreate(label_id=None, comment=None, confidence=None)
+        payload = TaskAnswerCreate(
+            label_id=None, comment=None, confidence=None, expected_updated_at=existing.updated_at
+        )
         result = add_annotation_for_task(db, task, payload, user_id)
 
         db.delete.assert_not_called()
@@ -1697,14 +1709,15 @@ class TestClaimTask:
 
 
 class TestClaimNextTask:
-    """Picking a free task and claiming it in one transaction, so five people
-    starting at once get five different tasks instead of walking the list."""
+    """Claiming the first still-free task of the caller's own next tasks, in one
+    transaction, so five people starting at once get five different tasks and
+    nobody is handed one their filter does not show."""
 
-    def test_returns_none_when_the_pool_is_drained(self):
+    def test_returns_none_when_every_candidate_is_taken(self):
         db = _mock_db()
         db.execute.side_effect = [_result(scalar=None)]
 
-        assert claim_next_task(db, campaign_id=1, user_id=uuid4()) is None
+        assert claim_next_task(db, campaign_id=1, user_id=uuid4(), candidate_ids=[4, 5]) is None
         db.commit.assert_not_called()
 
     def test_claims_the_task_it_picked(self):
@@ -1713,55 +1726,28 @@ class TestClaimNextTask:
         task = _claimable_task(task_id=4)
         db.execute.side_effect = [_result(scalar=task), _result()]
 
-        claimed = claim_next_task(db, campaign_id=1, user_id=user_id)
+        claimed = claim_next_task(db, campaign_id=1, user_id=user_id, candidate_ids=[4])
 
         assert claimed is task
         assert task.claimed_by_user_id == user_id
         assert task.claimed_at is not None
         db.commit.assert_called_once()
 
-    def test_the_pick_locks_and_skips_rows_another_claim_is_holding(self):
+    def test_picks_only_free_candidates_of_this_campaign_in_the_callers_order(self):
         """SKIP LOCKED is what makes simultaneous callers get different tasks
         rather than queueing on the same one."""
         db = _mock_db()
         db.execute.side_effect = [_result(scalar=None)]
 
-        claim_next_task(db, campaign_id=1, user_id=uuid4())
-
-        pick = str(_compiled(db.execute.call_args_list[0][0][0]))
-        assert "FOR UPDATE SKIP LOCKED" in pick
-        assert "LIMIT 1" in pick
-
-    def test_only_offers_free_work_in_this_campaign(self):
-        db = _mock_db()
-        db.execute.side_effect = [_result(scalar=None)]
-
-        claim_next_task(db, campaign_id=9, user_id=uuid4(), task_set_id=3)
+        claim_next_task(db, campaign_id=9, user_id=uuid4(), candidate_ids=[7, 3, 5])
 
         pick = str(_compiled(db.execute.call_args_list[0][0][0]))
         assert "campaign_id = 9" in pick
-        assert "task_set_id = 3" in pick
+        assert "data.tasks.id IN (7, 3, 5)" in pick
         assert pick.count("NOT (EXISTS") == 2
         assert "claimed_by_user_id IS NULL" in pick
-
-    def test_the_cursor_looks_forward_first_then_wraps(self):
-        db = _mock_db()
-        db.execute.side_effect = [_result(scalar=None)]
-
-        claim_next_task(db, campaign_id=1, user_id=uuid4(), after_annotation_number=12)
-
-        pick = str(_compiled(db.execute.call_args_list[0][0][0]))
-        # False sorts first, so tasks past the cursor come before the wrap.
-        assert "ORDER BY data.tasks.annotation_number <= 12" in pick
-
-    def test_without_a_cursor_it_starts_at_the_front(self):
-        db = _mock_db()
-        db.execute.side_effect = [_result(scalar=None)]
-
-        claim_next_task(db, campaign_id=1, user_id=uuid4())
-
-        pick = str(_compiled(db.execute.call_args_list[0][0][0]))
-        assert "<=" not in pick.split("ORDER BY")[1]
+        assert "ORDER BY array_position(ARRAY[7, 3, 5], data.tasks.id)" in pick
+        assert "LIMIT 1 FOR UPDATE SKIP LOCKED" in pick.replace("\n", " ")
 
 
 class TestCreateAnnotationsFromGeojson:
@@ -1837,16 +1823,17 @@ class TestCreateAnnotationsFromGeojson:
 
     def test_rejects_label_not_in_campaign(self):
         db = MagicMock()
-        contents = self._fc([self._feature(99)])
+        contents = self._fc([self._feature(1), self._feature(99)])
         with pytest.raises(HTTPException) as exc:
             create_annotations_from_geojson(db, self._campaign(), contents, uuid4())
         assert exc.value.status_code == 400
-        assert "not a label of this campaign" in exc.value.detail
+        assert "Feature 2 uses label ID 99" in exc.value.detail
+        assert "No annotations were imported" in exc.value.detail
         db.execute.assert_not_called()
 
     def test_preserves_source_id(self):
         db = MagicMock()
-        db.scalars.return_value.all.return_value = []  # no existing collision
+        db.scalar.return_value = None
         db.execute.side_effect = [
             [SimpleNamespace(id=101), SimpleNamespace(id=102)],
             MagicMock(),
@@ -1866,12 +1853,12 @@ class TestCreateAnnotationsFromGeojson:
         with pytest.raises(HTTPException) as exc:
             create_annotations_from_geojson(db, self._campaign(), contents, uuid4())
         assert exc.value.status_code == 400
-        assert "duplicate id" in exc.value.detail
+        assert "duplicate stacnotator_annotation_id" in exc.value.detail
         db.execute.assert_not_called()
 
     def test_rejects_source_id_collision_with_existing(self):
         db = MagicMock()
-        db.scalars.return_value.all.return_value = [500]  # already in campaign
+        db.scalar.return_value = 500
         contents = self._fc([self._feature(1, source_id=500)])
         with pytest.raises(HTTPException) as exc:
             create_annotations_from_geojson(db, self._campaign(), contents, uuid4())
@@ -1927,7 +1914,7 @@ class TestCreateAnnotationsFromGeojson:
             )
 
         assert exc.value.status_code == 400
-        assert "Feature 1" in exc.value.detail
+        assert "Feature 2" in exc.value.detail
         db.execute.assert_not_called()
 
     def test_rejects_non_object_form_values(self):
@@ -1940,7 +1927,7 @@ class TestCreateAnnotationsFromGeojson:
             )
 
         assert exc.value.status_code == 400
-        assert "Feature 0" in exc.value.detail
+        assert "Feature 1" in exc.value.detail
         db.execute.assert_not_called()
 
 

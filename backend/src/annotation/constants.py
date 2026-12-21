@@ -15,6 +15,10 @@ TaskOutcome = Literal["labelled", "skipped", "drawn", "none_found"]
 # How long a soft claim stays active before considered stale
 CLAIM_TTL_MINUTES = 30
 
+# The most tasks one claim-next call may name. Keeps the pick a primary-key
+# lookup however large the campaign is.
+CLAIM_CANDIDATES_MAX = 50
+
 # Task-level statuses (computed from all assignments/annotations)
 TaskStatus = Literal["pending", "partial", "done", "skipped", "conflicting"]
 

@@ -12,7 +12,12 @@ from pydantic import (
     field_validator,
 )
 
-from src.annotation.constants import AssignmentStatus, TaskOutcome, TaskStatus
+from src.annotation.constants import (
+    CLAIM_CANDIDATES_MAX,
+    AssignmentStatus,
+    TaskOutcome,
+    TaskStatus,
+)
 from src.annotation.schemas import AnnotationFromTaskOut
 
 
@@ -174,6 +179,14 @@ class ClaimTaskResponse(BaseModel):
     claimed_at: datetime | None
     holder_user_id: UUID | None = None
     holder_display_name: str | None = None
+
+
+class ClaimNextRequest(BaseModel):
+    """The caller's next tasks, in the order it walks them. The server claims the
+    first still free, so the task handed back is always one the caller's own
+    filter put on its list."""
+
+    candidate_ids: list[int] = Field(min_length=1, max_length=CLAIM_CANDIDATES_MAX)
 
 
 class ClaimNextResponse(BaseModel):

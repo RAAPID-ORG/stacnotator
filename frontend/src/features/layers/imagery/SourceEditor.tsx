@@ -100,9 +100,8 @@ function SourceRegistration({
 }) {
   const { t } = useTranslation('imagery');
   const registration = sourceRegistration(source, controller.campaignId);
-  if (!registration) return null;
-
-  const { registered, total, percent, complete } = registration;
+  const refreshable = source.refreshable && controller.campaignId != null && isRealId(source.id);
+  if (!registration && !refreshable) return null;
 
   return (
     <div className="space-y-1" data-testid="source-registration">
@@ -111,10 +110,14 @@ function SourceRegistration({
         <Tooltip text={t('sourceEditor.registrationTooltip')} />
       </label>
       <div className="flex items-center gap-3">
-        <span className={`text-[11px] ${complete ? 'text-green-700' : 'text-amber-600'}`}>
-          {t('sourceEditor.registered', { registered, total, percent })}
-        </span>
-        {source.refreshable && (
+        {registration && (
+          <span
+            className={`text-[11px] ${registration.complete ? 'text-green-700' : 'text-amber-600'}`}
+          >
+            {t('sourceEditor.registered', { ...registration })}
+          </span>
+        )}
+        {refreshable && (
           <button
             type="button"
             onClick={() => void controller.refreshSource(source.id)}

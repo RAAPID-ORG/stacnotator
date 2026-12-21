@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getTaskDetails, type TaskOut } from '~/api/client';
+import { getTaskDetails, getTaskSummary, type TaskOut } from '~/api/client';
 import { taskRowFromTaskOut, type TaskRow } from '~/shared/utils/taskSummary';
-import { buildImageryCatalog } from '../campaign/imagery';
+import { buildImageryCatalog, type ImageryCatalog } from '../campaign/imagery';
 import { computeTaskProgress } from '../campaign/tasks';
 import {
   apiSuccess,
@@ -11,6 +11,7 @@ import {
   makeSource,
   makeTask,
   makeTaskRowAnswer,
+  makeTaskSummary,
   makeView,
   makeViz,
 } from '~/features/annotation/testing/fixtures';
@@ -23,6 +24,7 @@ import { currentTaskDetails, useTasksStore } from './tasks';
 vi.mock('~/api/client', async (importActual) => ({
   ...(await importActual<typeof import('~/api/client')>()),
   getTaskDetails: vi.fn(),
+  getTaskSummary: vi.fn(),
 }));
 
 const CAMPAIGN = makeCampaign({
@@ -37,6 +39,14 @@ const CAMPAIGN = makeCampaign({
   ],
 });
 const CATALOG = buildImageryCatalog(CAMPAIGN);
+
+/** One step of Next without claims: along the trail, else the list's next task. */
+function next(catalog: ImageryCatalog): void {
+  const state = useTasksStore.getState();
+  if (state.forward(catalog)) return;
+  const following = state.visibleTasks[(state.currentIndex + 1) % state.visibleTasks.length];
+  if (following) state.goToTask(following.id, catalog);
+}
 const FILTER = {
   assignedTo: [],
   statuses: ['pending' as const],
@@ -101,6 +111,21 @@ afterEach(() => {
   useCampaignStore.setState({ view: null, taskStartCollectionId: null });
 });
 
+it('retries an interrupted delta from the same cursor and adds matching tasks', async () => {
+  useCampaignStore.setState({ campaign: CAMPAIGN, catalog: CATALOG });
+  initialize([TASK_A]);
+  const syncCursor = '2026-08-01T00:00:00Z';
+  useTasksStore.setState({ syncCursor });
+  vi.mocked(getTaskSummary).mockResolvedValue(apiSuccess(makeTaskSummary([TASK_B])));
+  const interrupted = useTasksStore.getState().syncRemoteTasks();
+  useTasksStore.getState().replaceTask(TASK_A, CATALOG);
+  await interrupted;
+  expect(useTasksStore.getState().visibleTasks).toEqual([TASK_A]);
+  await useTasksStore.getState().syncRemoteTasks();
+  expect(vi.mocked(getTaskSummary).mock.calls.at(-1)?.[0].query?.since).toBe(syncCursor);
+  expect(useTasksStore.getState().visibleTasks.map((t) => t.id)).toEqual([TASK_A.id, TASK_B.id]);
+});
+
 describe('task session KNN validation toggle', () => {
   it('starts off', () => {
     expect(useTasksStore.getState().knnValidationEnabled).toBe(false);
@@ -158,7 +183,7 @@ describe('task session map focus', () => {
     await detailsArrived();
     const upcoming = useTasksStore.getState().focus!.upcomingTimeseriesLocations[0];
 
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
 
     expect(useTasksStore.getState().focus?.timeseriesLocation).toEqual(upcoming);
   });
@@ -172,7 +197,7 @@ describe('task session map focus', () => {
     expect(useTasksStore.getState().focus?.center).toEqual([0, 0]);
     expect(useTasksStore.getState().focus?.crosshairColor).toBe('#ff0000');
 
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
     expect(useTasksStore.getState().focus?.center).toEqual([10, 10]);
 
     useTasksStore.getState().previous(CATALOG);
@@ -184,7 +209,7 @@ describe('task session map focus', () => {
 
     expect(useTasksStore.getState().focus?.upcoming).toEqual([[10, 10]]);
 
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
     expect(useTasksStore.getState().focus?.upcoming).toEqual([]);
   });
 
@@ -219,7 +244,7 @@ describe('task session map focus', () => {
     useTasksStore.getState().replaceTask({ ...TASK_A, task_status: 'done' }, catalog);
     expect(useImageryStore.getState().address?.collectionId).toBe(71);
 
-    useTasksStore.getState().next(catalog);
+    next(catalog);
     expect(useImageryStore.getState().address?.collectionId).toBe(72);
   });
 
@@ -280,7 +305,7 @@ describe('task session map focus', () => {
     });
     useWorkStore.getState().probeAt([6, 7]);
 
-    useTasksStore.getState().next(catalog);
+    next(catalog);
 
     expect(useImageryStore.getState().address).toEqual({
       sourceId: 7,
@@ -406,30 +431,30 @@ describe('the session trail', () => {
 
   afterEach(() => useTasksStore.getState().reset());
 
-  it('goes back to a task the filter dropped once it was finished', () => {
+  it('keeps a finished task on the list when the pool hands out the next', () => {
     useCampaignStore.setState({ campaign: CAMPAIGN });
     initialize([TASK_A, TASK_B, TASK_C]);
     const store = useTasksStore.getState();
     store.replaceTask(done(TASK_A), CATALOG);
-    // The pool hands out B and re-filters; A is done and drops out.
     store.adoptTask(detailsOf(TASK_B), CATALOG);
-    expect(useTasksStore.getState().visibleTasks.map((t) => t.id)).toEqual([2, 3]);
+    expect(useTasksStore.getState().visibleTasks.map((t) => t.id)).toEqual([1, 2, 3]);
+    expect(current()).toBe(2);
 
     useTasksStore.getState().previous(CATALOG);
     expect(current()).toBe(1);
     expect(useTasksStore.getState().visibleTasks[0].task_status).toBe('done');
 
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
     expect(current()).toBe(2);
     // At the trail's end, next is the list's next task again.
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
     expect(current()).toBe(3);
   });
 
   it('walks several steps back and forward again', () => {
     useCampaignStore.setState({ campaign: CAMPAIGN });
     initialize([TASK_A, TASK_B, TASK_C]);
-    const { next, previous } = useTasksStore.getState();
+    const { previous } = useTasksStore.getState();
     next(CATALOG);
     next(CATALOG);
     previous(CATALOG);
@@ -447,7 +472,7 @@ describe('the session trail', () => {
   it('opening another task while back drops what lay ahead', () => {
     useCampaignStore.setState({ campaign: CAMPAIGN });
     initialize([TASK_A, TASK_B, TASK_C]);
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
     useTasksStore.getState().previous(CATALOG);
     useTasksStore.getState().goToAnnotationNumber(3, CATALOG);
     expect(useTasksStore.getState().history).toEqual([1, 3]);
@@ -466,7 +491,7 @@ describe('the session trail', () => {
     });
     useTasksStore.getState().previous(CATALOG);
     expect(current()).toBe(1);
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
     expect(current()).toBe(2);
   });
 
@@ -480,7 +505,7 @@ describe('the session trail', () => {
   it('does not walk back into tasks a changed filter excludes', () => {
     useCampaignStore.setState({ campaign: CAMPAIGN });
     initialize([TASK_A, TASK_B, { ...TASK_C, task_status: 'done' }]);
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
     useTasksStore.getState().setFilter({ ...FILTER, statuses: ['done'] }, 0, CATALOG);
     expect(current()).toBe(3);
 
@@ -522,7 +547,7 @@ describe('the current task details', () => {
     await detailsArrived();
     const fetches = vi.mocked(getTaskDetails).mock.calls.length;
 
-    useTasksStore.getState().next(CATALOG);
+    next(CATALOG);
 
     expect(currentTaskDetails()).toBe(detailsOf(TASK_B));
     expect(vi.mocked(getTaskDetails).mock.calls.length).toBe(fetches);
@@ -604,7 +629,7 @@ describe('the current task details', () => {
   });
 
   it('takes a claimed task as its own details without asking for them', () => {
-    initialize([TASK_A]);
+    initialize([TASK_A, TASK_B]);
     const fetches = vi.mocked(getTaskDetails).mock.calls.length;
 
     useTasksStore.getState().adoptTask(detailsOf(TASK_B), CATALOG);

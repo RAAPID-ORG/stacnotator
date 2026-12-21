@@ -223,15 +223,23 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       set((s) => {
         if (id === 'timeline') {
           if (visible && s.currentLayout.main.timeline) return s;
-          return { currentLayout: placeTimeline(s.currentLayout, visible ? 'vertical' : null) };
+          return { currentLayout: placeTimeline(s.currentLayout, visible ? 'horizontal' : null) };
         }
         if (!visible) {
           const main = { ...s.currentLayout.main };
           delete main[id];
           return { currentLayout: { ...s.currentLayout, main } };
         }
-        const items = packItem(toGridLayout(s.currentLayout), id, { w: 36, h: 5 });
-        return { currentLayout: fromGridLayout(items, s.currentLayout) };
+        const items = packItem(toGridLayout(s.currentLayout), id, { w: 12, h: 14 });
+        const layout = fromGridLayout(items, s.currentLayout);
+        const imagery = layout.main[id];
+        if (!imagery) return { currentLayout: layout };
+        return {
+          currentLayout: {
+            ...layout,
+            main: { ...layout.main, [id]: { ...imagery, orientation: 'vertical' } },
+          },
+        };
       }),
     setPanelOptions: (id, options) =>
       set((s) => {

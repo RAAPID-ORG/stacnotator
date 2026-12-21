@@ -44,41 +44,63 @@ const currentId = () => {
   return visibleTasks[currentIndex]?.id;
 };
 
+const claimedBy = (task: ReturnType<typeof free>, userId: string) => ({
+  ...task,
+  claimed_by_user_id: userId,
+  claimed_at: new Date().toISOString(),
+});
+
 describe('advance', () => {
-  it('asks the server for the next free task when working the unassigned pool', async () => {
+  it('claims among the free tasks ahead, in list order, and opens the one it got', async () => {
     seedCampaign(makeCampaign(), {
       currentUserId: 'u1',
-      tasks: [free(1), free(2)],
+      tasks: [free(1), free(2), free(3)],
       filter: POOL,
     });
-    const claimed = { ...free(9), claimed_by_user_id: 'u1', claimed_at: new Date().toISOString() };
-    vi.mocked(api.claimNextTask).mockResolvedValue(apiSuccess({ task: claimed }));
+    // Somebody else took 2 since this session last heard.
+    vi.mocked(api.claimNextTask).mockResolvedValue(apiSuccess({ task: claimedBy(free(3), 'u1') }));
 
     await advance();
 
-    // The server's pick wins over the next entry in this session's stale list.
-    expect(currentId()).toBe(9);
-    const call = vi.mocked(api.claimNextTask).mock.calls[0][0];
-    expect(call.query?.after_annotation_number).toBe(1);
+    expect(currentId()).toBe(3);
+    expect(vi.mocked(api.claimNextTask).mock.calls[0][0].body).toEqual({ candidate_ids: [2, 3] });
   });
 
-  it('passes the task set through, so the pool stays scoped to it', async () => {
+  it('carries on through the list past free tasks somebody else got to first', async () => {
+    const assigned = makeTask({
+      id: 3,
+      annotation_number: 3,
+      assignments: [{ user_id: 'u1', status: 'pending' }],
+    });
     seedCampaign(makeCampaign(), {
       currentUserId: 'u1',
-      tasks: [free(1)],
-      filter: { ...POOL, taskSetId: 4 },
+      tasks: [free(1), free(2), assigned],
+      filter: { ...POOL, assignedTo: [UNASSIGNED, 'u1'] },
     });
     vi.mocked(api.claimNextTask).mockResolvedValue(apiSuccess({ task: null }));
 
     await advance();
 
-    expect(vi.mocked(api.claimNextTask).mock.calls[0][0].query?.task_set_id).toBe(4);
+    expect(currentId()).toBe(3);
+    expect(api.claimNextTask).toHaveBeenCalledTimes(1);
   });
 
-  it('says so and stays put once the pool is drained', async () => {
+  it('never claims a task the filter hides', async () => {
     seedCampaign(makeCampaign(), {
       currentUserId: 'u1',
-      tasks: [free(1)],
+      tasks: [free(1), free(2)],
+      filter: { ...POOL, flaggedOnly: true },
+    });
+
+    await advance();
+
+    expect(api.claimNextTask).not.toHaveBeenCalled();
+  });
+
+  it('says so once every free task ahead was taken', async () => {
+    seedCampaign(makeCampaign(), {
+      currentUserId: 'u1',
+      tasks: [free(1), free(2)],
       filter: POOL,
     });
     vi.mocked(api.claimNextTask).mockResolvedValue(apiSuccess({ task: null }));
@@ -86,7 +108,7 @@ describe('advance', () => {
     await advance();
 
     expect(currentId()).toBe(1);
-    expect(alerts).toContainEqual(expect.stringContaining('No unassigned tasks left'));
+    expect(alerts).toContainEqual(expect.stringContaining('No other tasks left'));
   });
 
   it('shows the all-done state once the task just finished was the last', async () => {
@@ -104,11 +126,11 @@ describe('advance', () => {
       }),
       catalog
     );
-    vi.mocked(api.claimNextTask).mockResolvedValue(apiSuccess({ task: null }));
 
     await advance();
 
     expect(useTasksStore.getState().visibleTasks).toEqual([]);
+    expect(api.claimNextTask).not.toHaveBeenCalled();
   });
 
   it('steps locally for a filter that is a fixed list, without a round trip', async () => {
@@ -129,7 +151,7 @@ describe('advance', () => {
   it('keeps the user where they are when the request fails', async () => {
     seedCampaign(makeCampaign(), {
       currentUserId: 'u1',
-      tasks: [free(1)],
+      tasks: [free(1), free(2)],
       filter: POOL,
     });
     vi.mocked(api.claimNextTask).mockRejectedValue(new Error('network down'));
@@ -178,8 +200,7 @@ describe('a step while a save is out', () => {
       tasks: [free(1), free(2), free(3)],
       filter: POOL,
     });
-    const claimed = { ...free(2), claimed_by_user_id: 'u1', claimed_at: new Date().toISOString() };
-    vi.mocked(api.claimNextTask).mockResolvedValue(apiSuccess({ task: claimed }));
+    vi.mocked(api.claimNextTask).mockResolvedValue(apiSuccess({ task: claimedBy(free(2), 'u1') }));
 
     await Promise.all([goToNextTask(), goToNextTask(), goToNextTask()]);
 

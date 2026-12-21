@@ -12,7 +12,7 @@ Multi-tenancy: organization → project → campaign.
 - Per-organization tiler allowlists and an `allows_internal_storage` flag (see [tilers.md](tilers.md))
 - Per-organization provider API keys: an org admin stores a named key once and any campaign in the org points its imagery source or basemap at it, so the secret is pasted (and rotated) in one place. A layer holds either its own encrypted key or an org key reference, never both; the tile proxy resolves whichever applies. Every surface that accepts a typed key - adding or replacing an organization key, a per-layer key, the Planet wizard - requires confirming it is read-only and least-privilege before it can be saved
 
-Imagery registration runs per campaign but succeeds per source: each source reports how many of its slices actually have tiles, and a source built from STAC searches can be re-registered from the source editor to pick up newer imagery as a season progresses.
+Imagery registration runs per campaign. Each source reports how many slices have tiles. **Refresh imagery** re-registers all Planetary Computer searches for that source, even if their IDs have not expired. It also checks for newer items on hosted tilers that support ingest. Failed searches keep their previous IDs. Manual URLs stay unchanged. Campaign settings reports failed slices and interrupted refreshes.
 
 ## Campaign Modes
 
@@ -77,6 +77,7 @@ Every campaign supports both; who may do what is governed by the labelling polic
 - Save, Reset, and Cancel live in a fixed bottom row of the floating **Edit Layout** panel. The actions stay visible while its contents scroll, and the Save menu opens upwards to stay on screen. Minimize remains in the header; expand the panel after minimizing it to access the actions.
 - In **Edit Layout > Map navigation**, move the timeline and imagery selectors into separate resizable panels with horizontal or vertical orientation. The timeline starts beside the map vertically, or directly below it horizontally, sharing the map's original footprint without moving neighboring panels. Both remain freely draggable and resizable. Detached imagery always shows source radio choices, with smaller, directly selectable visualizations beneath each source. Collections and dates start as compact dropdowns without headings, separated by subtle dividers. In Edit Layout, click **Expand** or **Collapse** to choose whether each shows its radio choices inline; this preference saves with the layout. Map action buttons stay in the map header. During layout editing, the entire timeline panel becomes an amber "Timeline" drag header; outside editing it returns to the slider with no header. Turn a separate panel off to return its controls to the map.
 - **Slice navigation buttons** are enabled by default for newly created campaigns and can be toggled in the same section; existing campaigns keep their saved preference. They sit at the bottom of the main map, with single arrows for slices and double arrows for collections in one compact control. Mobile keeps its bottom-of-screen navigation and compact map controls regardless of the desktop arrangement. These preferences follow the personal or campaign-default layout, including Save, Cancel, and Reset.
+- **Panel spacing** is set next to the size of new panels (the sliders button above the hidden panels), from 0 px (panels touch) to 16 px; 6 px unless changed. It is a preference of the browser, not part of the saved layout: it applies at once, to every campaign and to panels on other screens.
 - First-view setup guidance lives in the movable, resizable Layout panel rather
   than taking space above the canvas. Dragging and resizing end when focus is lost
   or a mouse release is missed, on both the main canvas and secondary screens.
@@ -157,10 +158,10 @@ Hotkey & Shortcut drive. Complete annotation process can be done without using a
 ### Shared Annotation View
 
 - Saved annotations are drawn from backend-rendered vector tiles, so a campaign with hundreds of thousands of them loads the same way a small one does (nothing is drawn below zoom 9)
-- Writes made while the page is open are drawn over the tiles right away instead of refetching them; the tiles are only refetched when that overlay grows large
+- Writes made while the page is open are drawn over the tiles right away. The page refreshes tiles when the overlay grows large or the server truncates a poll.
 - Other annotators' creates, edits and deletions are picked up every 5 seconds and drawn the same way, with a dot marking what arrived while you were working
 - Clicking a shape opens it for reading (pan) or with vertex handles (edit); Shift+drag box-selects for bulk delete. Who may touch somebody else's annotation is the campaign's labelling policy
-- Conflicts are not merged: the later save wins, and the other map picks it up on the next poll
+- If someone changes an annotation after you open it, the server rejects your edit or deletion instead of overwriting their work. Reload to review the latest version before retrying.
 
 See [annotation-tiles.md](annotation-tiles.md) for details.
 
@@ -255,14 +256,14 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 - Task assignment strategies: distribute evenly, fixed number per user, or explicit per-task; a task can have multiple assignees (redundant labeling), plus reviewer assignments (per task or percentage-based)
 - Assignment CSV export/import (round-trips assignees + reviewers by username)
 - Soft claims: opening an unassigned task takes a 30-minute lease on it, one per user per campaign (enforced by the database). Claimed tasks are kept out of everyone else's unassigned pool so two people do not label the same point, but the lease is advisory: reach one deliberately and you can still label it, and it never changes who the labelling policy allows
-- Working the unassigned pool: Next and submitting both ask the server for the next task nobody is on, which picks and claims it in one transaction. Annotators sharing a campaign are handed different tasks rather than each walking the list and colliding on everything already taken; the pick moves forward from where you are and wraps at the end
+- Working the unassigned pool: Next and submitting walk your own filtered list. Free tasks on the way are claimed through the server, which claims the first of the free tasks ahead that nobody else holds in one transaction, so annotators sharing a campaign are handed different tasks rather than colliding, and Next never lands on a task your filter does not show. It wraps at the end of the list
 
 ## Campaign Settings
 
 Post-creation editing via the settings page (three tabs):
 
 - General: name, guide markdown, bounding box, sample extent, labels, custom form fields, labelling access, embedding year, danger zone
-- Imagery: source display settings, visualization params, source refresh (re-ingest a source's searches), add/remove visualizations, and independently reopening any saved temporal generator to regenerate its series (unrelated/manual collections are preserved by default after an explicit choice)
+- Imagery: source display settings, visualization params, source refresh (renew Planetary Computer searches and re-ingest hosted imagery), add/remove visualizations, and independently reopening any saved temporal generator to regenerate its series (unrelated/manual collections are preserved by default after an explicit choice)
 - Time Series: add/remove configurations
 
 Tasks (upload, generate, assign, move between sets, delete) live on the campaign's separate Tasks page; members and roles are managed in the project settings. Project visibility is a project attribute, not a campaign one. Deleting tasks takes each annotator's answer to them along; a labelled answer stays as a shape of its own unless the admin chooses to delete the annotations too, which also removes the shapes drawn for a draw task.

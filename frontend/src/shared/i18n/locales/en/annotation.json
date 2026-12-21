@@ -154,11 +154,38 @@
     },
     "noViews": {
       "title": "Set up the workspace",
-      "body": "One-time setup: nobody can start annotating until this campaign has a workspace layout. Create the first view - it starts with all imagery sources - then arrange the panels and save. What you save becomes the starting layout for every member of this campaign, and anyone can rearrange their own copy afterwards.",
+      "body": "Welcome to your campaign! Set up the layout that every annotator will see. Members of the campaign can adjust it individually, but this is the starting layout everyone sees.",
       "noSources": "This campaign has no imagery sources yet. Add sources in the campaign settings, then come back to set up the workspace.",
-      "create": "Create first view",
       "waitTitle": "Workspace not set up yet",
-      "waitBody": "A campaign admin still needs to lay out the workspace for this campaign. Please check back later."
+      "waitBody": "A campaign admin still needs to lay out the workspace for this campaign. Please check back later.",
+      "adjustLater": "Either way you can move, show or hide individual panels in the next step, and every member can rearrange their own copy later.",
+      "prosTitle": "Good for",
+      "consTitle": "Trade-offs",
+      "single": {
+        "title": "Main map only",
+        "description": "One map where annotators flip through dates and collections with the controls.",
+        "pros": ["Fastest to load", "Calm workspace that works on laptops and small screens"],
+        "cons": ["Comparing dates means flipping back and forth"],
+        "choose": "Start with the main map"
+      },
+      "windows": {
+        "title": "Main map and date windows",
+        "description": "The main map plus a small window for each collection of dates (e.g. one per month).",
+        "pros": [
+          "Compare dates and seasons at a glance",
+          "Spot change, crop cycles or clouds without stepping through dates"
+        ],
+        "cons": [
+          "Every window loads its own tiles, so each task takes longer to load",
+          "Can make small screens cluttered"
+        ],
+        "choose": "Start with date windows"
+      },
+      "sketch": {
+        "main": "Main map",
+        "minimap": "Minimap",
+        "controls": "Task controls"
+      }
     },
     "noTasks": {
       "title": "No annotation tasks yet",
@@ -341,10 +368,25 @@
       ],
       "hint": "Press Shift+I to see the same scene rendered another way."
     },
+    "adjustVisualization": {
+      "title": "Practice: Adjusting a Visualization",
+      "body": [
+        "The sliders button next to the pickers opens the visualization editor ({{k}}). Change the bands, stretch the value range, pick a color map or tune brightness and contrast until what you label stands out.",
+        "Your adjustments are your own and only change what you see. Reset takes you back to how the campaign draws it, and campaign admins can save a visualization for everyone."
+      ],
+      "hint": "Press K to open the editor."
+    },
     "layout": {
       "title": "Layout Controls",
       "body": [
         "Click Edit Layout to drag and resize all the panels to your liking. Save as a personal or default layout for the campaign. Use the fullscreen button to maximize the annotation workspace."
+      ]
+    },
+    "screens": {
+      "title": "More Screens",
+      "body": [
+        "Working with more than one monitor? The button with a box and an arrow in a panel's header sends that panel to a new screen: a separate browser window you can drag onto another monitor and arrange on its own.",
+        "Every screen follows the same task and location as the main window. Send a panel back the same way, and your screen split is remembered for next time."
       ]
     },
     "googleEarth": {
@@ -385,7 +427,8 @@
       "saveShape": "Save the drawn shape",
       "cancelEdit": "Cancel the edit",
       "deleteSelection": "Delete the selection",
-      "cycleFormFields": "Cycle form fields"
+      "cycleFormFields": "Cycle form fields",
+      "adjustVisualization": "Adjust visualization"
     },
     "tasks": {
       "welcome": {
@@ -611,10 +654,10 @@
     }
   },
   "tray": {
-    "hiddenPanels": "Hidden panels ({{count}})",
-    "newSize": "Size new panels are added at",
+    "hiddenPanels": "Hidden imagery panels ({{count}})",
+    "newSize": "Size of new panels, and spacing",
     "hideAll": "Hide all",
-    "restoreHint": "Click a panel to restore it.",
+    "restoreHint": "Click a collection to add it back to the screen.",
     "preload": "Preload",
     "preloadLabel": "Preload {{name}} for upcoming tasks",
     "preloadHint": "Load this imagery ahead for upcoming tasks while its panel is hidden. Remembered in this browser.",
@@ -622,6 +665,8 @@
     "perRowLabel": "Panels per row",
     "height": "Height",
     "heightLabel": "Panel height",
+    "spacing": "Spacing",
+    "spacingLabel": "Spacing between panels in pixels",
     "setup": {
       "title": "Setting up the workspace",
       "body": "Drag and resize panels into your team's starting arrangement, then select <strong>Save layout</strong> at the bottom of this panel to show imagery. Everyone can rearrange their own copy later through Edit Layout.",
@@ -664,8 +709,6 @@
     "moveDownLabel": "Move {{name}} down",
     "delete": "Delete view",
     "deleteLabel": "Delete {{name}}",
-    "sources": "Sources in this view",
-    "sourcesHint": "Shared by all annotators. Changes save immediately.",
     "noSources": "No imagery sources yet - add one in campaign settings.",
     "firstTip": "Tasks open on the first source with imagery, at its starred collection if it has one",
     "first": "First",
@@ -676,7 +719,8 @@
     "deleteConfirm": {
       "title": "Delete view?",
       "description": "\"{{name}}\" and its saved layouts will be removed for all users."
-    }
+    },
+    "help": "Each view is a set of imagery sources annotators switch between. Tick the sources a view shows under it. Views are shared by all annotators and changes save immediately."
   },
   "screens": {
     "empty": "This screen is empty. Send a panel here from the main canvas, then drag panels by their header or body to arrange them.",
@@ -730,7 +774,7 @@
     "submitFailed": "The task could not be submitted",
     "noTask": "No current task to submit",
     "labelRequired": "Select a label to submit an authoritative answer.",
-    "noneLeft": "No unassigned tasks left to work on.",
+    "noneLeft": "No other tasks left in this list.",
     "nextFailed": "Could not get the next task",
     "notAllowed": "You are not allowed to label this task in this campaign.",
     "mismatch": {

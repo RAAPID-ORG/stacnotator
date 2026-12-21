@@ -128,8 +128,9 @@ describe('EditDetails label', () => {
       );
       expect(api.updateAnnotation).toHaveBeenLastCalledWith({
         path: { campaign_id: 5, annotation_id: 7 },
+        query: { expected_updated_at: makeAnnotation().updated_at },
         body: { comment: 'Updated comment' },
-        throwOnError: true,
+        throwOnError: false,
       });
 
       fireEvent.change(comment, { target: { value: '' } });

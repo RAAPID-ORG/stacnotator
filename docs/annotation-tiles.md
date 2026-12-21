@@ -97,10 +97,13 @@ that.
   interaction on its own sketch layer, with vertex handles (`map/interactions.ts`).
   Exactly one layer draws a given shape at a time, so "who draws it" always has a
   single answer.
-- **Saving** writes through the REST API and records the new geometry in the
-  delta, which is what draws it until the next tile refresh.
+- **Saving** records the new geometry in the delta until the next tile refresh.
+  PUT and DELETE require the annotation's original `updated_at` as the
+  `expected_updated_at` query parameter. Keep the full timestamp string,
+  including microseconds. Batch deletion takes `annotation_ids` and an
+  `expected_updated_at` map keyed by annotation ID in the request body.
 - **Box selection** (Shift+drag with the edit tool) asks
-  `GET /annotations/ids?bbox=...` for the ids inside the box: the geometry never
+  `GET /annotations/ids?bbox=...` for an ID-to-`updated_at` map: the geometry never
   leaves the server, and the map highlights the returned ids in the tiles it
   already has. Deleting the selection is one request for the whole set.
 - **Deleting** records the ids in the delta as deletions, which keeps them hidden
@@ -133,10 +136,17 @@ writes, so nobody has to refetch tiles to see anyone else's work.
   `CHANGES_LIMIT` (500) changes are waiting, which is more than an overlay should
   carry; or the cursor is older than `DELETION_RETENTION` (7 days), past which
   what was deleted in between cannot be named any more.
-- **Conflicts are not merged.** There is no locking and no per-field
-  reconciliation: the later save is what is stored, and the other annotator's map
-  picks it up on the next poll. At a 5 second interval two people working the
-  same area see each other well before they collide.
+- **Conflicts are not merged.** The server checks revisions under the row lock.
+  A stale revision returns 409 and leaves the entire edit or deletion unapplied.
+  Reload before retrying. A task submission carries `expected_updated_at` in
+  the body. Missing or null means a first submission, including for SDK agents.
+  Retrying the same answer returns the saved row without adding active time
+  again. Changing an answer requires its revision. The form keeps the revision
+  it opened with even if a poll finds a newer answer.
+- **Recovery**: incremental polls can miss long imports and deleted tasks.
+  They don't refresh the task set list. Reload the page after bulk changes
+  to fetch a fresh task summary and tiles. Claims and releases update the task's `changed_at` so
+  they normally arrive through the five-second poll.
 
 The poll is deliberately cheap rather than real-time: a poll that finds nothing
 is two index seeks, and the auth and campaign-access checks around it cost more

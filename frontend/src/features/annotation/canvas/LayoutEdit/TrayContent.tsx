@@ -5,8 +5,8 @@ import type { ImageryCatalog } from '../../campaign/imagery';
 import { collectionsInView, windowsShown } from '../../campaign/imagery';
 import { IconSliders } from '~/shared/ui/Icons';
 import { useLayoutStore } from '../../stores/layout';
+import { MAX_SPACING, toGridLayout } from '../grid';
 import { usePrefsStore } from '../../stores/prefs';
-import { toGridLayout } from '../grid';
 import { HiddenTray, type HiddenTrayItem } from './HiddenTray';
 import { ViewAdmin } from './ViewAdmin';
 
@@ -36,6 +36,8 @@ function HiddenPanelsHeader({ count, shown }: { count: number; shown: number[] }
   const hasVisibleWindows = shown.length > 0;
   const newWindowSize = useLayoutStore((s) => s.newWindowSize);
   const setNewWindowSize = useLayoutStore((s) => s.setNewWindowSize);
+  const spacing = usePrefsStore((s) => s.panelSpacing);
+  const setSpacing = usePrefsStore((s) => s.setPanelSpacing);
   const [sizeOpen, setSizeOpen] = useState(false);
 
   return (
@@ -110,6 +112,22 @@ function HiddenPanelsHeader({ count, shown }: { count: number; shown: number[] }
             />
             <span className="w-4 text-right font-medium tabular-nums text-neutral-700">
               {newWindowSize.rows}
+            </span>
+          </label>
+          <label className="flex items-center gap-2 text-[11px] text-neutral-500">
+            <span className="w-12 shrink-0">{t('tray.spacing')}</span>
+            <input
+              type="range"
+              min={0}
+              max={MAX_SPACING}
+              step={1}
+              value={spacing}
+              onChange={(e) => setSpacing(Number(e.target.value))}
+              className="h-1.5 flex-1 cursor-pointer accent-brand-600"
+              aria-label={t('tray.spacingLabel')}
+            />
+            <span className="w-4 text-right font-medium tabular-nums text-neutral-700">
+              {spacing}
             </span>
           </label>
         </div>
@@ -239,7 +257,13 @@ function NavigationPanels() {
             <select
               aria-label={t(`navPanels.${id}.orientation`)}
               disabled={!item}
-              value={item?.orientation ?? (id === 'timeline' ? 'vertical' : 'horizontal')}
+              value={
+                item
+                  ? (item.orientation ?? (id === 'timeline' ? 'vertical' : 'horizontal'))
+                  : id === 'timeline'
+                    ? 'horizontal'
+                    : 'vertical'
+              }
               onChange={(e) =>
                 setOptions(id, {
                   orientation: e.target.value === 'horizontal' ? 'horizontal' : 'vertical',

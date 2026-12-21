@@ -133,7 +133,7 @@ class TestFailStaleStatusRuns:
         assert flipped == 1
         sql = str(db.execute.call_args.args[0])
         assert "registration_status = 'failed'" in sql
-        assert "registration_status = 'registering'" in sql
+        assert "registration_status = :active_status" in sql
         assert "registration_heartbeat_at IS NULL" in sql
         assert "make_interval" in sql
         assert "id = :row_id" not in sql
@@ -168,7 +168,7 @@ def test_an_interrupted_run_that_can_start_over_goes_back_to_pending():
 
     sql = str(db.execute.call_args.args[0])
     assert "registration_status = 'pending'" in sql
-    assert "registration_status = 'registering'" in sql
+    assert "registration_status = :active_status" in sql
     assert "make_interval" in sql
     # Nothing failed, so nothing is appended to its errors.
     assert "registration_errors" not in sql

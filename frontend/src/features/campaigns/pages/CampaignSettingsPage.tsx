@@ -38,7 +38,7 @@ import {
   renameTimeseriesWindowMutation,
   updateCampaignMutation,
 } from '~/api/queries';
-import { useCampaign, useRefreshCampaign } from '../hooks/campaignQueries';
+import { isRegistering, useCampaign, useRefreshCampaign } from '../hooks/campaignQueries';
 
 const SETTINGS_TABS = ['general', 'imagery', 'timeseries'] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
@@ -121,8 +121,7 @@ export const CampaignSettingsPage = () => {
     if (savedName !== undefined) setCampaignName(savedName);
   }, [savedName]);
 
-  const isAnyRegistering =
-    campaign?.registration_status === 'registering' || campaign?.embedding_status === 'registering';
+  const isAnyRegistering = isRegistering(campaign);
 
   // Only the transition out of "registering" is worth announcing; the poll
   // itself lives in useCampaign.
@@ -298,13 +297,18 @@ export const CampaignSettingsPage = () => {
           {/* Background setup status banners - sit above the surface so they
               read as "page-level alerts", not as part of the form content. */}
           <div className="space-y-3 mb-4 empty:hidden">
-            {campaign?.registration_status === 'registering' && (
+            {(campaign?.registration_status === 'registering' ||
+              campaign?.registration_status === 'refreshing') && (
               <div className="flex items-center gap-3 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-800">
                 <Spinner size="xs" className="shrink-0" />
                 <span>
                   <Trans
                     t={t}
-                    i18nKey="settingsPage.banners.registering"
+                    i18nKey={
+                      campaign.registration_status === 'refreshing'
+                        ? 'settingsPage.banners.refreshing'
+                        : 'settingsPage.banners.registering'
+                    }
                     components={{ strong: <strong /> }}
                   />
                 </span>
@@ -426,6 +430,7 @@ export const CampaignSettingsPage = () => {
                       newTimeseries={newTimeseries}
                       setNewTimeseries={setNewTimeseries}
                       timeseries={timeseries}
+                      imagery={imagery}
                       handleAddTimeseries={handleAddTimeseries}
                       handleRenamePanel={handleRenamePanel}
                       setDeleteConfirm={setDeleteConfirm}

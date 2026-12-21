@@ -97,7 +97,7 @@ describe('selection races', () => {
       } else {
         vi.mocked(getAnnotationIdsInBbox).mockImplementationOnce(async () => {
           await delay;
-          return apiSuccess([7, 9]);
+          return apiSuccess({ 7: '2024-01-01T00:00:00Z', 9: '2024-01-01T00:00:00Z' });
         });
       }
       vi.mocked(getAnnotation).mockResolvedValueOnce(apiSuccess(makeAnnotation({ id: 8 })));
@@ -110,7 +110,10 @@ describe('selection races', () => {
       await act(async () => {
         await deleteSelection();
       });
-      expect(deleteAnnotation).toHaveBeenCalledWith({ path: { campaign_id: 5, annotation_id: 8 } });
+      expect(deleteAnnotation).toHaveBeenCalledWith({
+        path: { campaign_id: 5, annotation_id: 8 },
+        query: { expected_updated_at: makeAnnotation().updated_at },
+      });
     }
   );
 
@@ -124,6 +127,22 @@ describe('selection races', () => {
     expect(useWorkStore.getState().edit?.pending).toBeNull();
   });
 
+  it('uses the saved flag revision when another edit starts before the flag is saved', async () => {
+    await handleMapClick(onAnnotation(7));
+    const work = useWorkStore.getState();
+    const revision = '2026-08-01T00:01:02.123456Z';
+    vi.mocked(updateAnnotation)
+      .mockResolvedValueOnce(apiSuccess(makeAnnotation({ id: 7, updated_at: revision })))
+      .mockResolvedValueOnce(apiSuccess(makeAnnotation({ id: 7, comment: 'details' })));
+    await Promise.all([
+      work.saveEditFlag(true, 'verify'),
+      work.saveEdit(work.edit!.annotation, { comment: 'details' }),
+    ]);
+    expect(vi.mocked(updateAnnotation).mock.calls.at(-1)?.[0].query.expected_updated_at).toBe(
+      revision
+    );
+    expect(useWorkStore.getState().edit?.annotation.comment).toBe('details');
+  });
   it('does not attach a late flag response to another shape being moved', async () => {
     await handleMapClick(onAnnotation(7));
     vi.mocked(updateAnnotation).mockImplementationOnce(async () => {

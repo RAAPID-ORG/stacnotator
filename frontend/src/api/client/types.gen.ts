@@ -585,6 +585,10 @@ export type AnnotationListItemOut = {
      */
     created_at: string;
     /**
+     * Updated At
+     */
+    updated_at: string;
+    /**
      * Created By User Id
      */
     created_by_user_id: string;
@@ -1066,6 +1070,12 @@ export type BatchDeleteAnnotationsRequest = {
      * Annotation Ids
      */
     annotation_ids: Array<number>;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at: {
+        [key: string]: string;
+    };
 };
 
 /**
@@ -1794,6 +1804,22 @@ export type CampaignUpdate = {
         type: 'date' | 'daterange';
     } & DateFormField)> | null;
     /**
+     * Expected Labels
+     */
+    expected_labels?: Array<LabelBase> | null;
+    /**
+     * Expected Form Fields
+     */
+    expected_form_fields?: Array<({
+        type: 'category' | 'multicategory';
+    } & CategoryFormField) | ({
+        type: 'number';
+    } & NumberFormField) | ({
+        type: 'text';
+    } & TextFormField) | ({
+        type: 'date' | 'daterange';
+    } & DateFormField)> | null;
+    /**
      * Embedding Year
      */
     embedding_year?: number | null;
@@ -1977,6 +2003,20 @@ export type CategoryFormField = {
      * Options
      */
     options: Array<FormFieldOption>;
+};
+
+/**
+ * ClaimNextRequest
+ *
+ * The caller's next tasks, in the order it walks them. The server claims the
+ * first still free, so the task handed back is always one the caller's own
+ * filter put on its list.
+ */
+export type ClaimNextRequest = {
+    /**
+     * Candidate Ids
+     */
+    candidate_ids: Array<number>;
 };
 
 /**
@@ -4549,6 +4589,10 @@ export type TaskAnswerCreate = {
     form_values?: {
         [key: string]: number | number | string | Array<number> | DateRangeValue;
     } | null;
+    /**
+     * Expected Updated At
+     */
+    expected_updated_at?: string | null;
     /**
      * Label Id
      */
@@ -8161,7 +8205,12 @@ export type DeleteAnnotationData = {
          */
         annotation_id: number;
     };
-    query?: never;
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
     url: '/api/campaigns/{campaign_id}/annotations/{annotation_id}';
 };
 
@@ -8237,7 +8286,12 @@ export type UpdateAnnotationData = {
          */
         campaign_id: number;
     };
-    query?: never;
+    query: {
+        /**
+         * Expected Updated At
+         */
+        expected_updated_at: string;
+    };
     url: '/api/campaigns/{campaign_id}/annotations/{annotation_id}';
 };
 
@@ -8436,51 +8490,6 @@ export type GetAnnotationFacetsResponses = {
 
 export type GetAnnotationFacetsResponse = GetAnnotationFacetsResponses[keyof GetAnnotationFacetsResponses];
 
-export type GetAnnotationTileData = {
-    body?: never;
-    path: {
-        /**
-         * Campaign Id
-         */
-        campaign_id: number;
-        /**
-         * Z
-         */
-        z: number;
-        /**
-         * X
-         */
-        x: number;
-        /**
-         * Y
-         */
-        y: number;
-    };
-    query?: {
-        /**
-         * Include Tasks
-         */
-        include_tasks?: boolean;
-    };
-    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf';
-};
-
-export type GetAnnotationTileErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetAnnotationTileError = GetAnnotationTileErrors[keyof GetAnnotationTileErrors];
-
-export type GetAnnotationTileResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
 export type GetAnnotationIdsInBboxData = {
     body?: never;
     path: {
@@ -8517,7 +8526,9 @@ export type GetAnnotationIdsInBboxResponses = {
      *
      * Successful Response
      */
-    200: Array<number>;
+    200: {
+        [key: string]: string;
+    };
 };
 
 export type GetAnnotationIdsInBboxResponse = GetAnnotationIdsInBboxResponses[keyof GetAnnotationIdsInBboxResponses];
@@ -8633,6 +8644,51 @@ export type GetAnnotationDensityResponses = {
 
 export type GetAnnotationDensityResponse = GetAnnotationDensityResponses[keyof GetAnnotationDensityResponses];
 
+export type GetAnnotationTileData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: number;
+        /**
+         * Z
+         */
+        z: number;
+        /**
+         * X
+         */
+        x: number;
+        /**
+         * Y
+         */
+        y: number;
+    };
+    query?: {
+        /**
+         * Include Tasks
+         */
+        include_tasks?: boolean;
+    };
+    url: '/api/campaigns/{campaign_id}/annotations/tiles/{z}/{x}/{y}.pbf';
+};
+
+export type GetAnnotationTileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAnnotationTileError = GetAnnotationTileErrors[keyof GetAnnotationTileErrors];
+
+export type GetAnnotationTileResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type GetTaskSummaryData = {
     body?: never;
     path: {
@@ -8742,23 +8798,14 @@ export type ClaimTaskResponses = {
 export type ClaimTaskResponse2 = ClaimTaskResponses[keyof ClaimTaskResponses];
 
 export type ClaimNextTaskData = {
-    body?: never;
+    body: ClaimNextRequest;
     path: {
         /**
          * Campaign Id
          */
         campaign_id: number;
     };
-    query?: {
-        /**
-         * Task Set Id
-         */
-        task_set_id?: number | null;
-        /**
-         * After Annotation Number
-         */
-        after_annotation_number?: number | null;
-    };
+    query?: never;
     url: '/api/campaigns/{campaign_id}/tasks/claim-next';
 };
 

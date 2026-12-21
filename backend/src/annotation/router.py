@@ -205,6 +205,7 @@ def batch_create_annotations(
 def update_annotation(
     annotation_id: int,
     annotation_update: AnnotationUpdate,
+    expected_updated_at: datetime,
     db: Session = Depends(get_db),
     user: User = Depends(require_authenticated_user),
     campaign: Campaign = Depends(require_campaign_access),
@@ -213,6 +214,7 @@ def update_annotation(
         db=db,
         annotation_id=annotation_id,
         annotation_update=annotation_update,
+        expected_updated_at=expected_updated_at,
         user_id=user.id,
         campaign=campaign,
     )
@@ -231,6 +233,7 @@ def update_annotation(
 def delete_annotation(
     campaign_id: int,
     annotation_id: int,
+    expected_updated_at: datetime,
     db: Session = Depends(get_db),
     user: User = Depends(require_authenticated_user),
     campaign: Campaign = Depends(require_campaign_access),
@@ -244,6 +247,7 @@ def delete_annotation(
     return service.delete_annotation_with_status(
         db=db,
         annotation_id=annotation_id,
+        expected_updated_at=expected_updated_at,
         campaign=campaign,
         user_id=user.id,
     )
@@ -270,6 +274,7 @@ def batch_delete_annotations(
     deleted = service.delete_annotations(
         db=db,
         annotation_ids=req.annotation_ids,
+        expected_updated_at=req.expected_updated_at,
         campaign=campaign,
         user_id=user.id,
     )
@@ -444,15 +449,15 @@ def get_annotation_tile(
     )
 
 
-@router.get("/campaigns/{campaign_id}/annotations/ids", response_model=list[int])
+@router.get("/campaigns/{campaign_id}/annotations/ids", response_model=dict[int, datetime])
 def get_annotation_ids_in_bbox(
     campaign_id: int,
     bbox: str,
     include_tasks: bool = True,
     db: Session = Depends(get_db),
     campaign: Campaign = Depends(require_campaign_access),
-) -> list[int]:
-    """Return ids of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
+) -> dict[int, datetime]:
+    """Return ids and revisions of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
     in EPSG:4326). Backs box/multi-select against the tiled display."""
     try:
         minx, miny, maxx, maxy = parse_bbox(bbox)

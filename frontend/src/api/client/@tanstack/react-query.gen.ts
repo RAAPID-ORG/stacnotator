@@ -1022,9 +1022,10 @@ export const getCampaignOptions = (options: Options<GetCampaignData>) => queryOp
 /**
  * Update Campaign
  *
- * Change any of the campaign's settings; only the fields sent change. Labels
- * keep their ids and cannot be removed, a removed form field takes its answers
- * with it, the task output is fixed once tasks are worked, 'anyone' audiences
+ * Change only the settings sent. Include expected_labels or expected_form_fields
+ * when replacing either list. Labels cannot be removed. Answered fields and their
+ * saved options cannot be removed while answers exist or can be restored.
+ * The task output is fixed once tasks are worked, 'anyone' audiences
  * need a public campaign, a new area registers the imagery again and a new
  * embedding year fetches embeddings again.
  */
@@ -1533,37 +1534,12 @@ export const getAnnotationFacetsOptions = (options: Options<GetAnnotationFacetsD
     queryKey: getAnnotationFacetsQueryKey(options)
 });
 
-export const getAnnotationTileQueryKey = (options: Options<GetAnnotationTileData>) => createQueryKey('getAnnotationTile', options);
-
-/**
- * Get Annotation Tile
- *
- * Return one Mapbox Vector Tile of a campaign's annotations.
- *
- * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
- * styles by label and fetches full geometry by id when a feature is edited.
- * ``include_tasks=false`` leaves out annotations made from a task; it is part
- * of the URL, so the two variants never share a cache entry.
- */
-export const getAnnotationTileOptions = (options: Options<GetAnnotationTileData>) => queryOptions<unknown, GetAnnotationTileError, unknown, ReturnType<typeof getAnnotationTileQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await getAnnotationTile({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: getAnnotationTileQueryKey(options)
-});
-
 export const getAnnotationIdsInBboxQueryKey = (options: Options<GetAnnotationIdsInBboxData>) => createQueryKey('getAnnotationIdsInBbox', options);
 
 /**
  * Get Annotation Ids In Bbox
  *
- * Return ids of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
+ * Return ids and revisions of annotations intersecting ``bbox`` (``minx,miny,maxx,maxy``
  * in EPSG:4326). Backs box/multi-select against the tiled display.
  */
 export const getAnnotationIdsInBboxOptions = (options: Options<GetAnnotationIdsInBboxData>) => queryOptions<GetAnnotationIdsInBboxResponse, GetAnnotationIdsInBboxError, GetAnnotationIdsInBboxResponse, ReturnType<typeof getAnnotationIdsInBboxQueryKey>>({
@@ -1644,6 +1620,31 @@ export const getAnnotationDensityOptions = (options: Options<GetAnnotationDensit
     queryKey: getAnnotationDensityQueryKey(options)
 });
 
+export const getAnnotationTileQueryKey = (options: Options<GetAnnotationTileData>) => createQueryKey('getAnnotationTile', options);
+
+/**
+ * Get Annotation Tile
+ *
+ * Return one Mapbox Vector Tile of a campaign's annotations.
+ *
+ * Each feature carries only ``annotation_id`` and ``label_id``; the frontend
+ * styles by label and fetches full geometry by id when a feature is edited.
+ * ``include_tasks=false`` leaves out annotations made from a task; it is part
+ * of the URL, so the two variants never share a cache entry.
+ */
+export const getAnnotationTileOptions = (options: Options<GetAnnotationTileData>) => queryOptions<unknown, GetAnnotationTileError, unknown, ReturnType<typeof getAnnotationTileQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAnnotationTile({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAnnotationTileQueryKey(options)
+});
+
 export const getTaskSummaryQueryKey = (options: Options<GetTaskSummaryData>) => createQueryKey('getTaskSummary', options);
 
 /**
@@ -1708,11 +1709,8 @@ export const claimTaskMutation = (options?: Partial<Options<ClaimTaskData>>): Us
 /**
  * Claim Next Task
  *
- * Hand out the next task nobody is working on, claimed in the same
- * transaction so simultaneous callers get different ones.
- *
- * `after_annotation_number` keeps the caller moving forward through the
- * campaign and wraps once nothing is left ahead of them.
+ * Claim the first of the caller's next tasks that nobody is working on, in the
+ * same transaction as the pick, so simultaneous callers get different ones.
  */
 export const claimNextTaskMutation = (options?: Partial<Options<ClaimNextTaskData>>): UseMutationOptions<ClaimNextTaskResponse, ClaimNextTaskError, Options<ClaimNextTaskData>> => {
     const mutationOptions: UseMutationOptions<ClaimNextTaskResponse, ClaimNextTaskError, Options<ClaimNextTaskData>> = {
@@ -2045,7 +2043,7 @@ export const exportTaskAssignmentsOptions = (options: Options<ExportTaskAssignme
  * Import task assignments from a CSV (campaign admins only).
  *
  * Expects the `assignments.csv` layout from the export: `annotation_number`,
- * `assignees`, and `reviewers` columns (comma-separated usernames). Every username
+ * `assignees`, and `reviewers` columns (usernames separated by commas or semicolons). Every username
  * must belong to an existing member of this campaign or the whole import is
  * rejected. Listed tasks have their assignments replaced; other tasks are
  * left untouched.
@@ -2276,8 +2274,7 @@ export const saveCanvasLayoutMutation = (options?: Partial<Options<SaveCanvasLay
 /**
  * Refresh Source Imagery
  *
- * Re-run every STAC search this source was built from and re-ingest what
- * comes back, so a season that has moved on picks up its newer imagery.
+ * Re-register Planetary Computer searches and refresh ingest-enabled hosted imagery.
  *
  * Validated synchronously, then the slow per-slice tiler calls run in the
  * background.

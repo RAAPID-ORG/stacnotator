@@ -1,9 +1,11 @@
 import logging
 from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import String, exists, func, select, tuple_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from src.annotation import history
@@ -54,6 +56,17 @@ from src.tasks.status import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _revision_conflict() -> HTTPException:
+    return HTTPException(
+        status_code=409, detail="This annotation has changed. Reload before editing it again."
+    )
+
+
+def _check_revision(annotation: Annotation | None, expected: datetime | None) -> None:
+    if (annotation.updated_at if annotation else None) != expected:
+        raise _revision_conflict()
 
 
 def _require_own_annotations(
@@ -351,15 +364,16 @@ def add_annotation_for_task(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    existing = select(Annotation).where(
-        Annotation.task_id == task.id,
-        Annotation.created_by_user_id == user_id,
-    )
     # Take the answer lock before the task lock, as deletion and replay do.
-    if campaign.task_output == "draw":
-        existing = existing.with_for_update()
-    existing_annotation = db.execute(existing).scalar_one_or_none()
-
+    existing_annotation = db.execute(
+        select(Annotation)
+        .where(
+            Annotation.task_id == task.id,
+            Annotation.created_by_user_id == user_id,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
     if outcome in ("drawn", "none_found"):
         db.execute(select(Task.id).where(Task.id == task.id).with_for_update(key_share=True))
         has_shapes = db.scalar(
@@ -408,6 +422,17 @@ def add_annotation_for_task(
     elif existing_annotation and existing_annotation.label_id != annotation_create.label_id:
         values.update(_NOTHING_VIEWED)
 
+    # An identical first submission can be retried after a lost response.
+    # Never count its active time twice or turn a retry into an edit.
+    if existing_annotation and annotation_create.expected_updated_at is None:
+        if not all(getattr(existing_annotation, key) == value for key, value in values.items()):
+            raise _revision_conflict()
+        existing_annotation.counts_toward_completion = counts_toward_completion(
+            policy, has_assignments, ctx
+        )
+        return existing_annotation
+    _check_revision(existing_annotation, annotation_create.expected_updated_at)
+
     # A skip takes the same path: its row is the only record that this user
     # acted on the task.
     if existing_annotation:
@@ -429,7 +454,17 @@ def add_annotation_for_task(
             annotation_create.active_ms / 1000
         )
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        # Two first submissions can both see no row to lock.
+        if (
+            getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+            == "uq_annotations_task_user"
+        ):
+            raise _revision_conflict() from exc
+        raise
     db.refresh(annotation)
     annotation.counts_toward_completion = counts_toward_completion(policy, has_assignments, ctx)
     return annotation
@@ -538,6 +573,7 @@ def update_annotation(
     annotation_update: AnnotationUpdate,
     user_id: UUID,
     campaign: Campaign,
+    expected_updated_at: datetime | None = None,
 ) -> Annotation:
     """Apply the fields the update carries. Somebody else's annotation needs the
     campaign's modify_others axis."""
@@ -548,6 +584,7 @@ def update_annotation(
         select(Annotation)
         .where(Annotation.id == annotation_id, Annotation.campaign_id == campaign.id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     annotation = db.execute(query).scalar_one_or_none()
 
@@ -565,6 +602,8 @@ def update_annotation(
         _require_drawing_access(db, campaign, user_id, {annotation.output_of_task_id})
 
     _require_own_annotations(db, [annotation], campaign, user_id, "edit")
+    if expected_updated_at is not None:
+        _check_revision(annotation, expected_updated_at)
     before = history.capture(db, [annotation])
 
     try:
@@ -774,6 +813,7 @@ def list_annotations_page(
             func.ST_Y(centroid),
             func.ST_X(centroid),
             Annotation.form_values,
+            Annotation.updated_at,
         )
         .select_from(Annotation)
         .outerjoin(User, User.id == Annotation.created_by_user_id)
@@ -800,6 +840,7 @@ def list_annotations_page(
                 centroid_lat=r[11],
                 centroid_lon=r[12],
                 form_values=r[13],
+                updated_at=r[14],
             )
             for r in rows
         ],
@@ -841,6 +882,7 @@ def delete_annotation_with_status(
     annotation_id: int,
     campaign: Campaign,
     user_id: UUID,
+    expected_updated_at: datetime,
 ) -> TaskStatusOut | None:
     """Delete an annotation and, when it was a task's row, report where that
     task now stands; None otherwise."""
@@ -849,7 +891,7 @@ def delete_annotation_with_status(
             Annotation.id == annotation_id, Annotation.campaign_id == campaign.id
         )
     )
-    delete_annotations(db, [annotation_id], campaign, user_id)
+    delete_annotations(db, [annotation_id], campaign, user_id, {annotation_id: expected_updated_at})
     if task_id is None:
         return None
 
@@ -867,6 +909,7 @@ def delete_annotations(
     annotation_ids: list[int],
     campaign: Campaign,
     user_id: UUID,
+    expected_updated_at: dict[int, datetime] | None = None,
 ) -> int:
     """
     Delete annotations of a campaign in one transaction. Somebody else's need
@@ -884,6 +927,7 @@ def delete_annotations(
         )
         .order_by(Annotation.id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     ).all()
 
     found_ids = {a.id for a in annotations}
@@ -895,6 +939,9 @@ def delete_annotations(
         )
 
     _require_own_annotations(db, list(annotations), campaign, user_id, "delete")
+    if expected_updated_at is not None:
+        for annotation in annotations:
+            _check_revision(annotation, expected_updated_at.get(annotation.id))
     before = history.capture(db, list(annotations))
     try:
         for annotation in annotations:

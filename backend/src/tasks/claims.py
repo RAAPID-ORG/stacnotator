@@ -15,7 +15,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, exists, func, or_, select, update
+from sqlalchemy import ColumnElement, Integer, exists, func, or_, select, update
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 from src.annotation.constants import CLAIM_TTL_MINUTES
@@ -59,7 +60,7 @@ def release_claims_for_user(
             Task.campaign_id == campaign_id,
             Task.claimed_by_user_id == user_id,
         )
-        .values(claimed_by_user_id=None, claimed_at=None)
+        .values(claimed_by_user_id=None, claimed_at=None, changed_at=func.now())
     )
     if keep_task_id is not None:
         stmt = stmt.where(Task.id != keep_task_id)
@@ -98,6 +99,7 @@ def claim_task(db: Session, campaign_id: int, task_id: int, user_id: UUID) -> Cl
     release_claims_for_user(db, campaign_id, user_id, keep_task_id=task_id)
     task.claimed_by_user_id = user_id
     task.claimed_at = func.now()
+    task.changed_at = func.now()
     db.commit()
     db.refresh(task)
     return ClaimOutcome(claimed=True, claimed_at=task.claimed_at, holder_user_id=user_id)
@@ -135,41 +137,38 @@ def _is_leasable(db: Session, task_id: int) -> bool:
 
 
 def claim_next_task(
-    db: Session,
-    campaign_id: int,
-    user_id: UUID,
-    task_set_id: int | None = None,
-    after_annotation_number: int | None = None,
+    db: Session, campaign_id: int, user_id: UUID, candidate_ids: list[int]
 ) -> Task | None:
-    """Claim the next task nobody is on, or None when the pool is drained.
+    """Claim the first of ``candidate_ids`` that is still free work, or None when
+    somebody got to every one of them.
 
-    The pick and the claim happen in one transaction, so concurrent callers
-    each get a different task instead of colliding on the first one and
-    walking the list a request at a time. `after_annotation_number` keeps an
-    annotator moving forward through the campaign, wrapping to the start once
-    nothing is left ahead of them.
+    The caller decides which tasks are next, from its own filter; the server only
+    settles who gets each. The pick and the claim happen in one transaction and
+    SKIP LOCKED passes over a row another caller is claiming, so simultaneous
+    callers with the same candidates each get a different task.
     """
     now = datetime.now(UTC)
-    free = select(Task).where(
-        Task.campaign_id == campaign_id,
-        is_unclaimed(now),
-        is_free_work(),
+    order = func.array_position(postgresql.array(candidate_ids, type_=Integer), Task.id)
+    pick = (
+        select(Task)
+        .where(
+            Task.campaign_id == campaign_id,
+            Task.id.in_(candidate_ids),
+            is_unclaimed(now),
+            is_free_work(),
+        )
+        .order_by(order)
+        .limit(1)
+        .with_for_update(skip_locked=True)
     )
-    if task_set_id is not None:
-        free = free.where(Task.task_set_id == task_set_id)
-    if after_annotation_number is not None:
-        # Everything ahead of the cursor first (False sorts before True), then
-        # back round to the start of the campaign.
-        free = free.order_by(Task.annotation_number <= after_annotation_number)
-    free = free.order_by(Task.annotation_number)
-
-    task = db.execute(free.limit(1).with_for_update(skip_locked=True)).scalar_one_or_none()
+    task = db.execute(pick).scalar_one_or_none()
     if task is None:
         return None
 
     release_claims_for_user(db, campaign_id, user_id, keep_task_id=task.id)
     task.claimed_by_user_id = user_id
     task.claimed_at = func.now()
+    task.changed_at = func.now()
     db.commit()
     db.refresh(task)
     return task

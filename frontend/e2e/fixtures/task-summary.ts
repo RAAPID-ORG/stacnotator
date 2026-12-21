@@ -133,4 +133,13 @@ export async function routeTaskList(page: Page, list: () => MockTaskList): Promi
       : current.tasks.filter((t) => ids.has(t.id));
     await route.fulfill({ json: { campaign_id: current.campaign_id, tasks } });
   });
+  // Like the server: the first candidate still in the list is claimed and handed back.
+  await page.route('**/api/campaigns/*/tasks/claim-next', async (route) => {
+    const { candidate_ids }: { candidate_ids: number[] } = route.request().postDataJSON();
+    const tasks = list().tasks;
+    const task = candidate_ids
+      .map((id) => tasks.find((t) => t.id === id))
+      .find((t) => t !== undefined);
+    await route.fulfill({ json: { task: task ?? null } });
+  });
 }

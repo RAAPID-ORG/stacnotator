@@ -145,8 +145,11 @@ class ImagerySource(Base, OwnedLayer, ProviderKeyed):
 
     @property
     def refreshable(self) -> bool:
-        """Whether re-running its searches could pick up newer imagery."""
-        return any(c.is_stac for c in self.collections)
+        from src.imagery.tiles import refresh_providers
+
+        return any(
+            refresh_providers(c, sl) for c in self.collections if c.is_stac for sl in c.slices
+        )
 
 
 class Visualization(Base):

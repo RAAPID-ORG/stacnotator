@@ -6,7 +6,7 @@ from uuid import UUID
 
 import shapely
 from fastapi import HTTPException
-from sqlalchemy import Row, func, select, union
+from sqlalchemy import Row, func, select, union, update
 from sqlalchemy.orm import Session, aliased, joinedload
 
 from src.annotation import spatial
@@ -170,19 +170,15 @@ def claim_next_task(
     db: Session,
     campaign: Campaign,
     user_id: UUID,
-    task_set_id: int | None = None,
-    after_annotation_number: int | None = None,
+    candidate_ids: list[int],
     *,
     with_email: bool,
 ) -> TaskOut | None:
-    """Claim the next free task and return it as every other task read does, so the
-    caller can drop it straight into its list instead of reloading the campaign."""
+    """Claim the first free task of ``candidate_ids`` and return it as every other
+    task read does, so the caller can drop it straight into its list instead of
+    reloading the campaign."""
     claimed = claims.claim_next_task(
-        db,
-        campaign_id=campaign.id,
-        user_id=user_id,
-        task_set_id=task_set_id,
-        after_annotation_number=after_annotation_number,
+        db, campaign_id=campaign.id, user_id=user_id, candidate_ids=candidate_ids
     )
     if claimed is None:
         return None
@@ -380,6 +376,12 @@ def delete_tasks(
     if not task_ids:
         return
     task_rows = db.scalars(select(Annotation).where(Annotation.task_id.in_(task_ids))).all()
+    # Explicitly detach surviving links so updated_at changes, unlike ON DELETE SET NULL.
+    db.execute(
+        update(Annotation)
+        .where(Annotation.origin_task_id.in_(task_ids))
+        .values(origin_task_id=None)
+    )
     drop = list(task_rows)
     if delete_annotations:
         drop += db.scalars(
@@ -390,8 +392,11 @@ def delete_tasks(
         for row in kept:
             row.task_id = None
             row.outcome = None
-            # Detaching is nobody's work; an author's last activity reads updated_at.
-            row.updated_at = Annotation.updated_at
+        db.execute(
+            update(Annotation)
+            .where(Annotation.output_of_task_id.in_(task_ids))
+            .values(output_of_task_id=None)
+        )
         drop = [row for row in task_rows if row.outcome is not None]
     record_annotation_deletions(db, campaign_id, [row.id for row in drop])
     for doomed in (*drop, *tasks):

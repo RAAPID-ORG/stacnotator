@@ -46,7 +46,7 @@ def _density(db, include_tasks):
 @pytest.mark.parametrize(
     "read, rows",
     [
-        (_bbox_ids, [1, 2]),
+        (_bbox_ids, [(1, datetime.now(UTC))]),
         (_extent, [(0.0, 0.0, 1.0, 1.0)]),
         (_density, [(0.0, 0.0, 1.0, 1.0)]),
     ],
@@ -60,7 +60,7 @@ def test_spatial_reads_include_task_annotations_by_default(read, rows):
 @pytest.mark.parametrize(
     "read, rows",
     [
-        (_bbox_ids, [1, 2]),
+        (_bbox_ids, [(1, datetime.now(UTC))]),
         (_extent, [(0.0, 0.0, 1.0, 1.0)]),
         (_density, [(0.0, 0.0, 1.0, 1.0)]),
     ],

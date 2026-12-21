@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { updateAnnotation, type AnnotationOut } from '~/api/client';
+import type { AnnotationOut } from '~/api/client';
 import { Textarea } from '~/shared/ui/forms';
 import type { FormValues } from '../../campaign/annotation';
 import { useLayoutStore } from '~/shared/stores/layout.store';
@@ -68,19 +68,14 @@ function DetailsForm({ annotation }: { annotation: AnnotationOut }) {
     };
     setSaving(true);
     try {
-      const result = await updateAnnotation({
-        path: { campaign_id: campaign.id, annotation_id: annotation.id },
-        body,
-        throwOnError: true,
-      });
+      const saved = await useWorkStore.getState().saveEdit(annotation, body);
       if (useCampaignStore.getState().campaign?.id !== campaign.id) return false;
-      useWorkStore.getState().setEditAnnotation(result.data);
       // The label decides how the map paints it, so the overlay has to learn
       // about the new one; the geometry is the session's, untouched here.
-      const geometry = wktToGeometry(result.data.geometry_wkt);
+      const geometry = wktToGeometry(saved.geometry_wkt);
       useWorkStore
         .getState()
-        .recordWrites([{ id: annotation.id, labelId, geometry, origin: 'local' }]);
+        .recordWrites([{ id: annotation.id, labelId: saved.label_id, geometry, origin: 'local' }]);
       showAlert(t('editDetails.updated'), 'success');
       return true;
     } catch (error) {

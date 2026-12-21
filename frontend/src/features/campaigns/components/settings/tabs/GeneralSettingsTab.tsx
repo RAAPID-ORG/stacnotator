@@ -82,19 +82,22 @@ export const GeneralSettingsTab: React.FC<Props> = ({
   const savingGuide = saveGuide.isPending;
   const guideChanged = guideMarkdown !== (campaign.settings.guide_markdown ?? '');
 
-  // Labels editor local draft. Adds (new id) and renames (existing id, new
-  // name) are allowed; deletes are blocked by the editor and the backend.
-  const [labelsDraft, setLabelsDraft] = useState<LabelBase[]>(campaign.settings.labels);
+  const [labelBaseline, setLabelBaseline] = useState(campaign.settings.labels);
+  const [labelsDraft, setLabelsDraft] = useState<LabelBase[]>(labelBaseline);
+  const resetLabels = ({ settings }: CampaignOut) => {
+    setLabelBaseline(settings.labels);
+    setLabelsDraft(settings.labels);
+  };
   const saveLabels = useMutation({
     ...updateCampaignMutation(),
     ...saved(t('generalTab.errors.labels'), t('generalTab.toasts.labelsUpdated')),
   });
   const savingLabels = saveLabels.isPending;
-  const labelsChanged = JSON.stringify(labelsDraft) !== JSON.stringify(campaign.settings.labels);
+  const labelsChanged = JSON.stringify(labelsDraft) !== JSON.stringify(labelBaseline);
   const labelsError = labelNamesError(labelsDraft);
   const labelsAreValid = labelsError === null;
   const renamedLabels = labelsDraft.filter((l) => {
-    const original = campaign.settings.labels.find((o) => o.id === l.id);
+    const original = labelBaseline.find((o) => o.id === l.id);
     return original && original.name !== l.name;
   });
 
@@ -109,25 +112,23 @@ export const GeneralSettingsTab: React.FC<Props> = ({
       });
       if (!ok) return;
     }
-    saveLabels.mutate({ path, body: { labels: labelsDraft } });
+    saveLabels.mutate(
+      { path, body: { labels: labelsDraft, expected_labels: labelBaseline } },
+      { onSuccess: resetLabels }
+    );
   };
 
-  // Custom form fields local draft. Edits (same id) and adds (new id) are
-  // allowed; a removed field is deleted on save together with every answer
-  // recorded for it, and the backend rejects reshaping a field that already
-  // has stored answers.
-  const [formFieldsDraft, setFormFieldsDraft] = useState<FormField[]>(
-    campaign.settings.form_fields
-  );
   const saveFormFields = useMutation({
     ...updateCampaignMutation(),
     ...saved(t('generalTab.errors.formFields'), t('generalTab.toasts.formFieldsUpdated')),
   });
   const savingFormFields = saveFormFields.isPending;
-  const savedFormFields = useMemo(
-    () => campaign.settings.form_fields,
-    [campaign.settings.form_fields]
-  );
+  const [savedFormFields, setSavedFormFields] = useState(campaign.settings.form_fields);
+  const [formFieldsDraft, setFormFieldsDraft] = useState<FormField[]>(savedFormFields);
+  const resetFields = ({ settings }: CampaignOut) => {
+    setSavedFormFields(settings.form_fields);
+    setFormFieldsDraft(settings.form_fields);
+  };
   const formFieldsChanged = JSON.stringify(formFieldsDraft) !== JSON.stringify(savedFormFields);
   const formFieldErrors = validateFormFields(formFieldsDraft);
   const formFieldsDiff = useMemo(
@@ -146,7 +147,6 @@ export const GeneralSettingsTab: React.FC<Props> = ({
       return;
     }
     const { edited: editedFormFields, deleted: deletedFormFields } = formFieldsDiff;
-    // Deletion is the destructive case, so it owns the dialog when both apply.
     if (deletedFormFields.length > 0) {
       const names = deletedFormFields.map(
         (f) => `"${f.title.trim() || t('validation.formFields.fallbackName', { id: f.id })}"`
@@ -175,7 +175,10 @@ export const GeneralSettingsTab: React.FC<Props> = ({
       });
       if (!ok) return;
     }
-    saveFormFields.mutate({ path, body: { form_fields: formFieldsDraft } });
+    saveFormFields.mutate(
+      { path, body: { form_fields: formFieldsDraft, expected_form_fields: savedFormFields } },
+      { onSuccess: resetFields }
+    );
   };
 
   // Labelling policy local draft.
@@ -426,7 +429,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
         </div>
       </section>
 
-      <section className={sectionCls}>
+      <fieldset className={sectionCls} disabled={savingLabels}>
         <div>
           <h2 className="section-heading">{t('generalTab.labels.title')}</h2>
           <p className="section-description">{t('generalTab.labels.description')}</p>
@@ -441,15 +444,14 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           <Button
             type="button"
             onClick={() => void handleSaveLabels()}
-            disabled={!labelsChanged || !labelsAreValid || savingLabels}
+            disabled={!labelsChanged || !labelsAreValid}
           >
             {savingLabels ? t('settingsPage.saving') : t('generalTab.labels.save')}
           </Button>
           {labelsChanged && (
             <button
               type="button"
-              onClick={() => setLabelsDraft(campaign.settings.labels)}
-              disabled={savingLabels}
+              onClick={() => resetLabels(campaign)}
               className="text-sm text-neutral-500 hover:text-neutral-700 underline underline-offset-4"
             >
               {t('settingsPage.discard')}
@@ -457,27 +459,31 @@ export const GeneralSettingsTab: React.FC<Props> = ({
           )}
           {labelsError && <span className="text-xs text-red-600">{labelsError}</span>}
         </div>
-      </section>
+      </fieldset>
 
-      <section className={sectionCls}>
+      <fieldset className={sectionCls} disabled={savingFormFields}>
         <div>
           <h2 className="section-heading">{t('generalTab.formFields.title')}</h2>
           <p className="section-description">{t('generalTab.formFields.description')}</p>
         </div>
-        <FormFieldsEditor value={formFieldsDraft} onChange={setFormFieldsDraft} />
+        <FormFieldsEditor
+          value={formFieldsDraft}
+          onChange={setFormFieldsDraft}
+          answeredFieldIds={answeredFieldIds}
+          saved={savedFormFields}
+        />
         <div className="flex items-center gap-3 mt-3">
           <Button
             type="button"
             onClick={() => void handleSaveFormFields()}
-            disabled={!formFieldsChanged || formFieldErrors.length > 0 || savingFormFields}
+            disabled={!formFieldsChanged || formFieldErrors.length > 0}
           >
             {savingFormFields ? t('settingsPage.saving') : t('generalTab.formFields.save')}
           </Button>
           {formFieldsChanged && (
             <button
               type="button"
-              onClick={() => setFormFieldsDraft(campaign.settings.form_fields)}
-              disabled={savingFormFields}
+              onClick={() => resetFields(campaign)}
               className="text-sm text-neutral-500 hover:text-neutral-700 underline underline-offset-4"
             >
               {t('settingsPage.discard')}
@@ -487,7 +493,7 @@ export const GeneralSettingsTab: React.FC<Props> = ({
             <span className="text-xs text-red-600">{formFieldErrors[0]}</span>
           )}
         </div>
-      </section>
+      </fieldset>
 
       <section className={sectionCls}>
         <div>
