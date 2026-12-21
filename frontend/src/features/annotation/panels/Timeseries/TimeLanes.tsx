@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useDismissOnOutside } from '~/shared/hooks/useDismissOnOutside';
 import { IconCheck, IconClose } from '~/shared/ui/Icons';
@@ -38,6 +39,8 @@ export interface Guide extends DaySpan {
   color: string;
   /** Named at its top: the dates about to be marked, or the period pointed at. */
   label?: string;
+  /** Drawn heavier: a fixed period the pointer is over. */
+  strong?: boolean;
 }
 
 /** The height of one row of marks in a lane. */
@@ -46,6 +49,8 @@ const UNANSWERED = '#737373';
 /** How far the pointer may stray, in pixels, and still click rather than drag. */
 const CLICK_SLACK = 3;
 const MENU_WIDTH = 144;
+const MENU_MARGIN = 8;
+const MENU_MAX_HEIGHT = 320;
 /** How near an existing mark's edge, in pixels, a new mark starts on its date. */
 const JOIN_REACH = 5;
 
@@ -69,8 +74,11 @@ interface Choice {
   lane: Lane;
   span: DaySpan;
   mark: TimeMark | null;
+  /** In the window the plot is in, which hosts the menu so no panel clips it. */
   left: number;
   top: number;
+  maxHeight: number;
+  host: HTMLElement;
 }
 
 function dragSpan(
@@ -211,13 +219,19 @@ export function TimeLanes({
     span: DaySpan,
     mark: TimeMark | null
   ) => {
-    const plot = e.currentTarget.getBoundingClientRect();
+    const host = e.currentTarget.ownerDocument;
+    const view = host.defaultView ?? window;
+    const maxHeight = Math.min(MENU_MAX_HEIGHT, view.innerHeight - 2 * MENU_MARGIN);
+    // A row per option, the dates above them and Remove below.
+    const height = Math.min((lane.kinds.length + 2) * 24 + 8, maxHeight);
     setChoice({
       lane,
       span,
       mark,
-      left: Math.min(e.clientX - plot.left, Math.max(plot.width - MENU_WIDTH, 0)),
-      top: Math.min(e.clientY - plot.top + 4, Math.max(plot.height - 96, 0)),
+      host: host.body,
+      maxHeight,
+      left: Math.max(Math.min(e.clientX, view.innerWidth - MENU_WIDTH - MENU_MARGIN), MENU_MARGIN),
+      top: Math.max(Math.min(e.clientY + 4, view.innerHeight - height - MENU_MARGIN), MENU_MARGIN),
     });
   };
 
@@ -237,7 +251,8 @@ export function TimeLanes({
   const pick = (kind: MarkKind) => {
     if (!choice || !onChange) return;
     const { lane, span, mark } = choice;
-    if (lane.periods) onChange(answerPeriod(values, kind, span));
+    if (mark?.kind === kind) onChange(removeMark(values, mark));
+    else if (lane.periods) onChange(answerPeriod(values, kind, span));
     else if (mark) onChange(changeMark(values, mark, { kind }));
     else onChange(addMark(values, kind, span.start, span.end));
     setChoice(null);
@@ -283,7 +298,8 @@ export function TimeLanes({
     label: spanDates(span),
   });
   const pointedPeriod = (): Guide | null => {
-    const period = active?.periods?.find((p) => underPointer && sameSpan(p, underPointer));
+    const at = active?.periods && pointer !== null ? editableAt(pointer) : null;
+    const period = active?.periods?.find((p) => at && sameSpan(p, at));
     if (!period) return null;
     const answer = activeMarks.find((m) => sameSpan(m, period))?.kind;
     const label = periodLabel(period);
@@ -291,6 +307,7 @@ export function TimeLanes({
       ...period,
       color: answer?.color ?? UNANSWERED,
       label: answer ? `${label}: ${answer.name}` : label,
+      strong: true,
     };
   };
   const guide: Guide | null = drag
@@ -418,12 +435,13 @@ export function TimeLanes({
 
             {guide && (
               <span
-                className="absolute inset-y-0 border-x"
+                data-plot-guide
+                className={`absolute inset-y-0 ${guide.strong ? 'border-x-2' : 'border-x'}`}
                 style={{
                   ...box(guide),
                   minWidth: 1,
                   borderColor: guide.color,
-                  backgroundColor: `${guide.color}1a`,
+                  backgroundColor: `${guide.color}${guide.strong ? '33' : '1a'}`,
                 }}
               >
                 {guide.label && (
@@ -664,13 +682,13 @@ function OptionMenu({
   }, [onClose]);
   const period = choice.lane.periods?.find((p) => sameSpan(p, choice.span));
 
-  return (
+  return createPortal(
     <div
       ref={ref}
       role="menu"
       aria-label={choice.lane.field.title}
-      className="absolute z-20 max-h-48 min-w-36 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
-      style={{ left: choice.left, top: choice.top }}
+      className="fixed z-[10000] min-w-36 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg [scrollbar-width:thin]"
+      style={{ left: choice.left, top: choice.top, maxHeight: choice.maxHeight }}
     >
       <div className="px-2.5 pb-1 text-[10px] tabular-nums text-neutral-500">
         {period ? periodLabel(period) : spanDates(choice.span)}
@@ -693,6 +711,7 @@ function OptionMenu({
         );
       })}
       {children}
-    </div>
+    </div>,
+    choice.host
   );
 }

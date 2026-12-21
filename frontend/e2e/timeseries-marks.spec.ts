@@ -199,6 +199,28 @@ test.describe('Answering dated questions over the time series', () => {
     expect(peak.start).toBe(greenUp.end);
   });
 
+  test('a period lights up under the pointer, and picking its answer again clears it', async ({
+    annotationPage: page,
+  }) => {
+    await loadWithFields(page, [LAND_COVER]);
+    await lane(page, 'Land cover').click();
+
+    const box = await page.locator('[data-plot-period="H1"]').boundingBox();
+    if (!box) throw new Error('no period H1 on the plot');
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('[data-plot-guide]')).toHaveText('H1');
+
+    await clickPlotPeriod(page, 'H1');
+    await expect(page.getByRole('menu', { name: 'Land cover' })).toBeInViewport({ ratio: 1 });
+    await option(page, 'Forest').click();
+    const status = page.locator('[data-time-lane="Land cover"] [data-time-lane-status]');
+    await expect(status).toHaveText('1 of 2');
+
+    await clickPlotPeriod(page, 'H1');
+    await option(page, 'Forest').click();
+    await expect(status).toHaveText('0 of 2');
+  });
+
   test('fixed periods each take one answer, and a required field waits for all of them', async ({
     annotationPage: page,
   }) => {
