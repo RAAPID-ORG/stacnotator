@@ -146,6 +146,8 @@ export function TrayContent({
   const { t } = useTranslation('annotation');
   const currentLayout = useLayoutStore((s) => s.currentLayout);
   const showWindow = useLayoutStore((s) => s.showWindow);
+  const preloadSkipped = usePrefsStore((s) => s.preloadSkipped);
+  const setPreloadSkipped = usePrefsStore((s) => s.setPreloadSkipped);
 
   const inView = view ? collectionsInView(catalog, view) : [];
   const hiddenCollections = inView.filter((c) => currentLayout.hidden.includes(c.id));
@@ -156,6 +158,22 @@ export function TrayContent({
     const source = sourceId != null ? catalog.sources.get(sourceId) : undefined;
     return {
       id: String(collection.id),
+      trailing: (
+        <label
+          className="flex shrink-0 cursor-pointer items-center gap-1 text-[10px] text-neutral-500"
+          title={t('tray.preloadHint')}
+        >
+          <input
+            type="checkbox"
+            checked={!preloadSkipped.includes(collection.id)}
+            onChange={(e) => setPreloadSkipped(collection.id, !e.target.checked)}
+            aria-label={t('tray.preloadLabel', { name: collection.name })}
+            className="h-3 w-3 cursor-pointer accent-brand-600"
+            data-testid={`preload-hidden-${collection.id}`}
+          />
+          {t('tray.preload')}
+        </label>
+      ),
       content: (
         <div
           className="flex min-w-0 items-baseline gap-2"
