@@ -552,9 +552,9 @@ function TimelineEntries({ lane, marks, values, onChange, disabled }: TimelineBo
 }
 
 /** The comment and confidence a field asks for beside its answer. The
- *  confidence is one click; the comment opens on a click and stays open once
- *  it holds text. */
-function FieldExtras({
+ *  confidence is one click. The comment opens on a click into the same box as
+ *  the annotation's own comment, and folds to one line when left. */
+export function FieldExtras({
   field,
   values,
   onChange,
@@ -611,16 +611,17 @@ function FieldExtras({
       )}
       {field.ask_comment &&
         (comment || commenting ? (
-          <input
-            type="text"
+          <textarea
             autoFocus={commenting && !comment}
             value={comment}
+            rows={commenting ? 3 : 1}
             maxLength={2000}
             disabled={disabled}
             aria-label={t('formFields.commentOn', { name: field.title })}
             placeholder={t('formFields.comment')}
-            className="h-5 min-w-24 flex-1 rounded border border-neutral-300 bg-white px-1 text-[10px] text-neutral-900 disabled:opacity-60"
+            className={`${textareaClass} basis-full ${commenting ? '' : 'overflow-hidden py-1 whitespace-nowrap'}`}
             onChange={(e) => onChange(setFieldExtra(values, field.id, 'comment', e.target.value))}
+            onFocus={() => setCommenting(true)}
             onBlur={() => setCommenting(false)}
           />
         ) : (
@@ -698,9 +699,8 @@ export function FormFields({
     <>
       {fields.map((field, index) => {
         const asksExtras = field.ask_comment || field.ask_confidence;
-        const onLane = lanes.some((lane) => lane.field === field);
-        // A field answered in its lane still needs a place for what it asks beside the answer.
-        if (onLane && !asksExtras) return null;
+        // A hidden dated field takes its comment and confidence in its lane too.
+        if (lanes.some((lane) => lane.field === field)) return null;
         return (
           <div
             key={field.id}
@@ -711,9 +711,7 @@ export function FormFields({
             }`}
           >
             <FieldHeader field={field} active={activeFieldIndex === index} />
-            {!onLane && (
-              <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
-            )}
+            <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
             {asksExtras && (
               <FieldExtras field={field} values={values} onChange={onChange} disabled={disabled} />
             )}

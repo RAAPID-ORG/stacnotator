@@ -261,6 +261,27 @@ test.describe('Answering dated questions over the time series', () => {
     await expect(page.locator('[data-plot-mark="Harvest"]')).toBeVisible();
   });
 
+  test('the selected lane takes the comment and confidence its field asks for', async ({
+    annotationPage: page,
+  }) => {
+    await loadWithFields(page, [{ ...HARVEST, ask_comment: true, ask_confidence: true }]);
+    const harvest = lane(page, 'Harvest');
+    await harvest.click();
+    await dragPlot(page, 0.7);
+    await harvest.getByRole('radio', { name: '2' }).click();
+    await harvest.getByRole('button', { name: 'Add comment' }).click();
+    await harvest.getByLabel('Comment on Harvest').fill('cut late');
+
+    await page.locator('[data-label-id="1"]').first().click();
+    const saved = page.waitForRequest(/\/annotate$/);
+    await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    expect((await saved).postDataJSON().form_values).toEqual({
+      '1': SLICE_2024_06.start_date,
+      '1:confidence': 2,
+      '1:comment': 'cut late',
+    });
+  });
+
   test('dated questions can be left out of the controls and are still submitted', async ({
     annotationPage: page,
   }) => {
