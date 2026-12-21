@@ -367,16 +367,22 @@ export function TimeLanes({
               activeMarks.map((mark) => {
                 if (drag?.mark && drag.mark.entry === mark.entry) return null;
                 const { color, name } = mark.kind;
-                // A grip at the top of each edge moves it; the rest of the edge
-                // is left free, so the next mark can start right against it.
+                // The top of each edge is a grip that moves it: the edge line,
+                // slightly thickened. The rest of the edge is left free, so the
+                // next mark can start right against it.
                 const edge = (side: 'start' | 'end') => (
                   <span
                     data-plot-mark-edge={side}
                     title={t('timeLanes.moveEdge')}
-                    className="pointer-events-auto absolute top-0 h-3 w-2 cursor-ew-resize rounded-b-sm"
-                    style={{ [side === 'start' ? 'left' : 'right']: -4, backgroundColor: color }}
+                    className="pointer-events-auto absolute top-0 flex h-3 w-2.5 cursor-ew-resize justify-center"
+                    style={{ [side === 'start' ? 'left' : 'right']: -5.5 }}
                     onPointerDown={(e) => begin(e, mark, side === 'start' ? mark.end : mark.start)}
-                  />
+                  >
+                    <span
+                      className="h-2 w-[3px] rounded-b-full"
+                      style={{ backgroundColor: color }}
+                    />
+                  </span>
                 );
                 return (
                   <span
