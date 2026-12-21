@@ -116,6 +116,18 @@ export function laneMarks(lane: Lane, values: FormValues): TimeMark[] {
   });
 }
 
+/** A row for each mark, in date order, so marks that share days are stacked
+ *  rather than drawn over one another. */
+export function markRows(marks: DaySpan[]): number[] {
+  const lastEnd: string[] = [];
+  return marks.map((mark) => {
+    const free = lastEnd.findIndex((end) => end < mark.start);
+    const row = free < 0 ? lastEnd.length : free;
+    lastEnd[row] = mark.end;
+    return row;
+  });
+}
+
 const byDate = (a: TimelineEntry, b: TimelineEntry) =>
   a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.option - b.option;
 

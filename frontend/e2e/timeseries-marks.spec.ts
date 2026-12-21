@@ -64,17 +64,11 @@ async function dragPlot(page: Page, from: number, to = from, shift = false): Pro
   if (shift) await page.keyboard.up('Shift');
 }
 
-/** Press at one fraction of a lane's width and release at another. */
-async function dragLane(page: Page, title: string, from: number, to = from): Promise<void> {
-  const track = lane(page, title).locator('[data-time-lane-track]');
-  await track.scrollIntoViewIfNeeded();
-  const box = await track.boundingBox();
-  if (!box) throw new Error(`no lane for ${title}`);
-  const y = box.y + box.height / 2;
-  await page.mouse.move(box.x + box.width * from, y);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * to, y, { steps: 4 });
-  await page.mouse.up();
+/** Click the middle of what the plot shows of a fixed period. */
+async function clickPlotPeriod(page: Page, label: string): Promise<void> {
+  const box = await page.locator(`[data-plot-period="${label}"]`).boundingBox();
+  if (!box) throw new Error(`no period ${label} on the plot`);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 async function turnSnappingOff(page: Page): Promise<void> {
@@ -84,13 +78,15 @@ async function turnSnappingOff(page: Page): Promise<void> {
 }
 
 test.describe('Answering dated questions over the time series', () => {
-  test('a click in a date lane answers with the imagery date and shows that imagery', async ({
+  test('a click on the plot answers the selected date lane and shows that imagery', async ({
     annotationPage: page,
   }) => {
     await loadWithFields(page, [HARVEST, SEASON]);
-    await dragLane(page, 'Harvest', 0.7);
+    await lane(page, 'Harvest').click();
+    await dragPlot(page, 0.7);
 
     await expect(lane(page, 'Harvest').locator('[data-time-mark]')).toHaveCount(1);
+    await expect(page.locator('[data-plot-mark="Harvest"]')).toBeVisible();
     await expect(page.locator('[data-form-field-id="1"] input')).toHaveValue(
       SLICE_2024_06.start_date
     );
@@ -104,7 +100,8 @@ test.describe('Answering dated questions over the time series', () => {
     annotationPage: page,
   }) => {
     await loadWithFields(page, [HARVEST, SEASON]);
-    await dragLane(page, 'Season', 0.1, 0.7);
+    await lane(page, 'Season').click();
+    await dragPlot(page, 0.1, 0.7);
 
     const inputs = page.locator('[data-form-field-id="2"] input');
     await expect(inputs.nth(0)).toHaveValue(SLICE_2024_01.start_date);
@@ -117,16 +114,16 @@ test.describe('Answering dated questions over the time series', () => {
     await loadWithFields(page, [PHENOLOGY]);
     await turnSnappingOff(page);
 
-    await dragLane(page, 'Phenology', 0.2, 0.4);
+    await lane(page, 'Phenology').click();
+    await dragPlot(page, 0.2, 0.4);
     await option(page, 'Green-up').click();
-    await dragLane(page, 'Phenology', 0.6);
+    await dragPlot(page, 0.6);
     await option(page, 'Green-up').click();
-    await dragLane(page, 'Phenology', 0.8);
+    await dragPlot(page, 0.8);
     await page.keyboard.press('Escape');
 
-    const marks = lane(page, 'Phenology').locator('[data-time-mark]');
-    await expect(marks).toHaveCount(2);
-    await marks.nth(1).click();
+    await expect(lane(page, 'Phenology').locator('[data-time-mark]')).toHaveCount(2);
+    await page.locator('[data-plot-mark]').nth(1).getByRole('button').click();
     await option(page, 'Peak').click();
     await expect(page.locator('[data-form-field-id="3"] [data-timeline-summary]')).toHaveText(
       '2 marked'
@@ -141,6 +138,20 @@ test.describe('Answering dated questions over the time series', () => {
     expect(timeline[1].start).toBe(timeline[1].end);
   });
 
+  test('marks that share days are stacked in their lane', async ({ annotationPage: page }) => {
+    await loadWithFields(page, [PHENOLOGY]);
+    await turnSnappingOff(page);
+    await lane(page, 'Phenology').click();
+    await dragPlot(page, 0.2, 0.6);
+    await option(page, 'Green-up').click();
+    await dragPlot(page, 0.4, 0.8);
+    await option(page, 'Peak').click();
+
+    const marks = lane(page, 'Phenology').locator('[data-time-mark]');
+    const [first, second] = [await marks.nth(0).boundingBox(), await marks.nth(1).boundingBox()];
+    expect(second!.y).toBeGreaterThan(first!.y);
+  });
+
   test('fixed periods each take one answer, and a required field waits for all of them', async ({
     annotationPage: page,
   }) => {
@@ -148,7 +159,8 @@ test.describe('Answering dated questions over the time series', () => {
     await page.locator('[data-label-id="1"]').first().click();
     const submit = page.getByRole('button', { name: 'Submit', exact: true });
 
-    await page.locator('[data-time-period="H1"]').click();
+    await lane(page, 'Land cover').click();
+    await clickPlotPeriod(page, 'H1');
     await option(page, 'Forest').click();
     await submit.click();
     await expect(page.getByText('Missing required: Land cover')).toBeVisible();
@@ -156,9 +168,9 @@ test.describe('Answering dated questions over the time series', () => {
       '1 of 2'
     );
 
-    await page.locator('[data-time-period="H2"]').click();
+    await clickPlotPeriod(page, 'H2');
     await option(page, 'Forest').click();
-    await page.locator('[data-time-period="H2"]').click();
+    await clickPlotPeriod(page, 'H2');
     await option(page, 'Cropland').click();
     await expect(page.locator('[data-form-field-id="4"] [data-timeline-summary]')).toHaveText(
       '2 of 2 periods answered'
@@ -212,7 +224,8 @@ test.describe('Answering dated questions over the time series', () => {
     await page.getByRole('button', { name: 'Chart options' }).click();
     await expect(page.locator('[data-form-field-id="1"]')).toHaveCount(0);
 
-    await dragLane(page, 'Harvest', 0.7);
+    await lane(page, 'Harvest').click();
+    await dragPlot(page, 0.7);
     await page.locator('[data-label-id="1"]').first().click();
     const saved = page.waitForRequest(/\/annotate$/);
     await page.getByRole('button', { name: 'Submit', exact: true }).click();

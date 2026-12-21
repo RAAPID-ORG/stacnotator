@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -16,6 +17,7 @@ import {
   dayTime,
   isoDay,
   laneMarks,
+  markRows,
   nearestDay,
   periodLabel,
   removeMark,
@@ -26,7 +28,6 @@ import {
   type MarkKind,
   type TimeMark,
 } from '../../campaign/timeMarks';
-import { useHotkeys } from '../../hotkeys';
 import { timeAtX, xAtTime, type ChartFrame } from './chartData';
 
 /** The imagery dates nearest a moment, for marks that snap to them. */
@@ -37,8 +38,12 @@ export interface Guide extends DaySpan {
   color: string;
 }
 
-/** A mark being placed in a lane, or one of its edges being moved. `anchor` is
- *  where the drag began, `fixed` the edge that stays put when there is one. */
+/** The height of one row of marks, in a lane and at the top of the plot. */
+const ROW = 14;
+const UNANSWERED = '#737373';
+
+/** A mark being placed on the plot, or one of its edges being moved. `anchor`
+ *  is where the drag began, `fixed` the edge that stays put when there is one. */
 interface Drag {
   /** Where the time axis starts on screen. */
   origin: number;
@@ -56,7 +61,7 @@ interface Choice {
   span: DaySpan;
   mark: TimeMark | null;
   left: number;
-  bottom: number;
+  top: number;
 }
 
 function dragSpan(drag: Drag, snapTo: SnapTo | undefined): DaySpan {
@@ -90,15 +95,14 @@ export interface TimeLanesProps {
 }
 
 /**
- * The form's dated questions, answered where the time series is read: one lane
- * per field under the plot, on its time axis. A click marks a date and a drag
- * a period; a timeline asks which option the mark is, and a timeline with
- * fixed periods shows them as cells that each take one.
+ * The form's dated questions, answered where the time series is read. Each
+ * field has a lane under the plot, on its time axis, showing what it holds.
+ * Clicking a lane makes it the active one: its marks are then drawn over the
+ * plot, where a click marks a date and a drag a period. A timeline asks which
+ * option a mark is, and one with fixed periods takes an option per period.
  *
- * Marks are placed in a lane, or - once a lane is made the active one - on the
- * plot itself, where the curve is. While a lane is active the plot's drag
- * belongs to it and panning takes Shift; with none active the chart is left
- * exactly as it was.
+ * While a lane is active the plot's drag belongs to it and Shift hands the
+ * pointer back to the chart; with none active the chart is left as it was.
  */
 export function TimeLanes({
   children,
@@ -112,7 +116,6 @@ export function TimeLanes({
   onVisit,
 }: TimeLanesProps) {
   const { t } = useTranslation('panels');
-  const rootRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [hovered, setHovered] = useState<Guide | null>(null);
@@ -126,33 +129,32 @@ export function TimeLanes({
 
   const begin = (
     e: ReactPointerEvent<HTMLElement>,
-    origin: number,
-    start: Omit<Drag, 'origin' | 'anchor' | 'current'>
+    mark: TimeMark | null,
+    fixed: string | null
   ) => {
-    if (!frame || !onChange || e.button !== 0) return;
+    const plot = e.currentTarget.closest('[data-time-plot]');
+    if (!frame || !active || !plot || e.button !== 0) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
+    const origin = plot.getBoundingClientRect().left + frame.left;
     const time = timeAtX(frame, e.clientX - origin);
     setChoice(null);
-    setDrag({ ...start, origin, anchor: time, current: time });
+    setDrag({ lane: active, mark, fixed, origin, anchor: time, current: time });
   };
 
   const move = (e: ReactPointerEvent<HTMLElement>) => {
     if (frame && drag) setDrag({ ...drag, current: timeAtX(frame, e.clientX - drag.origin) });
   };
 
-  /** Ask which option a span of `lane` is, in a menu opening over the plot. */
-  const choose = (lane: Lane, span: DaySpan, mark: TimeMark | null) => {
-    const root = rootRef.current;
-    const track = root?.querySelector(`[data-time-lane-id="${lane.field.id}"]`);
-    if (!root || !track) return;
-    const [outer, inner] = [root.getBoundingClientRect(), track.getBoundingClientRect()];
+  /** Ask which option a span of `lane` is, in a menu under its row of the plot. */
+  const choose = (lane: Lane, span: DaySpan, mark: TimeMark | null, row = 0) => {
+    if (!frame) return;
     setChoice({
       lane,
       span,
       mark,
-      left: inner.left - outer.left + Math.max(x(span.start), 0),
-      bottom: outer.bottom - inner.top + 2,
+      left: frame.left + Math.min(Math.max(x(span.start), 0), Math.max(frame.width - 144, 0)),
+      top: frame.top + (row + 1) * ROW + 2,
     });
   };
 
@@ -177,11 +179,9 @@ export function TimeLanes({
     setChoice(null);
   };
 
-  /** On the plot, the active lane takes the press; Shift leaves it to the chart's pan. */
+  /** The active lane takes the press; Shift leaves it to the chart. */
   const pressPlot = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!frame || !active || active.periods || e.shiftKey) return;
-    const origin = e.currentTarget.getBoundingClientRect().left + frame.left;
-    begin(e, origin, { lane: active, mark: null, fixed: null });
+    if (active && !active.periods && !e.shiftKey) begin(e, null, null);
   };
 
   /** Fixed periods are not drawn: a click on the plot answers the one under it. */
@@ -198,15 +198,15 @@ export function TimeLanes({
   const guide: Guide | null = drag
     ? { ...dragSpan(drag, snapTo), color: drag.lane.kinds[0].color }
     : choice
-      ? { ...choice.span, color: choice.mark?.kind.color ?? '#737373' }
+      ? { ...choice.span, color: choice.mark?.kind.color ?? UNANSWERED }
       : hovered;
 
+  const activeMarks = active ? laneMarks(active, values) : [];
+  const activeRows = markRows(activeMarks);
+  const single = active?.field.type !== 'timeline';
+
   return (
-    <div
-      ref={rootRef}
-      data-time-lanes
-      className="relative flex min-h-0 flex-1 flex-col select-none"
-    >
+    <div data-time-lanes className="relative flex min-h-0 flex-1 flex-col select-none">
       <div
         data-time-plot
         className={`relative min-h-16 w-full flex-1 ${active ? 'touch-none' : ''}`}
@@ -222,6 +222,88 @@ export function TimeLanes({
             className="pointer-events-none absolute overflow-hidden"
             style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
           >
+            {active?.periods?.map((period) => {
+              const mark = activeMarks.find((m) => sameSpan(m, period));
+              const color = mark?.kind.color;
+              return (
+                <div
+                  key={period.start}
+                  data-plot-period={periodLabel(period)}
+                  className={`absolute inset-y-0 border-x ${color ? '' : 'border-dashed border-neutral-300'}`}
+                  style={{
+                    ...box(period),
+                    borderColor: color,
+                    backgroundColor: color && `${color}14`,
+                  }}
+                >
+                  <div
+                    className={`flex items-center gap-1 overflow-hidden px-1 text-[9px] leading-none whitespace-nowrap ${
+                      color ? 'font-semibold text-white' : 'bg-white/80 text-neutral-500'
+                    }`}
+                    style={{ height: ROW, backgroundColor: color }}
+                  >
+                    <span className={color ? 'font-normal opacity-80' : ''}>
+                      {periodLabel(period)}
+                    </span>
+                    {mark?.kind.name}
+                  </div>
+                </div>
+              );
+            })}
+
+            {active &&
+              !active.periods &&
+              activeMarks.map((mark, index) => {
+                if (drag?.mark && drag.mark.entry === mark.entry) return null;
+                const isDate = mark.start === mark.end;
+                const { color, name } = mark.kind;
+                const row = activeRows[index];
+                const edge = (side: 'start' | 'end') => (
+                  <span
+                    data-plot-mark-edge={side}
+                    className="pointer-events-auto absolute inset-y-0 w-1.5 cursor-ew-resize"
+                    style={{ [side === 'start' ? 'left' : 'right']: -1 }}
+                    onPointerDown={(e) => begin(e, mark, side === 'start' ? mark.end : mark.start)}
+                  />
+                );
+                const label = `flex items-center px-1 text-[9px] font-semibold leading-none whitespace-nowrap text-white ${
+                  isDate ? 'absolute left-0 rounded-r-sm' : 'w-full overflow-hidden'
+                }`;
+                return (
+                  <div
+                    key={`${mark.start}:${mark.end}:${mark.kind.option}`}
+                    data-plot-mark={name}
+                    className="absolute bottom-0 border-x"
+                    style={{
+                      ...box(mark),
+                      top: row * ROW,
+                      minWidth: 1,
+                      borderColor: color,
+                      backgroundColor: `${color}14`,
+                    }}
+                  >
+                    {single ? (
+                      <div className={label} style={{ height: ROW, backgroundColor: color }}>
+                        {spanDates(mark)}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        title={`${name}: ${spanDates(mark)}`}
+                        className={`${label} pointer-events-auto cursor-pointer text-left`}
+                        style={{ height: ROW, backgroundColor: color }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={() => choose(active, mark, mark, row)}
+                      >
+                        {name}
+                      </button>
+                    )}
+                    {!isDate && edge('start')}
+                    {!isDate && edge('end')}
+                  </div>
+                );
+              })}
+
             {guide && (
               <span
                 className="absolute inset-y-0 border-x"
@@ -233,7 +315,7 @@ export function TimeLanes({
                 }}
               />
             )}
-            {active && !drag && !choice && (
+            {active && activeMarks.length === 0 && !drag && !choice && (
               <span className="absolute bottom-0.5 left-1/2 max-w-full -translate-x-1/2 truncate rounded bg-white/85 px-1 text-[9px] text-neutral-500">
                 {t(
                   active.periods
@@ -252,39 +334,34 @@ export function TimeLanes({
         <div className="flex max-h-36 flex-shrink-0 flex-col gap-0.5 overflow-y-auto [scrollbar-width:thin]">
           {lanes.map((lane) => {
             const { field } = lane;
+            const isActive = active === lane;
             const marks = laneMarks(lane, values);
-            const dragging = drag?.lane === lane ? drag : null;
-            const placing = dragging && dragSpan(dragging, snapTo);
-            const pending =
-              choice?.lane === lane && !choice.mark && !lane.periods ? choice.span : null;
-            const ghost = placing ?? pending;
-            const single = field.type !== 'timeline';
+            const rows = markRows(marks);
+            const placing = drag && isActive ? dragSpan(drag, snapTo) : null;
+            const oneAnswer = field.type !== 'timeline';
             const status = placing
               ? spanDates(placing)
               : lane.periods
                 ? t('timeLanes.answered', { done: marks.length, total: lane.periods.length })
-                : single && marks[0]
+                : oneAnswer && marks[0]
                   ? spanDates(marks[0])
                   : !onChange
                     ? t('timeLanes.readOnly')
                     : marks.length === 0
-                      ? t(field.type === 'date' ? 'timeLanes.clickDate' : 'timeLanes.dragPeriod')
+                      ? t('timeLanes.unanswered')
                       : '';
-            const isActive = active === lane;
             const point = (span: DaySpan, color: string) => ({
               onPointerEnter: () => setHovered({ ...span, color }),
               onPointerLeave: () => setHovered(null),
             });
-            const origin = (e: ReactPointerEvent<HTMLElement>) =>
-              e.currentTarget
-                .closest<HTMLElement>('[data-time-lane-track]')
-                ?.getBoundingClientRect().left ?? 0;
 
             return (
               <div
                 key={field.id}
                 data-time-lane={field.title}
+                className={onChange ? 'cursor-pointer' : ''}
                 style={{ paddingLeft: frame.left, width: frame.left + frame.width }}
+                onClick={() => onChange && onActivate(isActive ? null : field.id)}
               >
                 <div className="flex h-3.5 items-center gap-1 text-[9px] leading-none">
                   <button
@@ -293,11 +370,8 @@ export function TimeLanes({
                     disabled={!onChange}
                     title={t('timeLanes.activate', { name: field.title })}
                     className={`flex min-w-0 items-center gap-1 font-medium uppercase tracking-wider enabled:cursor-pointer ${
-                      isActive
-                        ? 'text-brand-700'
-                        : 'text-neutral-500 enabled:hover:text-neutral-800'
+                      isActive ? 'text-brand-700' : 'text-neutral-500'
                     }`}
-                    onClick={() => onActivate(isActive ? null : field.id)}
                   >
                     <span
                       className={`h-1.5 w-1.5 shrink-0 rounded-full border ${
@@ -310,13 +384,16 @@ export function TimeLanes({
                   <span data-time-lane-status className="truncate tabular-nums text-neutral-400">
                     {status}
                   </span>
-                  {single && marks[0] && onChange && (
+                  {oneAnswer && marks[0] && onChange && (
                     <button
                       type="button"
                       aria-label={t('timeLanes.clear', { name: field.title })}
                       title={t('timeLanes.clear', { name: field.title })}
                       className="rounded text-neutral-400 hover:bg-neutral-100 hover:text-red-600 cursor-pointer"
-                      onClick={() => onChange(removeMark(values, marks[0]))}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onChange(removeMark(values, marks[0]));
+                      }}
                     >
                       <IconClose className="h-2.5 w-2.5" />
                     </button>
@@ -325,101 +402,60 @@ export function TimeLanes({
 
                 <div
                   data-time-lane-track
-                  data-time-lane-id={field.id}
-                  className={`relative h-3.5 overflow-hidden rounded-sm touch-none ${
+                  className={`relative overflow-hidden rounded-sm ${
                     isActive ? 'bg-brand-50 ring-1 ring-inset ring-brand-500/50' : 'bg-neutral-100'
-                  } ${onChange && !lane.periods ? 'cursor-crosshair' : ''}`}
-                  onPointerDown={(e) =>
-                    !lane.periods && begin(e, origin(e), { lane, mark: null, fixed: null })
-                  }
-                  onPointerMove={move}
-                  onPointerUp={finish}
-                  onPointerCancel={() => setDrag(null)}
+                  }`}
+                  style={{ height: (Math.max(...rows, 0) + 1) * ROW }}
                 >
                   {lane.periods?.map((period) => {
-                    const mark = marks.find((m) => sameSpan(m, period)) ?? null;
+                    const mark = marks.find((m) => sameSpan(m, period));
                     const label = periodLabel(period);
                     return (
-                      <button
+                      <span
                         key={period.start}
-                        type="button"
                         data-time-period={label}
-                        disabled={!onChange}
                         title={`${label}: ${mark?.kind.name ?? t('timeLanes.unanswered')}`}
-                        className={`absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-sm border px-1 text-[9px] leading-none whitespace-nowrap enabled:cursor-pointer ${
+                        className={`absolute inset-y-0 flex items-center gap-1 overflow-hidden rounded-sm border px-1 text-[9px] leading-none whitespace-nowrap ${
                           mark
                             ? 'border-transparent font-semibold text-white'
-                            : 'border-dashed border-neutral-300 bg-white text-neutral-500 enabled:hover:border-neutral-400'
+                            : 'border-dashed border-neutral-300 bg-white text-neutral-500'
                         }`}
                         style={{ ...box(period), backgroundColor: mark?.kind.color }}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onClick={() => choose(lane, period, mark)}
-                        {...point(period, mark?.kind.color ?? '#737373')}
+                        {...point(period, mark?.kind.color ?? UNANSWERED)}
                       >
                         <span className={mark ? 'font-normal opacity-80' : ''}>{label}</span>
                         {mark?.kind.name}
-                      </button>
+                      </span>
                     );
                   })}
 
                   {!lane.periods &&
-                    marks
-                      .filter((mark) => mark !== dragging?.mark)
-                      .map((mark) => {
-                        const isDate = mark.start === mark.end;
-                        const { color, name } = mark.kind;
-                        const edge = (side: 'start' | 'end') =>
-                          onChange && (
-                            <span
-                              data-time-mark-edge={side}
-                              className="absolute inset-y-0 w-1.5 cursor-ew-resize"
-                              style={{ [side === 'start' ? 'left' : 'right']: 0 }}
-                              onPointerDown={(e) =>
-                                begin(e, origin(e), {
-                                  lane,
-                                  mark,
-                                  fixed: side === 'start' ? mark.end : mark.start,
-                                })
-                              }
-                            />
-                          );
-                        return (
-                          <div
-                            key={`${mark.start}:${mark.end}:${mark.kind.option}`}
-                            data-time-mark={name}
-                            title={`${name}: ${spanDates(mark)}`}
-                            className={`absolute inset-y-0 flex items-center text-[9px] font-semibold leading-none whitespace-nowrap ${
-                              isDate
-                                ? 'border-l-2 pl-1'
-                                : 'overflow-hidden rounded-sm px-1.5 text-white'
-                            } ${!single && onChange ? 'cursor-pointer' : ''}`}
-                            style={
-                              isDate
-                                ? { left: x(mark.start), borderColor: color, color }
-                                : { ...box(mark), backgroundColor: color }
-                            }
-                            onPointerDown={(e) => !single && e.stopPropagation()}
-                            onClick={() => !single && onChange && choose(lane, mark, mark)}
-                            {...point(mark, color)}
-                          >
-                            {!single && name}
-                            {!isDate && edge('start')}
-                            {!isDate && edge('end')}
-                          </div>
-                        );
-                      })}
-
-                  {ghost && (
-                    <span
-                      className="pointer-events-none absolute inset-y-0 rounded-sm border border-dashed"
-                      style={{
-                        ...box(ghost),
-                        minWidth: 2,
-                        borderColor: lane.kinds[0].color,
-                        backgroundColor: `${lane.kinds[0].color}33`,
-                      }}
-                    />
-                  )}
+                    marks.map((mark, index) => {
+                      const isDate = mark.start === mark.end;
+                      const { color, name } = mark.kind;
+                      return (
+                        <span
+                          key={`${mark.start}:${mark.end}:${mark.kind.option}`}
+                          data-time-mark={name}
+                          title={`${name}: ${spanDates(mark)}`}
+                          className={`absolute flex items-center text-[9px] font-semibold leading-none whitespace-nowrap ${
+                            isDate
+                              ? 'border-l-2 pl-1'
+                              : 'overflow-hidden rounded-sm px-1.5 text-white'
+                          }`}
+                          style={{
+                            top: rows[index] * ROW,
+                            height: ROW,
+                            ...(isDate
+                              ? { left: x(mark.start), borderColor: color, color }
+                              : { ...box(mark), backgroundColor: color }),
+                          }}
+                          {...point(mark, color)}
+                        >
+                          {!oneAnswer && name}
+                        </span>
+                      );
+                    })}
                 </div>
               </div>
             );
@@ -461,8 +497,17 @@ function OptionMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDismissOnOutside(ref, onClose, true);
-  // Shadows the page's Escape, which would otherwise also close the draft.
-  useHotkeys([{ key: 'escape', run: onClose }], [onClose]);
+  // Escape closes the menu only: caught before the page's keys, which would
+  // also release the lane or close the draft.
+  useEffect(() => {
+    const claimEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', claimEscape, true);
+    return () => document.removeEventListener('keydown', claimEscape, true);
+  }, [onClose]);
   const period = choice.lane.periods?.find((p) => sameSpan(p, choice.span));
 
   return (
@@ -471,7 +516,7 @@ function OptionMenu({
       role="menu"
       aria-label={choice.lane.field.title}
       className="absolute z-20 max-h-48 min-w-36 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
-      style={{ left: choice.left, bottom: choice.bottom }}
+      style={{ left: choice.left, top: choice.top }}
     >
       <div className="px-2.5 pb-1 text-[10px] tabular-nums text-neutral-500">
         {period ? periodLabel(period) : spanDates(choice.span)}

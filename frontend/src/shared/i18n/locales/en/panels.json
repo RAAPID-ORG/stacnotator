@@ -218,8 +218,6 @@
     "slice": "Slice {{n}}"
   },
   "timeLanes": {
-    "clickDate": "click its date",
-    "dragPeriod": "drag a period, or click a date",
     "readOnly": "draw or select a shape to answer",
     "answered": "{{done}} of {{total}}",
     "unanswered": "not answered",
@@ -228,7 +226,7 @@
     "clearAnswer": "Clear answer",
     "snap": "Snap marks to",
     "snapTitle": "Where a marked date lands: on the dates of the nearest imagery, on the nearest observation of the chart, or on any day.",
-    "activate": "Answer {{name}} by drawing on the chart (N / Shift+N steps through the lanes)",
+    "activate": "Select {{name}} to answer it on the chart (N / Shift+N steps through the lanes)",
     "hintDate": "Click the date. Shift pans and shows imagery, Esc stops.",
     "hintPeriod": "Drag a period or click a date. Shift pans and shows imagery, Esc stops.",
     "hintPeriods": "Click a period to answer it. Shift pans and shows imagery, Esc stops.",

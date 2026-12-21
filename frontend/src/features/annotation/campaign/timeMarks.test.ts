@@ -5,6 +5,7 @@ import {
   answerPeriod,
   changeMark,
   laneMarks,
+  markRows,
   markLanes,
   periodLabel,
   removeMark,
@@ -99,6 +100,20 @@ describe('marking', () => {
   it('leaves nothing behind when the last mark is removed', () => {
     const values = addMark({}, phenology.kinds[0], '2024-03-01', '2024-05-01');
     expect(removeMark(values, laneMarks(phenology, values)[0])).toEqual({});
+  });
+});
+
+describe('markRows', () => {
+  it('stacks marks that share days and reuses a row once it is free', () => {
+    const span = (start: string, end: string) => ({ start, end });
+    expect(
+      markRows([
+        span('2024-01-01', '2024-06-30'),
+        span('2024-03-01', '2024-03-01'),
+        span('2024-06-30', '2024-08-01'),
+        span('2024-07-01', '2024-09-01'),
+      ])
+    ).toEqual([0, 1, 1, 0]);
   });
 });
 
