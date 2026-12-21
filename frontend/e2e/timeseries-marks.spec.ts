@@ -187,6 +187,11 @@ test.describe('Answering dated questions over the time series', () => {
     await dragPlot(page, 0.2, 0.5, true);
     await expect(season).toHaveValue('');
 
+    // A Shift+click still only shows the imagery of that date.
+    await dragPlot(page, 0.9, 0.9, true);
+    await expect(mainSliceBtn(page)).toContainText(SLICE_2024_06.name);
+    await expect(season).toHaveValue('');
+
     await dragPlot(page, 0.1, 0.7);
     await expect(season).toHaveValue(SLICE_2024_01.start_date);
 

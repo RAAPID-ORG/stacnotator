@@ -268,7 +268,10 @@ export function Chart({ series, points }: ChartProps) {
 
   const handleChartClick = useCallback(
     (event: ChartEvent, elements: ActiveElement[], chart: ChartJS<'line'>) => {
-      if (marking || !chartData.bounds || event.x == null) return;
+      // While a lane is active a click answers it; Shift leaves the click, like
+      // the drag, to the chart.
+      const shift = event.native instanceof MouseEvent && event.native.shiftKey;
+      if ((marking && !shift) || !chartData.bounds || event.x == null) return;
       const hit = elements[0];
       const clickedTime = hit
         ? chartData.datasets[hit.datasetIndex].data[hit.index].x
