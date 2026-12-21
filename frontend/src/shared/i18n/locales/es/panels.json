@@ -231,7 +231,6 @@
     "activate": "Selecciona {{name}} para responderla sobre el gráfico (N / Mayús+N recorre los carriles)",
     "hintDate": "Haz clic en la fecha. Mayús desplaza y muestra imágenes, Esc termina.",
     "hintPeriod": "Arrastra un periodo o haz clic en una fecha. Mayús desplaza y muestra imágenes, Esc termina.",
-    "hintPeriods": "Haz clic en un periodo para responderlo. Mayús desplaza y muestra imágenes, Esc termina.",
     "snapImagery": "Imágenes",
     "snapPoints": "Puntos",
     "snapOff": "No",
@@ -239,6 +238,7 @@
     "asMenuTitle": "Omite los carriles y ofrece las preguntas con fecha en un menú bajo el gráfico; la elegida se responde sobre el gráfico.",
     "pickLane": "Pregunta con fecha a responder",
     "noLane": "Ninguna",
+    "moveEdge": "Arrastra para mover este borde",
     "hideInControls": "Ocultar preguntas con fecha en los controles",
     "hideInControlsTitle": "Las fechas, los intervalos y las líneas de tiempo se responden aquí en sus carriles, así que los controles pueden omitirlos."
   },

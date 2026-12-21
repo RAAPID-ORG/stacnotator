@@ -104,7 +104,7 @@ describe('marking', () => {
 });
 
 describe('markRows', () => {
-  it('stacks marks that share days and reuses a row once it is free', () => {
+  it('stacks marks that share days, and lets a period start where one ended', () => {
     const span = (start: string, end: string) => ({ start, end });
     expect(
       markRows([
@@ -112,8 +112,9 @@ describe('markRows', () => {
         span('2024-03-01', '2024-03-01'),
         span('2024-06-30', '2024-08-01'),
         span('2024-07-01', '2024-09-01'),
+        span('2024-08-15', '2024-08-15'),
       ])
-    ).toEqual([0, 1, 1, 0]);
+    ).toEqual([0, 1, 0, 1, 0]);
   });
 });
 

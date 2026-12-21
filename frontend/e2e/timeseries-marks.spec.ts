@@ -153,6 +153,30 @@ test.describe('Answering dated questions over the time series', () => {
     expect(second!.y).toBeGreaterThan(first!.y);
   });
 
+  test("a press at a mark's edge starts the next mark on the same date", async ({
+    annotationPage: page,
+  }) => {
+    await loadWithFields(page, [PHENOLOGY]);
+    await turnSnappingOff(page);
+    await lane(page, 'Phenology').click();
+    await dragPlot(page, 0.2, 0.4);
+    await option(page, 'Green-up').click();
+
+    const first = await page.locator('[data-plot-mark="Green-up"]').boundingBox();
+    const [x, y] = [first!.x + first!.width + 3, first!.y + first!.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y, { steps: 4 });
+    await page.mouse.up();
+    await option(page, 'Peak').click();
+
+    await page.locator('[data-label-id="1"]').first().click();
+    const saved = page.waitForRequest(/\/annotate$/);
+    await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    const [greenUp, peak] = (await saved).postDataJSON().form_values['3'];
+    expect(peak.start).toBe(greenUp.end);
+  });
+
   test('fixed periods each take one answer, and a required field waits for all of them', async ({
     annotationPage: page,
   }) => {

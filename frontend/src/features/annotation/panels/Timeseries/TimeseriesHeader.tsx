@@ -16,6 +16,9 @@ import { OptionsPopover } from './TimeseriesOptions';
  * Options are global preferences, so this owns them directly instead of
  * reaching into the chart.
  */
+/** The popover's `w-52`. */
+const OPTIONS_WIDTH = 208;
+
 export function TimeseriesHeader() {
   const { t } = useTranslation('panels');
   const { removeCloudy, showDots, smoothEnabled, smoothing } = usePrefsStore(
@@ -33,11 +36,25 @@ export function TimeseriesHeader() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoPos, setInfoPos] = useState<{ top: number; left: number } | null>(null);
   const infoBtnRef = useRef<HTMLButtonElement>(null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [optionsPos, setOptionsPos] = useState<{ top: number; left: number } | null>(null);
+  const optionsOpen = optionsPos !== null;
   const optionsBtnRef = useRef<HTMLButtonElement>(null);
   const optionsPanelRef = useRef<HTMLDivElement>(null);
 
-  useDismissOnOutside([optionsBtnRef, optionsPanelRef], () => setOptionsOpen(false), optionsOpen);
+  useDismissOnOutside([optionsBtnRef, optionsPanelRef], () => setOptionsPos(null), optionsOpen);
+
+  /** Under its button and right-aligned to it, kept on the page: drawn in the
+   *  panel it would be cut off wherever the panel is small. */
+  const toggleOptions = () => {
+    const button = optionsBtnRef.current;
+    if (optionsOpen || !button) return setOptionsPos(null);
+    const rect = button.getBoundingClientRect();
+    const pageWidth = (button.ownerDocument.defaultView ?? window).innerWidth;
+    setOptionsPos({
+      top: rect.bottom + 4,
+      left: Math.max(Math.min(rect.right - OPTIONS_WIDTH, pageWidth - OPTIONS_WIDTH - 4), 4),
+    });
+  };
 
   const showInfo = () => {
     const rect = infoBtnRef.current?.getBoundingClientRect();
@@ -73,36 +90,39 @@ export function TimeseriesHeader() {
         aria-label={t('timeseries.chartOptions')}
         aria-expanded={optionsOpen}
         title={t('timeseries.chartOptions')}
-        onClick={() => setOptionsOpen((open) => !open)}
+        onClick={toggleOptions}
       >
         <IconSliders className="h-3.5 w-3.5" />
       </button>
 
-      {optionsOpen && (
-        <OptionsPopover
-          ref={optionsPanelRef}
-          removeCloudy={removeCloudy}
-          onRemoveCloudyChange={(removeCloudy) => setChartOptions({ removeCloudy })}
-          smoothEnabled={smoothEnabled}
-          onSmoothEnabledChange={(smoothEnabled) => setChartOptions({ smoothEnabled })}
-          smoothing={smoothing}
-          onSmoothingChange={(smoothing) => setChartOptions({ smoothing })}
-          showDots={showDots}
-          onShowDotsChange={(showDots) => setChartOptions({ showDots })}
-          dated={
-            marksDates
-              ? {
-                  snapMarks,
-                  onSnapMarksChange: setSnapMarks,
-                  hideDatedFields,
-                  onHideDatedFieldsChange: setHideDatedFields,
-                  lanesAsMenu,
-                  onLanesAsMenuChange: setLanesAsMenu,
-                }
-              : undefined
-          }
-        />
-      )}
+      {optionsPos &&
+        createPortal(
+          <OptionsPopover
+            ref={optionsPanelRef}
+            position={optionsPos}
+            removeCloudy={removeCloudy}
+            onRemoveCloudyChange={(removeCloudy) => setChartOptions({ removeCloudy })}
+            smoothEnabled={smoothEnabled}
+            onSmoothEnabledChange={(smoothEnabled) => setChartOptions({ smoothEnabled })}
+            smoothing={smoothing}
+            onSmoothingChange={(smoothing) => setChartOptions({ smoothing })}
+            showDots={showDots}
+            onShowDotsChange={(showDots) => setChartOptions({ showDots })}
+            dated={
+              marksDates
+                ? {
+                    snapMarks,
+                    onSnapMarksChange: setSnapMarks,
+                    hideDatedFields,
+                    onHideDatedFieldsChange: setHideDatedFields,
+                    lanesAsMenu,
+                    onLanesAsMenuChange: setLanesAsMenu,
+                  }
+                : undefined
+            }
+          />,
+          optionsBtnRef.current?.ownerDocument.body ?? document.body
+        )}
 
       {infoOpen &&
         infoPos &&

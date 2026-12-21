@@ -117,13 +117,17 @@ export function laneMarks(lane: Lane, values: FormValues): TimeMark[] {
 }
 
 /** A row for each mark, in date order, so marks that share days are stacked
- *  rather than drawn over one another. */
+ *  rather than drawn over one another. A period may start on the day the one
+ *  before it ended. */
 export function markRows(marks: DaySpan[]): number[] {
-  const lastEnd: string[] = [];
+  const last: DaySpan[] = [];
+  const isPeriod = (span: DaySpan) => span.start < span.end;
+  const follows = (mark: DaySpan, before: DaySpan) =>
+    before.end < mark.start || (before.end === mark.start && isPeriod(before) && isPeriod(mark));
   return marks.map((mark) => {
-    const free = lastEnd.findIndex((end) => end < mark.start);
-    const row = free < 0 ? lastEnd.length : free;
-    lastEnd[row] = mark.end;
+    const free = last.findIndex((before) => follows(mark, before));
+    const row = free < 0 ? last.length : free;
+    last[row] = mark;
     return row;
   });
 }

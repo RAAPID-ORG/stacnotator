@@ -44,6 +44,8 @@ export interface OptionsPopoverProps {
   showDots: boolean;
   onShowDotsChange: (v: boolean) => void;
   /** The form's dated questions, when it has any. */
+  /** Where the popover sits on the page; it is drawn outside its panel. */
+  position: { top: number; left: number };
   dated?: {
     snapMarks: SnapMarks;
     onSnapMarksChange: (snap: SnapMarks) => void;
@@ -65,6 +67,7 @@ export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
       onSmoothingChange,
       showDots,
       onShowDotsChange,
+      position,
       dated,
     },
     ref
@@ -73,7 +76,8 @@ export const OptionsPopover = forwardRef<HTMLDivElement, OptionsPopoverProps>(
     return (
       <div
         ref={ref}
-        className="absolute right-2 top-9 z-20 w-52 bg-white border border-neutral-200 rounded-lg shadow-lg p-2.5 space-y-2"
+        className="fixed z-[10000] w-52 overflow-y-auto bg-white border border-neutral-200 rounded-lg shadow-lg p-2.5 space-y-2"
+        style={{ ...position, maxHeight: `calc(100vh - ${position.top + 8}px)` }}
       >
         <ToggleRow
           option="remove-cloudy"

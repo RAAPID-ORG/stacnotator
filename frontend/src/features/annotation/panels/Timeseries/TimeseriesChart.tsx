@@ -301,7 +301,7 @@ export function Chart({ series, points }: ChartProps) {
         const target = event.native?.target as HTMLElement | undefined;
         if (target)
           target.style.cursor = marking
-            ? 'crosshair'
+            ? 'default'
             : chartData.bounds && catalog.sources.size > 0
               ? 'pointer'
               : 'default';
