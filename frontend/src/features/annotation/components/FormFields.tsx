@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useDismissOnOutside } from '~/shared/hooks/useDismissOnOutside';
 import { useTranslation } from 'react-i18next';
 import type { DateRangeValue, TimelinePeriod } from '~/api/client';
 import { DateField } from '~/shared/ui/forms';
@@ -551,24 +553,97 @@ function TimelineEntries({ lane, marks, values, onChange, disabled }: TimelineBo
   );
 }
 
+const COMMENT_POPOVER = { width: 256, height: 84 };
+
+/** A field's comment where there is no room to open it in place: a one-line
+ *  button that opens the box over the page, beside itself. */
+function FloatingComment({
+  label,
+  comment,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  comment: string;
+  disabled: boolean;
+  onChange: (comment: string) => void;
+}) {
+  const { t } = useTranslation('annotation');
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  useDismissOnOutside([buttonRef, boxRef], () => setPosition(null), position !== null);
+
+  const toggle = () => {
+    const button = buttonRef.current;
+    if (position || !button) return setPosition(null);
+    const rect = button.getBoundingClientRect();
+    const page = button.ownerDocument.defaultView ?? window;
+    const below = rect.bottom + 4 + COMMENT_POPOVER.height <= page.innerHeight;
+    setPosition({
+      top: below ? rect.bottom + 4 : rect.top - 4 - COMMENT_POPOVER.height,
+      left: Math.max(Math.min(rect.left, page.innerWidth - COMMENT_POPOVER.width - 4), 4),
+    });
+  };
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        disabled={disabled}
+        aria-expanded={position !== null}
+        title={comment || undefined}
+        className={`min-w-0 max-w-48 truncate text-[10px] underline-offset-2 enabled:cursor-pointer enabled:hover:underline ${
+          comment ? 'text-neutral-800' : 'text-neutral-500 enabled:hover:text-neutral-800'
+        }`}
+        onClick={toggle}
+      >
+        {comment || t('formFields.addComment')}
+      </button>
+      {position &&
+        createPortal(
+          <textarea
+            ref={boxRef}
+            autoFocus
+            value={comment}
+            rows={3}
+            maxLength={2000}
+            aria-label={label}
+            placeholder={t('formFields.comment')}
+            className={`${textareaClass} fixed z-[10000] shadow-lg`}
+            style={{ ...position, ...COMMENT_POPOVER }}
+            onChange={(e) => onChange(e.target.value)}
+          />,
+          buttonRef.current?.ownerDocument.body ?? document.body
+        )}
+    </>
+  );
+}
+
 /** The comment and confidence a field asks for beside its answer. The
  *  confidence is one click. The comment opens on a click into the same box as
- *  the annotation's own comment, and folds to one line when left. */
+ *  the annotation's own comment, and folds to one line when left; `floating`
+ *  opens it over the page instead, for a place too small to grow. */
 export function FieldExtras({
   field,
   values,
   onChange,
   disabled,
+  floating = false,
 }: {
   field: FormField;
   values: FormValues;
   onChange: (next: FormValues) => void;
   disabled: boolean;
+  floating?: boolean;
 }) {
   const { t } = useTranslation('annotation');
   const comment = fieldComment(values, field.id);
   const confidence = fieldConfidence(values, field.id);
   const [commenting, setCommenting] = useState(false);
+  const setComment = (text: string) => onChange(setFieldExtra(values, field.id, 'comment', text));
+  const commentLabel = t('formFields.commentOn', { name: field.title });
 
   return (
     <div data-field-extras className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -609,7 +684,16 @@ export function FieldExtras({
           </span>
         </div>
       )}
+      {field.ask_comment && floating && (
+        <FloatingComment
+          label={commentLabel}
+          comment={comment}
+          disabled={disabled}
+          onChange={setComment}
+        />
+      )}
       {field.ask_comment &&
+        !floating &&
         (comment || commenting ? (
           <textarea
             autoFocus={commenting && !comment}
@@ -617,10 +701,10 @@ export function FieldExtras({
             rows={commenting ? 3 : 1}
             maxLength={2000}
             disabled={disabled}
-            aria-label={t('formFields.commentOn', { name: field.title })}
+            aria-label={commentLabel}
             placeholder={t('formFields.comment')}
             className={`${textareaClass} basis-full ${commenting ? '' : 'overflow-hidden py-1 whitespace-nowrap'}`}
-            onChange={(e) => onChange(setFieldExtra(values, field.id, 'comment', e.target.value))}
+            onChange={(e) => setComment(e.target.value)}
             onFocus={() => setCommenting(true)}
             onBlur={() => setCommenting(false)}
           />

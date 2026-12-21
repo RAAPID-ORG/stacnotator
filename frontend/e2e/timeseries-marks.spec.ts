@@ -270,7 +270,7 @@ test.describe('Answering dated questions over the time series', () => {
     await dragPlot(page, 0.7);
     await harvest.getByRole('radio', { name: '2' }).click();
     await harvest.getByRole('button', { name: 'Add comment' }).click();
-    await harvest.getByLabel('Comment on Harvest').fill('cut late');
+    await page.getByLabel('Comment on Harvest').fill('cut late');
 
     await page.locator('[data-label-id="1"]').first().click();
     const saved = page.waitForRequest(/\/annotate$/);

@@ -329,7 +329,13 @@ export function TimeLanes({
     onChange &&
     (active.field.ask_comment || active.field.ask_confidence) && (
       <div className="cursor-default py-0.5" onClick={(e) => e.stopPropagation()}>
-        <FieldExtras field={active.field} values={values} onChange={onChange} disabled={false} />
+        <FieldExtras
+          field={active.field}
+          values={values}
+          onChange={onChange}
+          disabled={false}
+          floating
+        />
       </div>
     );
 
