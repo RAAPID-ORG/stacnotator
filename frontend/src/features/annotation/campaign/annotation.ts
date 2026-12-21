@@ -1,9 +1,4 @@
-import {
-  extraKey,
-  isDateRangeValue,
-  isTimelineValue,
-  type FieldExtra,
-} from '~/shared/utils/formValues';
+import { isDateRangeValue, isTimelineValue } from '~/shared/utils/formValues';
 import type {
   AnnotationCreate,
   AnnotationOut,
@@ -94,19 +89,6 @@ export function setFieldValue(
   const next = { ...values };
   delete next[String(fieldId)];
   if (value !== null && !isEmptyValue(value)) next[String(fieldId)] = value;
-  return next;
-}
-
-/** Set, or with null or blank text clear, a field's comment or confidence. */
-export function setFieldExtra(
-  values: FormValues,
-  fieldId: number,
-  extra: FieldExtra,
-  value: string | number | null
-): FormValues {
-  const next = { ...values };
-  delete next[extraKey(fieldId, extra)];
-  if (value !== null && value !== '') next[extraKey(fieldId, extra)] = value;
   return next;
 }
 

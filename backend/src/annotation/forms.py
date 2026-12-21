@@ -12,7 +12,6 @@ from pydantic import TypeAdapter
 from src.campaigns.form_fields import (
     CategoryFormField,
     DateFormField,
-    FieldExtra,
     FormField,
     NumberFormField,
     TextFormField,
@@ -21,15 +20,6 @@ from src.campaigns.form_fields import (
 from src.campaigns.models import Campaign
 
 MAX_TIMELINE_ENTRIES = 200
-MAX_FIELD_COMMENT_LENGTH = 2000
-FIELD_CONFIDENCE_RANGE = range(1, 6)
-
-
-def extra_key(field_id: int, extra: FieldExtra) -> str:
-    """Where a field's comment or confidence sits in the form values: beside
-    the field's own answer, under its id and the extra's name."""
-    return f"{field_id}:{extra}"
-
 
 FORM_FIELDS_ADAPTER: TypeAdapter[list[FormField]] = TypeAdapter(list[FormField])
 
@@ -161,25 +151,6 @@ def _validate_one(field: FormField, raw: object) -> object | None:
     return {"start": start, "end": end}
 
 
-def _validate_extra(field: FormField, extra: str, raw: object) -> object | None:
-    if extra == "comment":
-        if not isinstance(raw, str):
-            raise FormValidationError(f"The comment on '{field.title}' expects text")
-        stripped = raw.strip()
-        if len(stripped) > MAX_FIELD_COMMENT_LENGTH:
-            raise FormValidationError(
-                f"The comment on '{field.title}' is too long "
-                f"(max {MAX_FIELD_COMMENT_LENGTH} characters)"
-            )
-        return stripped or None
-    if isinstance(raw, bool) or not isinstance(raw, int) or raw not in FIELD_CONFIDENCE_RANGE:
-        raise FormValidationError(
-            f"The confidence on '{field.title}' expects a whole number from "
-            f"{FIELD_CONFIDENCE_RANGE.start} to {FIELD_CONFIDENCE_RANGE.stop - 1}"
-        )
-    return raw
-
-
 def validate_form_values(
     fields: list[FormField], form_values: dict | None, *, enforce_required: bool
 ) -> dict | None:
@@ -188,13 +159,12 @@ def validate_form_values(
     fields_by_key = {str(field.id): field for field in fields}
     normalized: dict = {}
     for key, raw in (form_values or {}).items():
-        field_key, _, extra = str(key).partition(":")
-        field = fields_by_key.get(field_key)
-        if field is None or extra not in ("", "comment", "confidence"):
+        field = fields_by_key.get(str(key))
+        if field is None:
             raise FormValidationError(f"unknown form field id: {key}")
         if raw is None:
             continue
-        value = _validate_extra(field, extra, raw) if extra else _validate_one(field, raw)
+        value = _validate_one(field, raw)
         if value is not None:
             normalized[str(key)] = value
     if enforce_required:

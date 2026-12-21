@@ -28,7 +28,6 @@ import {
   type MarkKind,
   type TimeMark,
 } from '../../campaign/timeMarks';
-import { FieldExtras } from '../../components/FormFields';
 import { timeAtX, xAtTime, type ChartFrame } from './chartData';
 
 /** The imagery dates nearest a moment, for marks that snap to them. */
@@ -323,22 +322,6 @@ export function TimeLanes({
       </button>
     );
 
-  /** The comment and confidence the selected lane's field asks for, given
-   *  here so a field answered on the chart needs nothing from the controls. */
-  const extras = active &&
-    onChange &&
-    (active.field.ask_comment || active.field.ask_confidence) && (
-      <div className="cursor-default py-0.5" onClick={(e) => e.stopPropagation()}>
-        <FieldExtras
-          field={active.field}
-          values={values}
-          onChange={onChange}
-          disabled={false}
-          floating
-        />
-      </div>
-    );
-
   return (
     <div data-time-lanes className="relative flex min-h-0 flex-1 flex-col select-none">
       <div
@@ -495,11 +478,6 @@ export function TimeLanes({
           )}
         </div>
       )}
-      {frame && asMenu && extras && (
-        <div className="flex-shrink-0" style={{ paddingLeft: frame.left }}>
-          {extras}
-        </div>
-      )}
 
       {frame && lanes.length > 0 && !asMenu && (
         <div className="flex max-h-36 min-h-7 flex-col gap-0.5 overflow-x-hidden overflow-y-auto [scrollbar-width:thin]">
@@ -602,7 +580,6 @@ export function TimeLanes({
                       );
                     })}
                 </div>
-                {isActive && extras}
               </div>
             );
           })}

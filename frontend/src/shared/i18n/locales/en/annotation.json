@@ -737,11 +737,6 @@
     "hideForNowTip": "Hide for now - your screen split stays saved"
   },
   "formFields": {
-    "confidence": "Confidence",
-    "confidenceOf": "Confidence in {{name}}",
-    "comment": "Comment",
-    "commentOn": "Comment on {{name}}",
-    "addComment": "Add comment",
     "timelineHint": "Answered in its lane below the time series.",
     "timelineNone": "Nothing marked",
     "timelineMarked_one": "{{count}} marked",

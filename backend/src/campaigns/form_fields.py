@@ -33,10 +33,6 @@ class FormFieldBase(BaseModel):
     title: ShortName
     description: str | None = Field(default=None, max_length=2000)
     required: bool = False
-    # Extras an annotator may add beside this field's answer; see
-    # annotation.forms.extra_key for where they are stored.
-    ask_comment: bool = False
-    ask_confidence: bool = False
 
 
 def _validate_unique_option_ids(options: list[FormFieldOption]) -> list[FormFieldOption]:
@@ -141,30 +137,12 @@ def form_field_slug(title: str) -> str:
     return re.sub(r"[\W_]+", "_", unaccented).strip("_") or "field"
 
 
-FieldExtra = Literal["comment", "confidence"]
-
-
-def form_field_extras(field: FormField) -> list[FieldExtra]:
-    asked: list[tuple[FieldExtra, bool]] = [
-        ("comment", field.ask_comment),
-        ("confidence", field.ask_confidence),
-    ]
-    return [extra for extra, wanted in asked if wanted]
-
-
-def form_field_slugs(field: FormField) -> list[str]:
-    """The field's slug, then one for each extra it asks for. Exports name
-    their columns after these, so they are unique across a form."""
-    slug = form_field_slug(field.title)
-    return [slug, *(f"{slug}_{extra}" for extra in form_field_extras(field))]
-
-
 def validate_form_fields(fields: list[FormField]) -> None:
     if len(fields) > 100:
         raise ValueError("a form may not have more than 100 fields")
     ids = [field.id for field in fields]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate field id in form fields")
-    slugs = [slug for field in fields for slug in form_field_slugs(field)]
+    slugs = [form_field_slug(field.title) for field in fields]
     if len(slugs) != len(set(slugs)):
         raise ValueError("duplicate field slug in form fields")

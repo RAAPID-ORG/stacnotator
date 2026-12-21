@@ -793,8 +793,6 @@ async def submit_label(
     daterange {"start", "end"}, timeline -> list of {"start", "end", "option"}
     (equal start and end for a single date; when the field has periods, one entry
     per period with that period's dates). Required fields must be filled.
-    A field with ask_comment or ask_confidence also takes "<id>:comment" (text) and
-    "<id>:confidence" (1-5) beside its answer.
     flagged_for_review: set when a human should check this label, with flag_comment.
     """
     if not 0 <= confidence <= 5:

@@ -2004,14 +2004,6 @@ export type CategoryFormField = {
      */
     required?: boolean;
     /**
-     * Ask Comment
-     */
-    ask_comment?: boolean;
-    /**
-     * Ask Confidence
-     */
-    ask_confidence?: boolean;
-    /**
      * Options
      */
     options: Array<FormFieldOption>;
@@ -2415,14 +2407,6 @@ export type DateFormField = {
      * Required
      */
     required?: boolean;
-    /**
-     * Ask Comment
-     */
-    ask_comment?: boolean;
-    /**
-     * Ask Confidence
-     */
-    ask_confidence?: boolean;
     /**
      * Type
      */
@@ -3163,14 +3147,6 @@ export type NumberFormField = {
      * Required
      */
     required?: boolean;
-    /**
-     * Ask Comment
-     */
-    ask_comment?: boolean;
-    /**
-     * Ask Confidence
-     */
-    ask_confidence?: boolean;
     /**
      * Type
      */
@@ -5085,14 +5061,6 @@ export type TextFormField = {
      */
     required?: boolean;
     /**
-     * Ask Comment
-     */
-    ask_comment?: boolean;
-    /**
-     * Ask Confidence
-     */
-    ask_confidence?: boolean;
-    /**
      * Type
      */
     type: 'text';
@@ -5189,14 +5157,6 @@ export type TimelineFormField = {
      * Required
      */
     required?: boolean;
-    /**
-     * Ask Comment
-     */
-    ask_comment?: boolean;
-    /**
-     * Ask Confidence
-     */
-    ask_confidence?: boolean;
     /**
      * Options
      */

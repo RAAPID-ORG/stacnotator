@@ -44,20 +44,9 @@ describe('formatFormValue', () => {
 
 describe('answeredFields', () => {
   it('keeps form order and drops what was never answered', () => {
-    expect(
-      answeredFields([category, multi, text], { '3': 'hello', '1': 10 }).map((a) => [
-        a.field,
-        a.text,
-      ])
-    ).toEqual([
-      [category, 'Maize'],
-      [text, 'hello'],
-    ]);
-  });
-
-  it('carries a comment and a confidence, also where the field itself is unanswered', () => {
-    expect(answeredFields([category, text], { '1:confidence': 2, '1:comment': 'unsure' })).toEqual([
-      { field: category, text: null, comment: 'unsure', confidence: 2 },
+    expect(answeredFields([category, multi, text], { '3': 'hello', '1': 10 })).toEqual([
+      { field: category, text: 'Maize' },
+      { field: text, text: 'hello' },
     ]);
   });
 

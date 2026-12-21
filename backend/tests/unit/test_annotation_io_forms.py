@@ -112,19 +112,3 @@ def test_timeline_lists_each_entry_with_its_option_name():
         {"start": "2026-09-10", "end": "2026-09-10", "option": 2},
     ]
     assert format_form_value(field, value) == "2026-03-01/2026-04-15: Green-up; 2026-09-10: Harvest"
-
-
-def test_a_field_exports_the_comment_and_confidence_it_asks_for():
-    fields = _ADAPTER.validate_python(
-        [
-            {"id": 1, "title": "Yield", "type": "number", "ask_comment": True},
-            {"id": 2, "title": "Sown", "type": "date", "ask_confidence": True},
-        ]
-    )
-    cells = FormExportSchema(fields).cells({"1": 4.2, "1:comment": "estimated", "2:confidence": 2})
-    assert cells == {
-        "stacnotator_field_yield": 4.2,
-        "stacnotator_field_yield_comment": "estimated",
-        "stacnotator_field_sown": None,
-        "stacnotator_field_sown_confidence": 2,
-    }

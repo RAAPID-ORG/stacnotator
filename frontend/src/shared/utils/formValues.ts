@@ -60,46 +60,15 @@ export function formatFormValue(
   return String(value);
 }
 
-/** What an annotator may add beside a field's answer, where the campaign asks
- *  for it. Stored in the form values under the field's id and this name. */
-export type FieldExtra = 'comment' | 'confidence';
-
-export const FIELD_CONFIDENCES = [1, 2, 3, 4, 5];
-
-export const extraKey = (fieldId: number, extra: FieldExtra): string => `${fieldId}:${extra}`;
-
-export function fieldComment(values: FormValues, fieldId: number): string {
-  const comment = values[extraKey(fieldId, 'comment')];
-  return typeof comment === 'string' ? comment : '';
-}
-
-export function fieldConfidence(values: FormValues, fieldId: number): number | null {
-  const confidence = values[extraKey(fieldId, 'confidence')];
-  return typeof confidence === 'number' ? confidence : null;
-}
-
-export interface AnsweredField {
-  field: FormField;
-  /** Null where only a comment or a confidence was given. */
-  text: string | null;
-  comment: string;
-  confidence: number | null;
-}
-
-/** Every field of a campaign with an answer, a comment or a confidence, in
- *  the order the form defines them. */
+/** Every answered field of a campaign, in the order the form defines them. */
 export function answeredFields(
   fields: FormField[],
   values: FormValues | null | undefined
-): AnsweredField[] {
+): { field: FormField; text: string }[] {
   if (!values) return [];
   return fields.flatMap((field) => {
     const text = formatFormValue(field, values[String(field.id)]);
-    const comment = fieldComment(values, field.id);
-    const confidence = fieldConfidence(values, field.id);
-    return text === null && !comment && confidence === null
-      ? []
-      : [{ field, text, comment, confidence }];
+    return text === null ? [] : [{ field, text }];
   });
 }
 

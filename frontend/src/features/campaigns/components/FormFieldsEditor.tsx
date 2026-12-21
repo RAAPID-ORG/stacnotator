@@ -22,10 +22,7 @@ type FieldTypes = readonly FieldType[];
 const typesOf = (type: FieldType): FieldTypes =>
   DATED_TYPES.some((dated) => dated === type) ? DATED_TYPES : PLAIN_TYPES;
 
-type FieldBase = Pick<
-  FormField,
-  'id' | 'title' | 'description' | 'required' | 'ask_comment' | 'ask_confidence'
->;
+type FieldBase = Pick<FormField, 'id' | 'title' | 'description' | 'required'>;
 
 function makeField(type: FieldType, base: FieldBase): FormField {
   switch (type) {
@@ -172,8 +169,6 @@ const FieldRow = ({
         title: field.title,
         description: field.description,
         required: field.required ?? false,
-        ask_comment: field.ask_comment,
-        ask_confidence: field.ask_confidence,
       })
     );
   };
@@ -226,18 +221,6 @@ const FieldRow = ({
             onChange={(checked) => onChange(withBase(field, { required: checked }))}
             label={t('formFields.required')}
           />
-          <div className="flex flex-wrap gap-x-6 gap-y-2" title={t('formFields.extrasHelp')}>
-            <Switch
-              checked={field.ask_comment ?? false}
-              onChange={(checked) => onChange(withBase(field, { ask_comment: checked }))}
-              label={t('formFields.askComment')}
-            />
-            <Switch
-              checked={field.ask_confidence ?? false}
-              onChange={(checked) => onChange(withBase(field, { ask_confidence: checked }))}
-              label={t('formFields.askConfidence')}
-            />
-          </div>
 
           {field.type === 'timeline' && (
             <p className="text-xs text-neutral-500">{t('formFields.timelineHelp')}</p>
