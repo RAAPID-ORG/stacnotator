@@ -19,15 +19,17 @@ from shapely.geometry import mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
-from src.annotation.forms import campaign_form_fields
+from src.annotation.forms import campaign_form_fields, extra_key
 from src.annotation.models import Annotation
 from src.auth.models import User
 from src.campaigns.form_fields import (
     CategoryFormField,
     DateFormField,
+    FieldExtra,
     FormField,
     TimelineFormField,
-    form_field_slug,
+    form_field_extras,
+    form_field_slugs,
 )
 from src.campaigns.models import Campaign
 from src.tasks.completion import attach_counts_toward_completion
@@ -48,8 +50,9 @@ def _resolve_label_name(campaign: Campaign, label_id: int | None) -> str | None:
 
 
 def form_export_columns(fields: list[FormField]) -> list[str]:
-    """Export column name for each campaign form field, in field-definition order."""
-    return [f"stacnotator_field_{form_field_slug(field.title)}" for field in fields]
+    """Export column names of the campaign's form, in field-definition order:
+    one per field, followed by its comment and confidence where it asks for them."""
+    return [f"stacnotator_field_{slug}" for field in fields for slug in form_field_slugs(field)]
 
 
 def _option_names(field: FormField) -> dict[int, str]:
@@ -114,19 +117,25 @@ class FormExportSchema:
 
     def __init__(self, fields: list[FormField]):
         self.columns = form_export_columns(fields)
+        parts: list[tuple[FormField, FieldExtra | None]] = [
+            (field, extra) for field in fields for extra in (None, *form_field_extras(field))
+        ]
         self._cells = [
-            (column, field, str(field.id), _option_names(field))
-            for column, field in zip(self.columns, fields, strict=True)
+            (column, field, extra, _option_names(field))
+            for column, (field, extra) in zip(self.columns, parts, strict=True)
         ]
 
     def cells(self, form_values: dict | None) -> dict[str, object]:
         """One export cell per campaign form field, keyed by its export column
-        name. Fields with no entry in ``form_values`` (unanswered) map to None.
+        name, and one per comment or confidence a field asks for. Whatever has
+        no entry in ``form_values`` (unanswered) maps to None.
         """
         values = form_values or {}
         return {
-            column: _format_form_value(field, values.get(key), names)
-            for column, field, key, names in self._cells
+            column: values.get(extra_key(field.id, extra))
+            if extra
+            else _format_form_value(field, values.get(str(field.id)), names)
+            for column, field, extra, names in self._cells
         }
 
 

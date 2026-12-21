@@ -4,7 +4,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from src.annotation.forms import FormValidationError, validate_form_values
-from src.campaigns.form_fields import FormField
+from src.campaigns.form_fields import FormField, validate_form_fields
 
 _ADAPTER: TypeAdapter[list[FormField]] = TypeAdapter(list[FormField])
 
@@ -234,3 +234,34 @@ class TestTimelinePeriods:
         field["periods"] = [self.Y2020, {"start": "2020-12-31", "end": "2021-06-30"}]
         with pytest.raises(ValueError, match="overlap"):
             _ADAPTER.validate_python([field])
+
+
+class TestFieldExtras:
+    def test_a_comment_and_a_confidence_are_kept_beside_the_answer(self):
+        values = {"3": 7, "3:comment": "  rough estimate ", "3:confidence": 2}
+        assert validate_form_values(FIELDS, values, enforce_required=False) == {
+            "3": 7,
+            "3:comment": "rough estimate",
+            "3:confidence": 2,
+        }
+
+    def test_an_empty_comment_is_dropped(self):
+        assert validate_form_values(FIELDS, {"3:comment": "  "}, enforce_required=False) is None
+
+    @pytest.mark.parametrize(
+        "values",
+        [{"3:confidence": 6}, {"3:confidence": True}, {"3:comment": 4}, {"3:mood": "ok"}],
+    )
+    def test_malformed_extras_are_rejected(self, values):
+        with pytest.raises(FormValidationError):
+            validate_form_values(FIELDS, values, enforce_required=False)
+
+    def test_an_extra_may_not_take_the_export_name_of_another_field(self):
+        fields = _ADAPTER.validate_python(
+            [
+                {"id": 1, "title": "Yield", "type": "number", "ask_comment": True},
+                {"id": 2, "title": "Yield comment", "type": "text"},
+            ]
+        )
+        with pytest.raises(ValueError, match="duplicate field slug"):
+            validate_form_fields(fields)

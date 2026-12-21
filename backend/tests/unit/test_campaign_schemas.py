@@ -156,6 +156,8 @@ def test_settings_accept_form_fields():
             "title": "Notes",
             "description": None,
             "required": False,
+            "ask_comment": False,
+            "ask_confidence": False,
             "type": "text",
             "multiline": False,
         }
