@@ -162,9 +162,9 @@ describe('visibleSliceJobs', () => {
 });
 
 describe('preloadedCollectionIds', () => {
-  it('drops a hidden collection the user switched off, never one with a window', () => {
-    expect(preloadedCollectionIds([100, 200, 300], [200], [])).toEqual([100, 200, 300]);
-    expect(preloadedCollectionIds([100, 200, 300], [200], [200, 300])).toEqual([100, 200]);
+  it('puts collections with a window first and drops hidden ones switched off', () => {
+    expect(preloadedCollectionIds([100, 200, 300], [200], [])).toEqual([200, 100, 300]);
+    expect(preloadedCollectionIds([100, 200, 300], [200], [200, 300])).toEqual([200, 100]);
   });
 });
 
@@ -274,8 +274,9 @@ describe('usePreloading upcoming centres', () => {
 
     expect(enqueueMany.mock.lastCall?.[0].map((job) => job.groupId)).toEqual([
       'preload-t0-c300-s0',
-      'preload-t0-c100-s0',
+      // 200 has a window, so it goes ahead of the hidden 100.
       'preload-t0-c200-s0',
+      'preload-t0-c100-s0',
     ]);
     expect(enqueueMany.mock.lastCall?.[0].map((job) => job.zoom)).toEqual([12, 12, 12]);
 

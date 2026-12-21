@@ -219,16 +219,19 @@ export function visibleAddresses(
   return addresses;
 }
 
-/** The view's collections worth warming: every one with a window on the
- *  canvas, and every hidden one the user has not switched preloading off for. */
+/** The view's collections worth warming, in the order they are needed: those
+ *  with a window on the canvas, which show as soon as the task opens, then
+ *  every hidden one the user has not switched preloading off for. */
 export function preloadedCollectionIds(
   viewCollectionIds: readonly number[],
   visibleCollectionIds: readonly number[],
   skipped: readonly number[]
 ): number[] {
-  return viewCollectionIds.filter(
-    (id) => visibleCollectionIds.includes(id) || !skipped.includes(id)
+  const visible = viewCollectionIds.filter((id) => visibleCollectionIds.includes(id));
+  const hidden = viewCollectionIds.filter(
+    (id) => !visibleCollectionIds.includes(id) && !skipped.includes(id)
   );
+  return [...visible, ...hidden];
 }
 
 /**
