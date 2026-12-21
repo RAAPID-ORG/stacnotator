@@ -50,7 +50,9 @@ const mainSliceBtn = (page: Page) =>
 
 /** Press at one fraction of the plot's width and release at another. */
 async function dragPlot(page: Page, from: number, to = from, shift = false): Promise<void> {
-  const box = await page.locator('[data-time-plot] canvas').boundingBox();
+  const canvas = page.locator('[data-time-plot] canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
   if (!box) throw new Error('the chart has not laid out');
   // Inside the plot area, clear of the axes around it.
   const [left, width, y] = [box.x + 60, box.width - 80, box.y + box.height * 0.4];
@@ -176,7 +178,12 @@ test.describe('Answering dated questions over the time series', () => {
     await loadWithFields(page, [HARVEST, SEASON]);
     const season = page.locator('[data-form-field-id="2"] input').first();
 
-    await lane(page, 'Season').getByRole('button', { name: 'Season', exact: true }).click();
+    // N steps through the lanes: Harvest, then Season.
+    await page.keyboard.press('n');
+    await page.keyboard.press('n');
+    await expect(
+      lane(page, 'Season').getByRole('button', { name: 'Season', exact: true })
+    ).toHaveAttribute('aria-pressed', 'true');
     await dragPlot(page, 0.2, 0.5, true);
     await expect(season).toHaveValue('');
 

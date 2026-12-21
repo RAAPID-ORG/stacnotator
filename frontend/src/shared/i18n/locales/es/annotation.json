@@ -68,7 +68,9 @@
     "switchSaveFailed": "No se pudo guardar la anotación abierta: sigue aquí, vuelve a intentarlo antes de cambiar.",
     "previousAnnotation": "Anotación anterior",
     "nextAnnotation": "Siguiente anotación",
-    "stopMarking": "Dejar de responder sobre la serie temporal"
+    "stopMarking": "Dejar de responder sobre la serie temporal",
+    "nextLane": "Responder la siguiente pregunta con fecha sobre la serie temporal",
+    "previousLane": "Responder la pregunta con fecha anterior sobre la serie temporal"
   },
   "page": {
     "breadcrumb": "Anotar",

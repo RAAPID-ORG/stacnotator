@@ -8,6 +8,7 @@ import {
   markLanes,
   periodLabel,
   removeMark,
+  stepLane,
 } from './timeMarks';
 
 const Y2020 = { start: '2020-01-01', end: '2020-12-31' };
@@ -48,6 +49,17 @@ describe('markLanes', () => {
     ]);
     expect(phenology.kinds.map((kind) => kind.name)).toEqual(['Green-up', 'Peak']);
     expect(landCover.periods).toEqual([Y2020, Y2021]);
+  });
+});
+
+describe('stepLane', () => {
+  it('walks the lanes in form order and lets go past either end', () => {
+    const lanes = markLanes(FIELDS);
+    expect(stepLane(lanes, null, 1)).toBe(1);
+    expect(stepLane(lanes, 1, 1)).toBe(2);
+    expect(stepLane(lanes, 5, 1)).toBeNull();
+    expect(stepLane(lanes, null, -1)).toBe(5);
+    expect(stepLane(lanes, 1, -1)).toBeNull();
   });
 });
 

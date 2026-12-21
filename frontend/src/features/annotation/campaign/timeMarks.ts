@@ -76,6 +76,14 @@ export function markLanes(fields: FormField[]): Lane[] {
   });
 }
 
+/** The lane after (or before) the active one. Stepping off either end leaves
+ *  none active, so one key walks the lanes and also lets go of them. */
+export function stepLane(lanes: Lane[], activeId: number | null, by: 1 | -1): number | null {
+  const stops = [null, ...lanes.map((lane) => lane.field.id)];
+  const at = Math.max(stops.indexOf(activeId), 0);
+  return stops[(at + by + stops.length) % stops.length];
+}
+
 /** Whole calendar years read as their years; anything else as its dates. */
 export function periodLabel(period: TimelinePeriod): string {
   if (period.name) return period.name;

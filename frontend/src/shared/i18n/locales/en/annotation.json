@@ -68,7 +68,9 @@
     "switchSaveFailed": "Could not save the open annotation - it is still here, retry before switching.",
     "previousAnnotation": "Previous annotation",
     "nextAnnotation": "Next annotation",
-    "stopMarking": "Stop answering on the time series"
+    "stopMarking": "Stop answering on the time series",
+    "nextLane": "Answer the next dated question on the time series",
+    "previousLane": "Answer the previous dated question on the time series"
   },
   "page": {
     "breadcrumb": "Annotate",
