@@ -506,7 +506,6 @@ export function Chart({ series, points }: ChartProps) {
         values={answers.values}
         onChange={answers.setValues}
         snapTo={snapTo}
-        onVisit={visit}
       >
         <canvas ref={canvasRef} />
       </TimeLanes>

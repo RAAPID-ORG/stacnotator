@@ -104,8 +104,6 @@ export interface TimeLanesProps {
   /** Null while the answers can only be read. */
   onChange: ((values: FormValues) => void) | null;
   snapTo?: SnapTo;
-  /** Show the imagery of this moment. */
-  onVisit: (time: number) => void;
 }
 
 /**
@@ -129,7 +127,6 @@ export function TimeLanes({
   values,
   onChange,
   snapTo,
-  onVisit,
 }: TimeLanesProps) {
   const { t } = useTranslation('panels');
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -232,7 +229,6 @@ export function TimeLanes({
     else if (lane.kinds.length === 1)
       onChange(addMark(values, lane.kinds[0], span.start, span.end));
     else choose(e, lane, span, null);
-    onVisit(drag.current);
   };
 
   const pick = (kind: MarkKind) => {

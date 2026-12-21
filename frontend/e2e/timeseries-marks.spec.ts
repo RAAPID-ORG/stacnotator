@@ -78,10 +78,11 @@ async function turnSnappingOff(page: Page): Promise<void> {
 }
 
 test.describe('Answering dated questions over the time series', () => {
-  test('a click on the plot answers the selected date lane and shows that imagery', async ({
+  test('a click on the plot answers the selected date lane and leaves the imagery alone', async ({
     annotationPage: page,
   }) => {
     await loadWithFields(page, [HARVEST, SEASON]);
+    const shown = await mainSliceBtn(page).textContent();
     await lane(page, 'Harvest').click();
     await dragPlot(page, 0.7);
 
@@ -90,7 +91,7 @@ test.describe('Answering dated questions over the time series', () => {
     await expect(page.locator('[data-form-field-id="1"] input')).toHaveValue(
       SLICE_2024_06.start_date
     );
-    await expect(mainSliceBtn(page)).toContainText(SLICE_2024_06.name);
+    await expect(mainSliceBtn(page)).toContainText(shown ?? '');
 
     await page.getByRole('button', { name: 'Clear Harvest' }).click();
     await expect(page.locator('[data-form-field-id="1"] input')).toHaveValue('');
