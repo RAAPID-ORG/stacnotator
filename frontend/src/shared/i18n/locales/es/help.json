@@ -1,0 +1,162 @@
+{
+  "subtitle": "Guías paso a paso para configurar campañas e imágenes, y respuestas a las preguntas que más nos hacen.",
+  "searchPlaceholder": "Busca en las guías y las preguntas",
+  "clearSearch": "Borrar búsqueda",
+  "noResults": "Ninguna respuesta coincide con “{{query}}”. Prueba con una palabra más corta o distinta.",
+  "groups": {
+    "assignments": "Asignaciones y rondas de etiquetado",
+    "imagery": "Imágenes",
+    "labelling": "Etiquetado",
+    "agreement": "Acuerdo y revisión"
+  },
+  "items": {
+    "assigneeVsReviewer": {
+      "question": "¿Qué diferencia hay entre una persona asignada y un revisor?",
+      "answer": [
+        "La persona asignada es quien recibe la tarea para etiquetarla. Un revisor etiqueta la misma tarea por su cuenta, como segunda opinión sobre la respuesta de la persona asignada. Los revisores no tienen un botón de aprobar: dan su propia respuesta y las dos se comparan.",
+        "Si las respuestas de la persona asignada y del revisor coinciden, la tarea queda Completada. Si no coinciden, pasa a En conflicto y hay que resolverla (consulta «Varias personas etiquetaron los mismos puntos. ¿Cómo veo y resuelvo sus desacuerdos?»). Mientras falten respuestas necesarias, la tarea sigue Pendiente o Parcial.",
+        "Un revisor no es lo mismo que un revisor autoritativo. Revisor autoritativo es un rol del proyecto, que se asigna en Miembros del proyecto. Cuando un revisor autoritativo activa Enviar como autoritativa antes de enviar una etiqueta, su respuesta resuelve la tarea por sí sola, aunque otras respuestas no coincidan."
+      ]
+    },
+    "customAssignments": {
+      "question": "¿Cómo configuro mi propia asignación de personas asignadas y revisores?",
+      "answer": [
+        "Abre la página Tareas de la campaña. Hay tres formas de asignar personas, y puedes combinarlas:"
+      ],
+      "steps": [
+        "Asignar todas: reparte las tareas que nadie ha empezado ni tiene asignadas entre las personas que elijas, con Repartir equitativamente o con un número fijo por persona (N tareas por usuario).",
+        "Asignar selección: marca tareas en la tabla y asígnalas exactamente a las personas que elijas. Si algunas ya tienen una persona asignada, elige si las nuevas personas se suman a esas tareas como revisores o como anotadores adicionales.",
+        "Configurar revisiones: añade revisores a una parte de las tareas asignadas (Por porcentaje) o a un número concreto de ellas (Número fijo), con un número de revisores por tarea elegidos de un grupo de revisores. Nadie revisa sus propias tareas. Asigna primero las tareas, porque solo las tareas asignadas reciben revisores.",
+        "Para un control total, usa el CSV: abre Exportar o importar asignaciones (el botón sobre la tabla de tareas), haz clic en Exportar y abre assignments.csv del ZIP descargado en Excel. Escribe los nombres de quienes etiquetan en la columna assignees y los de quienes revisan en la columna reviewers, separando varios nombres con comas. Usa los nombres tal como aparecen en users.csv. Guarda el archivo y súbelo con Importar. Excel puede guardar el archivo con comas o con punto y coma entre columnas; ambos funcionan."
+      ],
+      "note": "Al importar se reemplazan las personas asignadas y los revisores de cada tarea que aparece en el archivo. Las tareas que no estén en el archivo conservan sus asignaciones, y no se crean ni se eliminan tareas."
+    },
+    "notInProject": {
+      "question": "¿Por qué no puedo asignar a alguien de mi organización a una campaña?",
+      "answer": [
+        "Solo los miembros del proyecto de la campaña pueden ser personas asignadas o revisores. Estar en la organización no basta, aunque el proyecto sea visible para toda la organización y puedan abrir la campaña, así que quienes no están en el proyecto no aparecen en los diálogos de asignación, y una importación de CSV que los nombre falla."
+      ],
+      "steps": [
+        "Abre el proyecto y ve a Miembros en la barra lateral.",
+        "En Añadir miembro, elige a la persona y haz clic en Añadir miembro. Si todavía no tiene cuenta, invítala por correo.",
+        "Vuelve a la página Tareas de la campaña. Ahora aparece en los diálogos de asignación y puedes nombrarla en el CSV."
+      ]
+    },
+    "secondRound": {
+      "question": "¿Cómo hago una segunda ronda de etiquetado de los mismos puntos sin perder las primeras etiquetas?",
+      "answer": [
+        "Copia los puntos a un conjunto de tareas propio y etiqueta las copias. Las tareas originales y sus respuestas no cambian."
+      ],
+      "steps": [
+        "Abre la página Tareas de la campaña y marca las tareas que quieres volver a etiquetar. Marca la casilla del encabezado de la tabla para seleccionarlas todas.",
+        "Haz clic en Duplicar en conjunto.",
+        "Elige un conjunto existente o escribe un nombre para crear uno nuevo, por ejemplo «Ronda 2».",
+        "Marca Copiar asignaciones y revisores si las mismas personas deben etiquetar las copias. Déjalo sin marcar para asignar el conjunto nuevo desde cero.",
+        "Haz clic en Duplicar. Las copias son tareas nuevas sin etiquetar en el conjunto elegido, listas para asignar y anotar."
+      ],
+      "note": "Si solo hay que corregir algunas respuestas propias, no hace falta una segunda ronda: cada persona puede abrir una tarea terminada en la página Anotar y cambiar su respuesta."
+    },
+    "newSourceMissing": {
+      "question": "Añadí una fuente de imágenes nueva, pero no aparece al anotar. ¿Por qué?",
+      "answer": [
+        "Guardar una fuente no la añade a la página de anotación. Una fuente aparece cuando forma parte de una vista, y se añade a una vista en el editor de diseño."
+      ],
+      "steps": [
+        "Abre la página Anotar de la campaña y haz clic en Editar diseño.",
+        "En Vistas, busca la vista a la que pertenece la fuente y marca la fuente nueva en Fuentes en esta vista. Se guarda al momento.",
+        "Si la ventana de la fuente aparece en Paneles ocultos, haz clic en ella para devolverla al lienzo y guarda el diseño con Guardar como predeterminado. Quien haya guardado un diseño personal lo conserva hasta que lo restablezca con Restablecer."
+      ],
+      "note": "Una fuente encontrada en un catálogo STAC también necesita que sus imágenes estén registradas antes de poder mostrarse. Puedes seguir el registro en Configuración de la campaña > Imágenes, en el editor de la fuente."
+    },
+    "blackOrWhite": {
+      "question": "Mis imágenes se ven completamente negras o blancas. ¿Cómo lo arreglo?",
+      "answer": [
+        "Casi siempre la imagen se está estirando sobre un rango de valores equivocado. El Reescalado define qué valor se dibuja en negro (el mínimo) y cuál en blanco (el máximo). Si el rango no se ajusta a tus datos, todo queda en un extremo. Por ejemplo, una reflectancia guardada como 0–10000 dibujada con un rango 0–1 sale blanca, y una reflectancia guardada como 0–1 dibujada con un rango 0–3000 sale negra.",
+        "Abre Configuración de la campaña > Imágenes, edita la fuente y su visualización, y ajusta el Reescalado a un rango acorde con los datos.",
+        "Si lo que falla son los colores y no el negro o el blanco, revisa las bandas y la Fórmula de banda de la visualización. El rango de salida de una fórmula también debe coincidir con el reescalado; el NDVI, por ejemplo, va de -1 a 1. En una capa de una sola banda, la Escala de color elige los colores entre el mínimo y el máximo."
+      ]
+    },
+    "tooManySlices": {
+      "question": "¿Por qué tarda tanto en abrirse mi campaña o en registrarse las imágenes?",
+      "answer": [
+        "Revisa cuántos cortes temporales tiene tu fuente de imágenes. La campaña carga los detalles de cada corte y, en una fuente STAC, cada corte necesita su propio mosaico durante el registro. Si tu campaña abarca varios años, usa cortes mensuales en lugar de semanales, salvo que los anotadores necesiten ver los cambios de una semana a otra."
+      ]
+    },
+    "notLoading": {
+      "question": "Mis imágenes no cargan. ¿Qué puedo hacer?",
+      "answer": ["Prueba esto en orden:"],
+      "steps": [
+        "Recarga la página. Si no basta, haz una recarga completa, que omite la caché del navegador: Ctrl+Mayús+R (Cmd+Mayús+R en Mac).",
+        "Si las imágenes vienen de un catálogo STAC, vuelve a registrarlas: abre Configuración de la campaña > Imágenes, edita la fuente y haz clic en Volver a registrar imágenes. Así se repiten las búsquedas de la fuente, lo que arregla las imágenes de Microsoft Planetary Computer cuando su registro ha caducado y añade imágenes más recientes. Espera a que todos los cortes aparezcan como registrados.",
+        "Comprueba si la fuente usa una clave de API o un token que haya caducado y actualízalo en la configuración de la fuente. En una fuente añadida como URL de teselas, comprueba que las URL siguen funcionando."
+      ],
+      "note": "Si nada de esto funciona, escríbenos e indica la campaña, la fuente y la fecha que estabas mirando."
+    },
+    "nearLocation": {
+      "question": "Quiero etiquetar todo lo que hay cerca de una ubicación, no solo el punto. ¿Cómo?",
+      "answer": [
+        "Configúralo en Configuración de la campaña > Configuración general > Resultado de las tareas, antes de que nadie empiece a anotar. No se puede cambiar en cuanto alguien etiqueta u omite una tarea, o dibuja una forma para ella. Las tareas se completan de una de estas dos formas:",
+        "Etiquetando la ubicación de la tarea: se elige una sola etiqueta para el punto o polígono de la tarea. Úsalo cuando cada ubicación necesita una única respuesta.",
+        "Dibujando formas a su alrededor: se dibujan todas las formas necesarias alrededor de la ubicación, cada una con su etiqueta, y después se termina la tarea. Úsalo cuando puede haber varios objetos cerca de cada ubicación. Si no hay nada que dibujar, se marca la tarea con Nada aquí."
+      ]
+    },
+    "extraFindings": {
+      "question": "Al etiquetar un punto, alguien ve algo interesante. ¿Puede etiquetarlo también y cómo encuentro esas etiquetas después?",
+      "answer": [
+        "Sí. En la página Anotar, cambia de Tareas a Explorar en la barra de herramientas, o pulsa M. En Explorar puedes dibujar y etiquetar cualquier cosa en el mapa. Pulsa M de nuevo para volver a la tarea. Una forma dibujada así recuerda la tarea de la que venías. Quién puede hacerlo se configura en Configuración de la campaña > Configuración general, en Etiquetado exploratorio.",
+        "Para encontrar estas etiquetas después:"
+      ],
+      "steps": [
+        "En la página Tareas, una tarea muestra una marca «+N cercanas» en su fila cuando se dibujaron etiquetas extra explorando desde ella.",
+        "En una exportación desde la página Anotaciones (Exportar, como CSV o GeoJSON), las etiquetas extra tienen vacío stacnotator_task_id. Su stacnotator_origin_annotation_number indica la tarea desde la que se dibujaron, así que puedes filtrar o agrupar por esas dos columnas."
+      ]
+    },
+    "disagreement": {
+      "question": "Varias personas etiquetaron los mismos puntos. ¿Cómo veo y resuelvo sus desacuerdos?",
+      "answer": [
+        "Para que varias personas etiqueten cada punto, da a cada tarea una persona asignada y uno o más revisores (consulta «¿Cómo configuro mi propia asignación de personas asignadas y revisores?»). Configuración de la campaña > Configuración general > Tareas asignadas: finalización define qué etiquetas cuentan. Si todas las etiquetas que cuentan coinciden, la tarea queda Completada. Si no, queda En conflicto.",
+        "Para encontrar los desacuerdos, abre la página Tareas y filtra por el estado En conflicto. La tabla muestra las etiquetas de todas las personas en cada tarea, y las estadísticas de revisión incluyen una medida de acuerdo, Acuerdo (α).",
+        "Hay tres formas de resolver un conflicto:"
+      ],
+      "steps": [
+        "Activa Revisión en la barra de herramientas de la página Anotar para ver la etiqueta de cada persona en la tarea y recorre las tareas en conflicto.",
+        "Cada persona puede cambiar su etiqueta si está de acuerdo con las demás, o dejar un comentario explicando por qué no lo está para que las demás vuelvan a mirarla.",
+        "Un revisor autoritativo puede dar una etiqueta final: activa Enviar como autoritativa antes de enviar. Su respuesta resuelve la tarea sin importar las demás etiquetas."
+      ],
+      "note": "Al exportar, Combinar si hay acuerdo junta las etiquetas de una tarea en una sola fila cuando todas coinciden. Solo funciona cuando las etiquetas ya no discrepan, así que resuelve antes los conflictos."
+    },
+    "labelPerDate": {
+      "question": "Quiero una etiqueta distinta para cada fecha. ¿Cómo lo configuro?",
+      "answer": [
+        "Usa preguntas de formulario personalizadas. Añade una pregunta Categoría por cada fecha que quieras etiquetar, como Cultivo en mayo y Cultivo en agosto, con las mismas opciones. Los anotadores responden cada una en el panel de la tarea, y cada una es su propia columna en la exportación.",
+        "Activa Obligatorio en las preguntas que toda respuesta deba incluir. Usa la etiqueta de clase para la fecha más importante, porque el acuerdo y las estadísticas se basan en ella."
+      ],
+      "note": "La guía de configuración de campañas muestra este ejemplo en Pregunta más con campos de formulario personalizados."
+    },
+    "multipleLabels": {
+      "question": "Necesito varias etiquetas para el mismo punto. ¿Es posible?",
+      "answer": [
+        "Sí, con una pregunta de formulario personalizada de tipo Categoría múltiple. Los anotadores pueden marcar cualquier número de opciones, y la exportación lista todas las opciones marcadas en la columna de esa pregunta.",
+        "En una tarea de clasificación, cada respuesta sigue necesitando una etiqueta de clase: es obligatoria, y el acuerdo, el estado de las tareas y las estadísticas se basan en ella. Si ninguna de tus etiquetas es la principal, usa clases amplias, como Cultivo y No cultivo, o una sola clase como Etiquetado, y pon las etiquetas detalladas en la pregunta Categoría múltiple."
+      ],
+      "note": "Con una sola clase para todas las respuestas, el acuerdo ya no aporta nada. Compara las respuestas del formulario en la exportación, con Combinar si hay acuerdo desactivado para tener la fila de cada anotador."
+    }
+  },
+  "guidesHeading": "Guías",
+  "faqHeading": "Preguntas frecuentes",
+  "sectionResults": "Secciones de las guías",
+  "readGuide": "Leer la guía",
+  "backToHelp": "Ayuda y guías",
+  "onThisPage": "En esta página",
+  "scenariosTitle": "Configuraciones reales",
+  "scenariosIntro": "Cómo se combinan los pasos anteriores en tipos de proyecto habituales.",
+  "goal": "Objetivo",
+  "result": "Resultado",
+  "tips": "Consejos",
+  "inScreenshot": "En la captura",
+  "openFullSize": "Abrir la captura a tamaño completo",
+  "relatedQuestions": "Preguntas relacionadas",
+  "relatedGuide": "Más detalles: {{title}}",
+  "notFound": "Esta guía no existe.",
+  "onAnnotate": "En la página Anotar"
+}

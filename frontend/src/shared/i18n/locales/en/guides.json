@@ -1,0 +1,628 @@
+{
+  "campaign": {
+    "title": "Setting up a campaign",
+    "summary": "From an empty project to annotators at work: what to decide first, each step of the campaign wizard, adding and assigning tasks, and following progress. Ends with complete setups for common projects.",
+    "sections": {
+      "plan": {
+        "title": "Decide a few things first",
+        "body": [
+          "A campaign is one labelling job: an area, the classes people choose from, the imagery they look at, and the locations they label, called tasks. Some choices are hard to change once people have started, so settle these before you open the wizard:"
+        ],
+        "steps": [
+          "What a finished task is: one label for each location, such as the crop at a sample point, or shapes drawn around each location, such as field boundaries. This is the task output, and it can't be changed after the first answer.",
+          "Which classes and questions: the labels annotators pick, whether each is a point, a polygon or a line, and any extra questions, such as the growth stage.",
+          "Which imagery and dates: the imagery that shows what you label most clearly, in the season when it's easiest to tell apart.",
+          "Where the tasks come from: a file of locations you already have, or a random or grid sample the app draws for you.",
+          "Who labels and who checks: one person per task, or several, with reviewers, so you can measure how often they agree."
+        ]
+      },
+      "create": {
+        "title": "Start the wizard and name the campaign",
+        "body": [
+          "Open the project and click New campaign. The wizard has five steps: Campaign, Settings, Imagery, Time Series and Create. Nothing is saved until you click Create campaign in the last step. Most settings can be changed later in the campaign's settings, with some limits: classes can be added and renamed but not removed, and the task output is fixed once work on tasks starts.",
+          "Name the campaign so a colleague recognizes it months from now, with the place and the year, for example “Crop types - Story County, Iowa 2024”."
+        ]
+      },
+      "area": {
+        "title": "Set the region of interest",
+        "body": [
+          "The region of interest is a box that limits where imagery is prepared and frames the map. Keep it close to where your tasks are: a box much larger than the tasks makes imagery registration slower without showing annotators anything more.",
+          "Search for a country or region to move the map there, type the four edges in degrees (West and East are longitudes, South and North are latitudes), or drag the box on the map. Drag its corners and edges to resize it, or hold Shift and drag to draw a new box."
+        ]
+      },
+      "classes": {
+        "title": "Define classes and form questions",
+        "body": [
+          "Each class is a label annotators can choose. Give it a name and a geometry: Point, Polygon or Line. The geometry decides what annotators draw when they use that label for a shape, for example in Explore or when tasks are finished by drawing shapes.",
+          "Add form questions for anything a single label doesn't capture. The next section explains them.",
+          "Satellite embedding year is optional and experimental. Leave it empty unless you've been asked to set it."
+        ],
+        "tips": [
+          "Add a class such as Other or Unsure, so nobody has to pick a label they know is wrong.",
+          "Keep the number of classes small. Agreement drops when classes are hard to tell apart in the imagery you chose."
+        ]
+      },
+      "forms": {
+        "title": "Ask more with custom form questions",
+        "body": [
+          "In a classification task, every answer has exactly one class label. Custom form questions add more to the same answer: the crop on each date, everything else visible at the point, a percentage, a date or a note. Annotators see them in the task panel under the class label, in the order you set, and answer them before they click Submit.",
+          "Add them in the Settings step of the campaign wizard, or later in Campaign settings > General Settings > Custom form fields. Click + Add field, write the question title, choose a type. In the wizard, the fields are kept as you go; in Campaign settings, click Save fields. The types are:"
+        ],
+        "steps": [
+          "Category: pick one option from a list.",
+          "Multi category: tick any number of options.",
+          "Number: a whole or decimal number, with an optional minimum, maximum and step. With both a minimum and a maximum, Show as slider draws it as a slider.",
+          "Text: free text. Turn on Multiline for longer notes.",
+          "Date and Date range: one day, or a start and an end day."
+        ],
+        "tips": [
+          "A label for each date: add one Category question per date, such as Crop in May and Crop in August, with the same options. Keep the class label for the answer that matters most, such as the main-season crop.",
+          "Several labels for one point: add a Multi category question, such as Also present with Trees, Building and Water.",
+          "Turn on Required when every labelled answer must include the question. A skipped task doesn't need it.",
+          "In an export, each question is its own column named after its title, and Multi category answers are joined with semicolons. Keep titles short and different from each other.",
+          "In classification tasks, agreement, task status and statistics use only the class label. Form answers appear in exports and when you review an answer.",
+          "Once a question has answers, you can't change its type or remove its options, and deleting the question deletes its answers."
+        ]
+      },
+      "imagery": {
+        "title": "Add imagery and time series",
+        "body": [
+          "In the Imagery step, add at least one imagery source with Create source; the wizard doesn't create a campaign without one. Supporting basemaps (ESRI World Imagery, OpenTopoMap and Bing Aerial by default) can be shown on the main map in place of the imagery. Overlays, such as a map of model predictions, can be added once the campaign exists.",
+          "The Time Series step adds charts of a vegetation or water index through the year at each task. They're optional, but helpful for crops, where the way a field greens up and dries out often tells two crops apart better than any single image."
+        ]
+      },
+      "access": {
+        "title": "Choose who may label what",
+        "body": [
+          "The Create step lists everything for a last check. Under Advanced options, Labelling access has five rules. Each rule is a list of groups chosen from Admins, Authoritative reviewers, Assignees, Members, Anyone (public visitors) and Selected members, but not every group is offered for every rule: Assignees only applies to assigned tasks, and Anyone is only available on public projects and not for completion or editing other people's annotations. Hover over a group to see who it includes. A rule with no groups turns that activity off."
+        ],
+        "steps": [
+          "Explorative labelling: who may draw and label anywhere on the map, outside any task.",
+          "Unassigned tasks: who may label a task nobody is assigned to, and whose label counts toward completing it.",
+          "Assigned tasks - additional labels: who may add a label to a task assigned to someone else.",
+          "Assigned tasks - completion: whose labels count toward finishing an assigned task, including reviews.",
+          "Editing and deleting other people's annotations: who may change or remove annotations they didn't make. Everyone can always change their own."
+        ],
+        "tips": [
+          "If you want a group to work through a pool of points first come, first served, keep Members under Unassigned tasks and don't assign anything. If you'll assign every task, that rule matters little."
+        ]
+      },
+      "tasks": {
+        "title": "Add tasks",
+        "body": [
+          "After you click Create campaign, open the campaign's Tasks page. Tasks belong to task sets. All tasks shows every set together, so to add tasks, open a set or create one with + New set, and click Add tasks. There are two ways to add them:"
+        ],
+        "steps": [
+          "Upload file: a CSV with the columns id, lon and lat for points, or a GeoJSON file with Point or Polygon features. Ids must be numbers, unique within the whole campaign.",
+          "Generate via sampling: Random Sampling draws a number of points (100 by default) inside a region, and Grid Sampling places points a fixed distance apart (5 km by default). The region is a boundary file you upload, a zipped Shapefile or a GeoJSON file, or the campaign's bounding box. Set a random seed to get the same points again."
+        ],
+        "tips": [
+          "For point tasks, set the Sample extent in Campaign settings > General Settings: the size of the box around each point that counts as the sample. It shows annotators which pixels belong to the point. Leave it empty for polygon tasks.",
+          "For numbers you'll report, such as an area estimate, use a random or grid sample rather than hand-picked points."
+        ]
+      },
+      "output": {
+        "title": "Choose how tasks are finished",
+        "body": [
+          "In Campaign settings > General Settings, Tasks are finished by decides what counts as an answer:"
+        ],
+        "steps": [
+          "Labelling the task location: annotators pick one label for the task's own point or polygon.",
+          "Drawing shapes around it: annotators draw any number of labelled shapes near the task and then finish it, or mark it Nothing here."
+        ],
+        "tips": [
+          "This can't be changed once anyone has labelled or skipped a task, so set it before you invite annotators."
+        ]
+      },
+      "assign": {
+        "title": "Assign people and set up reviews",
+        "body": [
+          "Only members of the campaign's project can be assigned, so add people under the project's Members first. Being in the organization isn't enough.",
+          "On the Tasks page, you can combine several ways to hand out work:"
+        ],
+        "steps": [
+          "Assign all spreads the tasks nobody has yet across the people you pick, evenly or a set number each.",
+          "Assign selected gives the tasks you ticked to the people you choose.",
+          "Set up reviews adds reviewers to a share of the assigned tasks (Percentage-Based) or a set number of them (Fixed Number). Choose how many reviewers each task gets and the pool they're drawn from. Nobody reviews a task they labelled. Assign tasks first, because only assigned tasks get reviewers.",
+          "For full control, export the assignments as a CSV with the import and export button above the table, edit the assignees and reviewers columns, and import the file again."
+        ],
+        "tips": [
+          "A reviewer doesn't approve the assignee's answer. They label the task on their own, and the two answers are compared: when they match, the task is Done; when they differ, it's Conflicting.",
+          "Duplicate to set copies the ticked tasks into another set as new, unlabelled tasks. Use it for a second round of labelling on the same points."
+        ]
+      },
+      "guide": {
+        "title": "Write a campaign guide",
+        "body": [
+          "Annotators open the campaign guide with the book icon in the annotation toolbar, or by pressing G. Write it in Markdown in Campaign settings > General Settings > Campaign guide.",
+          "Describe what each class looks like in the imagery you chose and in which months, and how to decide hard cases, such as a sample box on the edge of two fields or a location under clouds. Add to it as annotators ask questions, so everyone decides the same cases the same way."
+        ]
+      },
+      "annotate": {
+        "title": "Label on the Annotate page",
+        "body": [
+          "The Annotate page opens on a task. The main map shows the task location on the current imagery, the windows around it show the same place in other collections, and the task panel holds the labels, form questions, a comment box and a confidence slider."
+        ],
+        "steps": [
+          "Look at the location in the main map, and compare dates in the imagery windows.",
+          "Pick a label, with a click or its number key, and answer any questions.",
+          "Click Submit, and the next task opens. Use Skip when the location can't be judged, for example when it's cloudy on every date.",
+          "To label something else you notice, switch to Explore, or press M, and draw it. Press M again to return to the task."
+        ],
+        "tips": ["The keyboard icon at the right end of the toolbar lists every shortcut."]
+      },
+      "progress": {
+        "title": "Follow progress and agreement",
+        "body": [
+          "The Tasks page shows every task on the Task Locations map, colored by status, with a count for each status above it.",
+          "Statistics counts annotations and annotators. Once tasks have more than one label and the answers vary, it also gives Agreement (α), a score where 1 means everyone agrees; if every answer is the same class, it shows - instead. More statistics adds the agreement between each pair of annotators, how often each label was used, and the labels per annotator. When one person disagrees with everyone else, the campaign guide often needs a clearer rule.",
+          "To resolve disagreements, filter the task table on Conflicting, and go through those tasks on the Annotate page with Review turned on."
+        ]
+      }
+    },
+    "scenarios": {
+      "cropTypes": {
+        "title": "Crop types at sample points",
+        "goal": "Label the crop growing at 500 random points in one county for one season, to train and test a crop map.",
+        "steps": [
+          "Draw the region of interest around the county, and add the classes Corn, Soybean and Other as points.",
+          "Add Sentinel-2 for the growing season, grouped by month with weekly detailed imagery, and an NDVI time series for the same year.",
+          "Keep Tasks are finished by on Labelling the task location, and set a sample extent the size of one Sentinel-2 pixel (10 m).",
+          "Generate 500 points with Random Sampling inside the county boundary, and share them with Assign all.",
+          "Describe in the campaign guide when each crop greens up and when it's harvested."
+        ],
+        "result": "One label for each point, ready to export as CSV or GeoJSON."
+      },
+      "fieldBoundaries": {
+        "title": "Field boundaries",
+        "goal": "Draw the outline of every field around a set of sample locations.",
+        "steps": [
+          "Add a Polygon class, such as Field, or one Polygon class for each crop.",
+          "Set Tasks are finished by to Drawing shapes around it before anyone starts.",
+          "Use the sharpest imagery you have, such as NAIP or Planet Basemaps, plus Sentinel-2 for the season, where fields with different crops stand out from each other.",
+          "Upload the locations as a CSV or GeoJSON file and assign them."
+        ],
+        "result": "Each task holds the polygons drawn around it, or is marked Nothing here."
+      },
+      "rareObjects": {
+        "title": "Finding rare objects",
+        "goal": "Mark every brick kiln, or another rare object, in a district, without knowing where they are in advance.",
+        "steps": [
+          "Add a Point class for the object.",
+          "Cover the district with Grid Sampling, set the sample extent to the grid spacing so the boxes touch, and set Tasks are finished by to Drawing shapes around it. Each task is then one box to search, and empty boxes are marked Nothing here.",
+          "If you'd rather let people search freely, allow Members under Explorative labelling and have them work in Explore."
+        ],
+        "result": "A point for each object found, and a record of which boxes were searched. In exports, labels drawn in Explore have an empty task id."
+      },
+      "doubleLabelling": {
+        "title": "Two labels per point, with an agreement score",
+        "goal": "Have two people label every point, measure how often they agree, and settle the differences.",
+        "steps": [
+          "Add the team under the project's Members, and share the tasks with Assign all.",
+          "Set up reviews as Percentage-Based at 100% with 1 reviewer per task, using the same team as the reviewer pool.",
+          "Make an experienced person an authoritative reviewer under the project's Members, so they can settle conflicts with Submit as authoritative.",
+          "Follow Agreement (α) and pairwise agreement under Statistics, and work through Conflicting tasks with Review turned on."
+        ],
+        "result": "Every point has two independent labels, conflicts are settled, and an export with Merge on agreement gives one row per point."
+      }
+    }
+  },
+  "imagery": {
+    "title": "Setting up imagery",
+    "summary": "How imagery is organized, how to choose a source and its dates, how to make it look right, and how to get it in front of annotators. Ends with setups for common situations.",
+    "sections": {
+      "concepts": {
+        "title": "How imagery is organized",
+        "body": [
+          "A source is one dataset, such as Sentinel-2. It holds collections, each covering a period such as a month. A collection holds slices, shorter periods such as weeks, which annotators step through. Each collection also has a cover slice: the image annotators see first when they open a task.",
+          "A visualization is one way of drawing a source, such as True Color or NDVI. Every slice can be shown with each of the source's visualizations.",
+          "For sources from a STAC catalog, each slice is a search of the catalog. Registration turns each search into a mosaic that the tile server can draw, which is why a new source takes a moment before it appears."
+        ],
+        "onAnnotate": "Sources and visualizations are listed in the layer menu of the main map, collections in the collection menu, and slices in the slice menu. The next section shows each one."
+      },
+      "choose": {
+        "title": "Choose a source",
+        "body": [
+          "Click Create source in the wizard's Imagery step or in Campaign settings > Imagery. Sources marked MPC come from the Microsoft Planetary Computer and load fastest."
+        ],
+        "steps": [
+          "Sentinel-2 L2A: 10 m optical imagery, worldwide, about every 5 days. The best general choice.",
+          "Landsat C2 L2: 30 m optical imagery, worldwide, about every 16 days, with a much longer archive than Sentinel-2.",
+          "HLS Sentinel-2 (S30) and HLS Landsat (L30): Sentinel-2 and Landsat adjusted to match each other at 30 m. Add both for more frequent images.",
+          "NAIP: aerial imagery of the United States at about 1 m or finer, taken every few years.",
+          "Sentinel-1 GRD: radar, which sees through clouds. Useful for change detection and flooding.",
+          "Copernicus DEM 30m: elevation, without dates.",
+          "Planet Basemaps and Planet Daily Imagery: high-resolution commercial imagery that needs a Planet API key.",
+          "Custom (other): your own STAC catalog, or raw XYZ tile URLs."
+        ]
+      },
+      "dates": {
+        "title": "Pick dates, clouds and grouping",
+        "body": [
+          "Which imagery to use sets the months the source covers, from Start Month to End Month (inclusive), and the most cloud cover an image may have.",
+          "The grouping pattern decides how that period is divided. Group by month with weekly detailed imagery, for example, makes one collection per month with a slice for each week. Match the grouping to how fast the thing you label changes: weekly slices for crops in the growing season, monthly or yearly mosaics for slower change.",
+          "The summary at the bottom shows how many collections and slices you'll get, and Generate creates them."
+        ],
+        "tips": [
+          "Every slice is a separate search and mosaic. Hundreds of slices make registration slower and give annotators more dates to click through, so use the coarsest grouping that still shows what you need."
+        ],
+        "onAnnotate": "Each collection becomes an entry in the collection menu and on the timeline, and can have its own window beside the main map. Each slice becomes an entry in the slice menu, and annotators step through slices with A and D."
+      },
+      "visualization": {
+        "title": "Make the imagery look right",
+        "body": [
+          "Start from a preset (True Color, False Color (Vegetation), Agriculture, SWIR, Geology or NDVI) or choose Custom. A visualization is either RGB, three bands drawn as red, green and blue, or Single band, one band or formula drawn with a color scale.",
+          "False Color (Vegetation) shows healthy vegetation as bright red, and is often easier to read than True Color for crops and forest.",
+          "Advanced Options control how values become colors:"
+        ],
+        "steps": [
+          "Rescale: the values drawn black and white, such as 0,3000 for Sentinel-2. An image that's all black or all white almost always has a range that doesn't fit the data.",
+          "Nodata value: a value drawn transparent. It's 0 for Landsat C2 L2 and Sentinel-2 L2A.",
+          "Color Formula: brightness, contrast and saturation, such as gamma RGB 3.5, saturation 1.7.",
+          "Mask Layer and Mask Values: hide pixels using a classification band, such as Sentinel-2's SCL band with the values 0, 1, 8, 9, 10 to remove clouds and missing data."
+        ],
+        "tips": [
+          "Where the catalog allows it, a visualization can also use a compositing method other than First valid pixel, such as Median. Compositing and masking are served by the self-hosted tile server instead of MPC, so they load about ten times slower."
+        ],
+        "onAnnotate": "Each visualization is listed under its source in the layer menu, and Shift+I cycles through them. For STAC imagery, annotators can fine-tune the one they're looking at with Adjust visualization (K)."
+      },
+      "cover": {
+        "title": "Choose the cover slice",
+        "body": [
+          "When annotators open a task, they first see one image from each collection: its cover slice. There are two options:"
+        ],
+        "steps": [
+          "Pick an existing slice as the cover: usually the first slice. It's fast and needs no extra work.",
+          "Generate a fresh cover spanning the full window: an extra mosaic of the whole collection period, taking the least cloudy images first. It fills gaps that clouds leave in single weeks."
+        ],
+        "tips": [
+          "Generate a fresh cover in cloudy regions and seasons. Pick an existing slice when most images are clear."
+        ],
+        "onAnnotate": "When a task opens, the main map and every collection window show the cover slice first. A generated cover is skipped when stepping with A and D, but it stays in the slice menu."
+      },
+      "basemaps": {
+        "title": "Basemaps and overlays",
+        "body": [
+          "Supporting basemaps can be shown on the main map in place of the imagery: ESRI World Imagery, OpenTopoMap and Bing Aerial by default. They give sharp context, but you don't know when they were taken, so don't use them to judge what was there in a given season.",
+          "To add your own basemap, enter its XYZ URL. If the provider needs a key, put {api_key} in the URL where the key goes and enter the key. It's stored encrypted and never sent to annotators.",
+          "Overlays are drawn on top of the imagery: raster layers as Cloud Optimized GeoTIFFs (COG), such as model predictions, and vector layers as PMTiles, such as field boundaries. Add them in Campaign settings > Imagery once the campaign exists."
+        ],
+        "onAnnotate": "Basemaps are listed at the end of the layer menu, and picking one replaces the imagery on the main map. When a campaign has overlays, header buttons switch them on: O for raster layers, V for vector layers."
+      },
+      "registration": {
+        "title": "Registration and editing a source",
+        "body": [
+          "Click a source in Campaign settings > Imagery to edit it. The top of the dialog shows how many slices are registered. A new campaign can't be annotated until its first imagery is registered; after that, people can keep working while a source registers again, and its imagery appears once it's ready.",
+          "Re-register imagery runs the source's searches again. Use it when MPC imagery stops loading because its registration expired, or to pick up images published since.",
+          "Default zoom sets the zoom level maps open at. Max native zoom is the level past which tiles are enlarged instead of fetched in more detail. Crosshair marks the center of the map.",
+          "Visualization options lists the source's visualizations: + Add adds one, and the pencil edits one. Search settings · all collections changes the search of every collection at once. To change a single collection, click it."
+        ]
+      },
+      "layout": {
+        "title": "Show the source to annotators",
+        "body": [
+          "A saved source doesn't appear on the Annotate page until it's part of a view. On the Annotate page, click Edit Layout, and under Views, tick the source under Sources in this view. This is shared with all annotators and saved straight away.",
+          "Views let you offer several combinations, such as one with Sentinel-2 and one with NAIP. Annotators switch between them in the toolbar.",
+          "If a source's window is listed under Hidden panels, click it to put it back, and save the layout with Save as default."
+        ]
+      },
+      "timeseries": {
+        "title": "Add time series",
+        "body": [
+          "A time series charts an index at each task through the year. In Campaign settings > Timeseries, or the wizard's Time Series step, click + Add series and choose a data source: Sentinel-2 (from 2017, 10 m), Landsat (from 1984, 30 m) or MODIS (from 2000, 250 m, with red and near-infrared bands only).",
+          "The indices are NDVI, EVI2, GCVI, NDMI, TCW, NBR, MNDWI and NDRE. Each panel is one chart window on the Annotate page and can hold several series, such as NDVI from Sentinel-2 and from Landsat. + Add panel adds another window.",
+          "Time series are computed with Google Earth Engine when an annotator opens a task."
+        ]
+      },
+      "browsing": {
+        "title": "What annotators see on the Annotate page",
+        "body": [
+          "Everything you set up in this guide ends up in the header of the main map. From left to right: the layer menu (source and visualization), the collection menu and the slice menu. Click each one to switch.",
+          "The timeline beside or under the main map, depending on the layout, shows the source's collections in date order, and the arrow buttons on the map step through slices. The windows around the main map show the same place in other collections, so annotators can compare dates side by side.",
+          "For STAC imagery, annotators can tune the current visualization with Adjust visualization, or K. Imagery added from a tile URL can't be adjusted this way. Their changes are kept in their browser and only they see them. Admins also get Save for everyone…, which changes the visualization for the whole campaign."
+        ]
+      },
+      "troubleshooting": {
+        "title": "When imagery doesn't show or look right",
+        "body": [
+          "Most problems have one of three causes: the source isn't in a view, the rescale range doesn't fit the data, or the imagery needs registering again. The questions below go through each."
+        ]
+      }
+    },
+    "scenarios": {
+      "cropCalendar": {
+        "title": "Following a crop calendar",
+        "goal": "Tell crops apart by how they change through one season.",
+        "steps": [
+          "Add Sentinel-2 from planting to harvest, grouped by month with weekly detailed imagery.",
+          "Use True Color and False Color (Vegetation), and NDVI as a single band.",
+          "Add an NDVI time series from Sentinel-2 for the same year.",
+          "Say in the campaign guide which months show each crop most clearly."
+        ],
+        "result": "Annotators see each month at a glance, step through the weeks when they need to, and check the NDVI curve when images are unclear."
+      },
+      "cloudyTropics": {
+        "title": "Cloudy regions",
+        "goal": "Get usable images where clouds cover most single dates.",
+        "steps": [
+          "Group by month with monthly mosaics, so every image combines a month of dates.",
+          "Mask clouds with the SCL band and use the Median compositing method, accepting slower loading.",
+          "Add Sentinel-1 as a second source, since radar sees through clouds."
+        ],
+        "result": "Fewer gaps and cloudy tiles, with radar as a fallback where optical imagery is always cloudy."
+      },
+      "smallFeatures": {
+        "title": "Small features",
+        "goal": "Label things only a few metres across, such as small fields, buildings or single trees.",
+        "steps": [
+          "In the United States, add NAIP.",
+          "Elsewhere, add Planet Basemaps (monthly, worldwide) with your Planet API key, or Planet Daily Imagery for specific dates.",
+          "Keep Sentinel-2 as a second source to date what you see, and the ESRI World Imagery basemap for context."
+        ],
+        "result": "Imagery sharp enough to draw small features, with a dated source beside it."
+      },
+      "multiYear": {
+        "title": "Change over several years",
+        "goal": "See what changed at each location from year to year, for example forest loss.",
+        "steps": [
+          "Add Landsat C2 L2 for a long record, or Sentinel-2 from 2017, with months spanning all the years and Group by year with yearly mosaics.",
+          "Set a low cloud cover limit, so each year's image is as clear as possible.",
+          "Add an NBR or NDVI time series from Landsat."
+        ],
+        "result": "One clear image per year in the windows, and a chart that shows when the change happened."
+      },
+      "ownData": {
+        "title": "Your own imagery and model outputs",
+        "goal": "Show drone imagery, a commercial mosaic or a model's predictions.",
+        "steps": [
+          "If the imagery is in a STAC catalog, choose Custom (other), then Yes - my imagery is in a STAC catalog, and enter the catalog URL. Catalogs other than MPC are served by the self-hosted tile server.",
+          "If you have tile URLs, choose No - I have raw XYZ tile URLs. A source can hold several collections, such as one per year.",
+          "Add model predictions as a raster layer (COG) and boundaries as a vector layer (PMTiles) under Overlays in Campaign settings > Imagery."
+        ],
+        "result": "Your imagery is browsed like any other source, with predictions drawn on top."
+      }
+    }
+  },
+  "figures": {
+    "campaign-name": {
+      "alt": "The first step of the campaign wizard with the campaign name filled in",
+      "caption": "Step 1 of the campaign wizard.",
+      "callouts": ["Campaign name"]
+    },
+    "campaign-area": {
+      "alt": "The region of interest editor with a box drawn over Story County, Iowa",
+      "caption": "The region of interest, in the wizard's Settings step.",
+      "callouts": [
+        "Search for a country or region",
+        "The edges of the box, in degrees",
+        "Drag the box or its edges, or Shift-drag to draw a new one"
+      ]
+    },
+    "campaign-classes": {
+      "alt": "Class names Corn, Soybean and Other, and a form question with options",
+      "caption": "Classes and an extra form question.",
+      "callouts": [
+        "Class name",
+        "Geometry: Point, Polygon or Line",
+        "Add another class",
+        "Question title",
+        "Required: every answer must include this question",
+        "The options annotators choose from"
+      ]
+    },
+    "campaign-access": {
+      "alt": "The labelling access rules with the groups ticked for each rule",
+      "caption": "Labelling access, under Advanced options in the wizard's Create step.",
+      "callouts": [
+        "Explorative labelling: who may draw outside tasks",
+        "Unassigned tasks: who may label tasks nobody is assigned to"
+      ]
+    },
+    "imagery-step": {
+      "alt": "The Imagery step with a Sentinel-2 source, three basemaps and the overlays section",
+      "caption": "The wizard's Imagery step.",
+      "callouts": [
+        "An imagery source",
+        "Create source",
+        "Supporting basemaps, shown on the main map instead of the imagery",
+        "Overlays, added once the campaign exists"
+      ]
+    },
+    "imagery-tab": {
+      "alt": "The Imagery tab of the campaign settings with three sources",
+      "caption": "Campaign settings > Imagery.",
+      "callouts": [
+        "A source: click it to edit it",
+        "Create source",
+        "Supporting basemaps",
+        "Overlays: raster layers (COG) and vector layers (PMTiles)"
+      ]
+    },
+    "campaign-guide-editor": {
+      "alt": "The campaign guide editor with Markdown text describing each crop",
+      "caption": "The campaign guide, in Campaign settings > General Settings.",
+      "callouts": ["The guide, written in Markdown"]
+    },
+    "campaign-task-output": {
+      "alt": "The Tasks are finished by setting",
+      "caption": "Task output, in Campaign settings > General Settings.",
+      "callouts": ["What finishes a task"]
+    },
+    "tasks-add": {
+      "alt": "The Add tasks dialog with the Upload file option",
+      "caption": "Adding tasks to a task set.",
+      "callouts": ["Upload file: CSV or GeoJSON", "Generate via sampling", "The file to upload"]
+    },
+    "tasks-sampling": {
+      "alt": "The sampling options: random or grid sampling, and the region to sample in",
+      "caption": "Generating tasks by random or grid sampling.",
+      "callouts": []
+    },
+    "tasks-assign": {
+      "alt": "The task table with its selection boxes and the assignment buttons",
+      "caption": "The task table on the Tasks page.",
+      "callouts": [
+        "Tick tasks to act on them",
+        "Assign selected",
+        "Duplicate to set: copy tasks for another round",
+        "Assign all",
+        "Set up reviews"
+      ]
+    },
+    "tasks-reviews": {
+      "alt": "The Set Up Task Reviews dialog",
+      "caption": "Setting up reviews.",
+      "callouts": [
+        "Review a share of the tasks or a fixed number",
+        "Reviewers per task",
+        "The reviewer pool"
+      ]
+    },
+    "tasks-progress": {
+      "alt": "The task locations map with task status counts",
+      "caption": "Task locations, colored by status.",
+      "callouts": ["Tasks per status", "Where the tasks are"]
+    },
+    "tasks-statistics": {
+      "alt": "Campaign statistics with pairwise agreement between annotators",
+      "caption": "Statistics, with More statistics open.",
+      "callouts": [
+        "Annotations, annotators and Agreement (α)",
+        "Agreement between each pair of annotators"
+      ]
+    },
+    "annotate": {
+      "alt": "The Annotate page with the main map, the task panel and imagery windows for other months",
+      "caption": "The Annotate page.",
+      "callouts": [
+        "Tasks or Explore",
+        "The main map",
+        "Labels, with their number keys",
+        "Submit",
+        "The same place in another collection",
+        "The campaign guide (G)"
+      ]
+    },
+    "annotate-imagery": {
+      "alt": "The imagery controls in the header of the main map",
+      "caption": "Imagery controls on the Annotate page.",
+      "callouts": ["Source and visualization", "Slice", "Another collection's window"]
+    },
+    "edit-layout": {
+      "alt": "The Edit Layout panel with the sources of the default view ticked",
+      "caption": "The Edit Layout panel on the Annotate page.",
+      "callouts": ["Views and the sources in each", "Hidden panels", "Save"]
+    },
+    "source-chooser": {
+      "alt": "The list of imagery sources to choose from",
+      "caption": "Choosing an imagery source.",
+      "callouts": [
+        "Custom (other): your own STAC catalog or XYZ tiles",
+        "Sentinel-2 L2A",
+        "MPC: served by the Microsoft Planetary Computer"
+      ]
+    },
+    "source-dates": {
+      "alt": "The date range, cloud cover and grouping settings of a Sentinel-2 source",
+      "caption": "Dates, clouds and grouping for a Sentinel-2 source.",
+      "callouts": [
+        "How tiles are served for MPC",
+        "Start and end month",
+        "Maximum cloud cover",
+        "Grouping pattern",
+        "Generate the collections"
+      ]
+    },
+    "source-visualization": {
+      "alt": "A True Color visualization with its red, green and blue bands",
+      "caption": "A visualization.",
+      "callouts": [
+        "Visualization name",
+        "Presets",
+        "Single band or RGB",
+        "Asset and band for the red channel"
+      ]
+    },
+    "visualization-advanced": {
+      "alt": "The advanced options of a visualization: rescale, nodata, color formula and masking",
+      "caption": "Advanced Options of a visualization.",
+      "callouts": ["Rescale", "Nodata value", "Color Formula", "Mask Layer"]
+    },
+    "cover-slice": {
+      "alt": "Cover slice options with a preview of January and February 2024",
+      "caption": "Cover slice options, with a preview of the first collections.",
+      "callouts": [
+        "A collection (one month)",
+        "Its cover slice",
+        "A weekly slice",
+        "Pick an existing slice as the cover",
+        "Generate a fresh cover spanning the full window"
+      ]
+    },
+    "edit-source": {
+      "alt": "The Edit source dialog with registration status, zoom settings, visualizations and collections",
+      "caption": "Editing a source in Campaign settings > Imagery.",
+      "callouts": [
+        "Registration status and Re-register imagery",
+        "Default zoom, max native zoom and crosshair",
+        "Visualizations",
+        "Search settings for every collection",
+        "Collections: click one to change only that one"
+      ]
+    },
+    "timeseries": {
+      "alt": "The Timeseries tab with an NDVI series and the form to add another",
+      "caption": "Time series, in Campaign settings > Timeseries.",
+      "callouts": ["A series", "Data source", "Add series", "Add panel"]
+    },
+    "form-fields-editor": {
+      "alt": "Custom form fields in campaign settings, with three questions",
+      "caption": "The questions for a label per date in Campaign settings: a Category question for each date, plus a Multi category question.",
+      "callouts": [
+        "Question title, which also names the export column",
+        "Required: must be answered before a label can be submitted",
+        "A Multi category question: annotators may tick several options"
+      ]
+    },
+    "form-fields-annotate": {
+      "alt": "The task panel on the Annotate page with the class label and four form questions",
+      "caption": "The same questions on the Annotate page. They appear in the task panel under the class label, and a star marks the required ones.",
+      "callouts": [
+        "The class label, which every classification answer needs",
+        "Crop in May: a Category question, one option",
+        "Crop in August: the same options for the second date",
+        "Also present: a Multi category question, several options ticked",
+        "Notes: a Text question"
+      ]
+    },
+    "annotate-map-controls": {
+      "alt": "The main map on the Annotate page with its header controls and the timeline",
+      "caption": "Where your imagery settings show up for annotators, in one possible layout: the main map's header and the timeline. A menu only appears when there's more than one choice.",
+      "callouts": [
+        "Source and visualization: the layer menu (I cycles sources, Shift+I visualizations)",
+        "Collection: one entry per collection (Shift+A and Shift+D step through them)",
+        "Slice: one entry per slice (A and D step through them)",
+        "Adjust visualization (K)",
+        "Timeline: the source's collections in date order"
+      ]
+    },
+    "annotate-layer-menu": {
+      "alt": "The open layer menu listing sources with their visualizations and the basemaps",
+      "caption": "The layer menu lists every source in the view with its visualizations, and the basemaps at the end.",
+      "callouts": [
+        "The source and visualization shown now",
+        "A source and the visualizations you set up for it",
+        "Basemaps, which replace the imagery on the main map"
+      ]
+    },
+    "annotate-viz-editor": {
+      "alt": "The Adjust visualization panel open over the main map",
+      "caption": "Adjust visualization changes the current visualization for one person. Admins can also save the change for everyone.",
+      "callouts": [
+        "Bands: RGB, Single band or Index",
+        "Color: brightness, contrast and saturation",
+        "Changes are kept in your browser and only you see them"
+      ]
+    }
+  }
+}

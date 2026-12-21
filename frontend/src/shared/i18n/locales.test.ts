@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resources } from './resources';
+import { guideContent, resources } from './resources';
 
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 
@@ -28,4 +28,8 @@ describe.each(Object.keys(resources.en))('the %s namespace', (ns) => {
       expect(esKeys).toEqual(expect.arrayContaining([`${key}_many`, `${key}_other`]));
     }
   });
+});
+
+it('has a Spanish translation for every English guide string', () => {
+  expect(keysOf(guideContent.es).sort()).toEqual(keysOf(guideContent.en).sort());
 });
