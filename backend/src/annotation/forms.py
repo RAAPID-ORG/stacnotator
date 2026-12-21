@@ -60,15 +60,19 @@ def _validate_timeline(field: TimelineFormField, raw: object) -> list[dict] | No
         raise FormValidationError(
             f"'{field.title}' expects a list of at most {MAX_TIMELINE_ENTRIES} entries"
         )
-    option_ids = {option.id for option in field.options}
+    single_date = {option.id: option.single_date for option in field.options}
     entries: set[tuple[str, str, int]] = set()
     for item in raw:
         if not isinstance(item, dict) or set(item) != {"start", "end", "option"}:
             raise FormValidationError(f"'{field.title}' entries expect {{start, end, option}}")
         option = item["option"]
-        if isinstance(option, bool) or not isinstance(option, int) or option not in option_ids:
+        if isinstance(option, bool) or not isinstance(option, int) or option not in single_date:
             raise FormValidationError(f"'{field.title}' has an unknown option: {option}")
-        entries.add((*_parse_date_range(item, field.title), option))
+        start, end = _parse_date_range(item, field.title)
+        if field.periods is None and (start == end) != single_date[option]:
+            shape = "a single date" if single_date[option] else "a period of more than one day"
+            raise FormValidationError(f"'{field.title}' option {option} takes {shape}")
+        entries.add((start, end, option))
     if field.period_spans is not None:
         _check_period_answers(field, field.period_spans, entries)
     return [

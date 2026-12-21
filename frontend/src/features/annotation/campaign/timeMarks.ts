@@ -19,6 +19,8 @@ export interface MarkKind {
   option: number | null;
   name: string;
   color: string;
+  /** Marked as one day; otherwise as a period of more than one. */
+  single: boolean;
 }
 
 /** One field's row beside the chart. */
@@ -63,17 +65,29 @@ function isMarkField(field: FormField): field is MarkField {
 export function markLanes(fields: FormField[]): Lane[] {
   return fields.filter(isMarkField).map((field): Lane => {
     if (field.type !== 'timeline') {
-      const kind = { field, option: null, name: field.title, color: FIELD_COLOR };
+      const single = field.type === 'date';
+      const kind = { field, option: null, name: field.title, color: FIELD_COLOR, single };
       return { field, kinds: [kind], periods: null };
     }
-    const kinds = field.options.map(({ id, name }, index) => ({
+    const kinds = field.options.map(({ id, name, single_date }, index) => ({
       field,
       option: id,
       name,
       color: OPTION_COLORS[index % OPTION_COLORS.length],
+      // A fixed period is always a period, whatever its answer.
+      single: !field.periods && !!single_date,
     }));
     return { field, kinds, periods: field.periods ?? null };
   });
+}
+
+export const isOneDay = (span: DaySpan): boolean => span.start === span.end;
+
+/** What these days can be marked as: a fixed period takes any of the lane's
+ *  kinds, one day only those marked as a date, more days only the periods. */
+export function kindsFor(lane: Lane, span: DaySpan): MarkKind[] {
+  if (lane.periods) return lane.kinds;
+  return lane.kinds.filter((kind) => kind.single === isOneDay(span));
 }
 
 /** The lane after (or before) the active one. Stepping off either end leaves

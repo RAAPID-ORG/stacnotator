@@ -467,9 +467,11 @@ function TimelineEntries({ lane, marks, values, onChange, disabled }: TimelineBo
   const [end, setEnd] = useState('');
   const adding = lane.kinds.find((kind) => kind.option === option);
 
+  const until = adding?.single ? start : end;
+  const complete = !!adding && !!start && (adding.single || end > start);
   const add = () => {
-    if (!adding || !start) return;
-    onChange(addMark(values, adding, start, end || start));
+    if (!adding || !complete) return;
+    onChange(addMark(values, adding, start, until));
     setStart('');
     setEnd('');
   };
@@ -520,24 +522,26 @@ function TimelineEntries({ lane, marks, values, onChange, disabled }: TimelineBo
         </select>
         <DateField
           size="sm"
-          className="min-w-0"
+          className={adding?.single ? 'col-span-2 min-w-0' : 'min-w-0'}
           value={start}
           aria-label={t('formFields.from')}
           onChange={(e) => setStart(e.target.value)}
           disabled={disabled}
         />
-        <DateField
-          size="sm"
-          className="min-w-0"
-          value={end}
-          aria-label={t('formFields.to')}
-          onChange={(e) => setEnd(e.target.value)}
-          disabled={disabled}
-        />
+        {!adding?.single && (
+          <DateField
+            size="sm"
+            className="min-w-0"
+            value={end}
+            aria-label={t('formFields.to')}
+            onChange={(e) => setEnd(e.target.value)}
+            disabled={disabled}
+          />
+        )}
         <button
           type="button"
           onClick={add}
-          disabled={disabled || !start}
+          disabled={disabled || !complete}
           aria-label={t('formFields.timelineAdd')}
           title={t('formFields.timelineAdd')}
           className="h-8 w-8 flex items-center justify-center rounded-md border border-neutral-300 text-neutral-600 hover:bg-neutral-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"

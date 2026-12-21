@@ -17,6 +17,8 @@ import {
   changeMark,
   dayTime,
   isoDay,
+  isOneDay,
+  kindsFor,
   laneMarks,
   markRows,
   nearestDay,
@@ -43,11 +45,12 @@ export interface Guide extends DaySpan {
   strong?: boolean;
 }
 
-const HINTS = {
-  date: 'timeLanes.hintDate',
-  daterange: 'timeLanes.hintRange',
-  timeline: 'timeLanes.hintPeriod',
-} as const;
+const laneHint = ({ kinds }: Lane) =>
+  kinds.every((kind) => kind.single)
+    ? 'timeLanes.hintDate'
+    : kinds.some((kind) => kind.single)
+      ? 'timeLanes.hintPeriod'
+      : 'timeLanes.hintRange';
 
 /** The height of one row of marks in a lane. */
 const ROW = 14;
@@ -93,11 +96,14 @@ function dragSpan(
 ): DaySpan {
   const dayAt = (time: number, edge: 'start' | 'end') =>
     snapTo?.(time)?.[edge] ?? isoDay(nearestDay(time));
-  // On a timeline a click places one date, whatever it snaps to, and only a
-  // drag spans a period. A date range is never one date: a click takes the
-  // days it snaps to.
-  const { type } = drag.lane.field;
-  const placesOneDate = type === 'date' || (type === 'timeline' && !drag.mark && !drag.moved);
+  // A click places one date where the lane takes dates, and otherwise the days
+  // it snaps to; a drag spans a period where the lane takes periods.
+  const { kinds } = drag.lane;
+  const placesOneDate = drag.mark
+    ? drag.mark.kind.single
+    : drag.moved
+      ? kinds.every((kind) => kind.single)
+      : kinds.some((kind) => kind.single);
   if (placesOneDate) {
     const day = drag.fixed ?? dayAt(drag.current, 'start');
     return { start: day, end: day };
@@ -250,12 +256,13 @@ export function TimeLanes({
     const span = dragSpan(drag, snapTo);
     const clicked = !mark && !drag.moved ? editableAt(axisX(e)) : null;
     setDrag(null);
-    if (lane.field.type === 'daterange' && span.start === span.end) return;
+    // A period is never left as one day, nor a date stretched into a period.
+    const fits = kindsFor(lane, span);
     if (clicked) choose(e, lane, clicked, activeMarks.find((m) => sameSpan(m, clicked)) ?? null);
-    else if (mark) onChange(changeMark(values, mark, span));
-    else if (lane.kinds.length === 1)
-      onChange(addMark(values, lane.kinds[0], span.start, span.end));
-    else choose(e, lane, span, null);
+    else if (mark) {
+      if (fits.includes(mark.kind)) onChange(changeMark(values, mark, span));
+    } else if (fits.length === 1) onChange(addMark(values, fits[0], span.start, span.end));
+    else if (fits.length > 1) choose(e, lane, span, null);
   };
 
   const pick = (kind: MarkKind) => {
@@ -468,7 +475,7 @@ export function TimeLanes({
             )}
             {active && !active.periods && activeMarks.length === 0 && !drag && !choice && (
               <span className="absolute bottom-0.5 left-1/2 max-w-full -translate-x-1/2 truncate rounded bg-white/85 px-1 text-[9px] text-neutral-500">
-                {t(HINTS[active.field.type])}
+                {t(laneHint(active))}
               </span>
             )}
           </div>
@@ -703,7 +710,7 @@ function OptionMenu({
       <div className="px-2.5 pb-1 text-[10px] tabular-nums text-neutral-500">
         {period ? periodLabel(period) : spanDates(choice.span)}
       </div>
-      {choice.lane.kinds.map((kind) => {
+      {kindsFor(choice.lane, choice.span).map((kind) => {
         const current = choice.mark?.kind === kind;
         return (
           <button

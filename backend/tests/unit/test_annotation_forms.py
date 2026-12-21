@@ -152,7 +152,10 @@ TIMELINE = _ADAPTER.validate_python(
             "title": "Phenology",
             "type": "timeline",
             "required": True,
-            "options": [{"id": 1, "name": "Green-up"}, {"id": 2, "name": "Harvest"}],
+            "options": [
+                {"id": 1, "name": "Green-up"},
+                {"id": 2, "name": "Harvest", "single_date": True},
+            ],
         }
     ]
 )
@@ -178,6 +181,9 @@ class TestTimeline:
             {"start": "2026-04-15", "end": "2026-03-01", "option": 1},
             {"start": "2026-03-01", "end": "2026-04-15"},
             {"start": "March", "end": "2026-04-15", "option": 1},
+            # Option 1 is a period, option 2 a single date.
+            {"start": "2026-03-01", "end": "2026-03-01", "option": 1},
+            {"start": "2026-03-01", "end": "2026-04-15", "option": 2},
             "2026-03-01",
         ],
     )

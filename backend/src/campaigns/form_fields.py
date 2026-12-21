@@ -71,13 +71,21 @@ class TimelinePeriod(BaseModel):
         return self
 
 
-class TimelineFormField(_OptionsFormField):
+class TimelineOption(FormFieldOption):
+    """What a mark on a timeline can be. An option is marked as a period unless
+    it is a `single_date`, which is marked as one day."""
+
+    single_date: bool = False
+
+
+class TimelineFormField(FormFieldBase):
     """Dates and periods along time, each given one of the options. Without
     `periods` the annotator marks them freely (green-up and harvest, the
     segments of a disturbance history); with `periods` the campaign fixes them
     and each takes one answer (the land cover of every year)."""
 
     type: Literal["timeline"]
+    options: list[TimelineOption] = Field(min_length=1, max_length=200)
     periods: list[TimelinePeriod] | None = Field(default=None, min_length=1, max_length=100)
 
     @property
@@ -85,6 +93,8 @@ class TimelineFormField(_OptionsFormField):
         if self.periods is None:
             return None
         return {(period.start, period.end) for period in self.periods}
+
+    _unique_options = field_validator("options")(_validate_unique_option_ids)
 
     @field_validator("periods")
     @classmethod

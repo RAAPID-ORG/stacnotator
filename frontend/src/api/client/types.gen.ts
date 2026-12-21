@@ -5158,17 +5158,38 @@ export type TimelineFormField = {
      */
     required?: boolean;
     /**
-     * Options
-     */
-    options: Array<FormFieldOption>;
-    /**
      * Type
      */
     type: 'timeline';
     /**
+     * Options
+     */
+    options: Array<TimelineOption>;
+    /**
      * Periods
      */
     periods?: Array<TimelinePeriod> | null;
+};
+
+/**
+ * TimelineOption
+ *
+ * What a mark on a timeline can be. An option is marked as a period unless
+ * it is a `single_date`, which is marked as one day.
+ */
+export type TimelineOption = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Single Date
+     */
+    single_date?: boolean;
 };
 
 /**

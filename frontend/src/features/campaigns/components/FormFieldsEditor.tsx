@@ -307,6 +307,26 @@ const CategoryOptionsConfig = ({
               maxLength={200}
             />
           </div>
+          {field.type === 'timeline' && !field.periods && (
+            <Select
+              size="sm"
+              className="w-32 shrink-0"
+              aria-label={t('formFields.optionShape', { name: option.name })}
+              disabled={answered && saved.some((o) => o.id === option.id)}
+              value={field.options.find((o) => o.id === option.id)?.single_date ? 'date' : 'period'}
+              onChange={(e) =>
+                onChange({
+                  ...field,
+                  options: field.options.map((o) =>
+                    o.id === option.id ? { ...o, single_date: e.target.value === 'date' } : o
+                  ),
+                })
+              }
+            >
+              <option value="period">{t('formFields.optionPeriod')}</option>
+              <option value="date">{t('formFields.optionDate')}</option>
+            </Select>
+          )}
           <button
             onClick={() => setOptions(field.options.filter((o) => o.id !== option.id))}
             disabled={answered && saved.some((o) => o.id === option.id)}

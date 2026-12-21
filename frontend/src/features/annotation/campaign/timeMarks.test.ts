@@ -4,6 +4,7 @@ import {
   addMark,
   answerPeriod,
   changeMark,
+  kindsFor,
   laneMarks,
   markRows,
   markLanes,
@@ -24,7 +25,7 @@ const FIELDS: FormField[] = [
     type: 'timeline',
     options: [
       { id: 1, name: 'Green-up' },
-      { id: 2, name: 'Peak' },
+      { id: 2, name: 'Peak', single_date: true },
     ],
   },
   {
@@ -100,6 +101,26 @@ describe('marking', () => {
   it('leaves nothing behind when the last mark is removed', () => {
     const values = addMark({}, phenology.kinds[0], '2024-03-01', '2024-05-01');
     expect(removeMark(values, laneMarks(phenology, values)[0])).toEqual({});
+  });
+});
+
+describe('kindsFor', () => {
+  const day = { start: '2020-06-01', end: '2020-06-01' };
+  const days = { start: '2020-06-01', end: '2020-07-01' };
+  const names = (kinds: { name: string }[]) => kinds.map((kind) => kind.name);
+
+  it('offers one day only the single-date options and more days only the periods', () => {
+    expect(names(kindsFor(phenology, day))).toEqual(['Peak']);
+    expect(names(kindsFor(phenology, days))).toEqual(['Green-up']);
+  });
+
+  it('never takes one day for a date range, nor a period for a date', () => {
+    expect(kindsFor(season, day)).toEqual([]);
+    expect(kindsFor(harvest, days)).toEqual([]);
+  });
+
+  it('offers a fixed period every option', () => {
+    expect(names(kindsFor(landCover, Y2020))).toEqual(['Forest', 'Cropland']);
   });
 });
 

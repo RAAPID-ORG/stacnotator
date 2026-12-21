@@ -12,7 +12,9 @@ const PHENOLOGY = {
   required: false,
   options: [
     { id: 1, name: 'Green-up' },
-    { id: 2, name: 'Peak' },
+    { id: 2, name: 'Peak', single_date: true },
+    { id: 3, name: 'Senescence' },
+    { id: 4, name: 'Flowering', single_date: true },
   ],
 };
 const H1 = { start: '2024-01-01', end: '2024-06-30', name: 'H1' };
@@ -125,6 +127,8 @@ test.describe('Answering dated questions over the time series', () => {
     await loadWithFields(page, [PHENOLOGY]);
     await lane(page, 'Phenology').click();
     await dragPlot(page, 0.7);
+    // Only the labels marked as a single date are on offer for one.
+    await expect(option(page, 'Green-up')).toHaveCount(0);
     await option(page, 'Peak').click();
 
     await page.locator('[data-label-id="1"]').first().click();
@@ -143,16 +147,18 @@ test.describe('Answering dated questions over the time series', () => {
 
     await lane(page, 'Phenology').click();
     await dragPlot(page, 0.2, 0.4);
+    // A period takes only the labels marked as periods.
+    await expect(option(page, 'Peak')).toHaveCount(0);
     await option(page, 'Green-up').click();
     await dragPlot(page, 0.6);
-    await option(page, 'Green-up').click();
+    await option(page, 'Peak').click();
     await dragPlot(page, 0.8);
     await page.keyboard.press('Escape');
 
     await expect(lane(page, 'Phenology').locator('[data-time-mark]')).toHaveCount(2);
     // A click on a mark edits it instead of placing another.
     await dragPlot(page, 0.6);
-    await option(page, 'Peak').click();
+    await option(page, 'Flowering').click();
     await expect(page.locator('[data-form-field-id="3"] [data-timeline-summary]')).toHaveText(
       '2 marked'
     );
@@ -161,7 +167,7 @@ test.describe('Answering dated questions over the time series', () => {
     const saved = page.waitForRequest(/\/annotate$/);
     await page.getByRole('button', { name: 'Submit', exact: true }).click();
     const timeline = (await saved).postDataJSON().form_values['3'];
-    expect(timeline.map((entry: { option: number }) => entry.option)).toEqual([1, 2]);
+    expect(timeline.map((entry: { option: number }) => entry.option)).toEqual([1, 4]);
     expect(timeline[0].start < timeline[0].end).toBe(true);
     expect(timeline[1].start).toBe(timeline[1].end);
   });
@@ -173,7 +179,7 @@ test.describe('Answering dated questions over the time series', () => {
     await dragPlot(page, 0.2, 0.6);
     await option(page, 'Green-up').click();
     await dragPlot(page, 0.4, 0.8);
-    await option(page, 'Peak').click();
+    await option(page, 'Senescence').click();
 
     const marks = lane(page, 'Phenology').locator('[data-time-mark]');
     const [first, second] = [await marks.nth(0).boundingBox(), await marks.nth(1).boundingBox()];
@@ -197,13 +203,13 @@ test.describe('Answering dated questions over the time series', () => {
     await page.mouse.move(x + 40, y, { steps: 4 });
     await page.mouse.up();
     await page.keyboard.up('Shift');
-    await option(page, 'Peak').click();
+    await option(page, 'Senescence').click();
 
     await page.locator('[data-label-id="1"]').first().click();
     const saved = page.waitForRequest(/\/annotate$/);
     await page.getByRole('button', { name: 'Submit', exact: true }).click();
-    const [greenUp, peak] = (await saved).postDataJSON().form_values['3'];
-    expect(peak.start).toBe(greenUp.end);
+    const [greenUp, senescence] = (await saved).postDataJSON().form_values['3'];
+    expect(senescence.start).toBe(greenUp.end);
   });
 
   test('a period lights up under the pointer, and picking its answer again clears it', async ({

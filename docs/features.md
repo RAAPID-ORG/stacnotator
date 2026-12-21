@@ -175,6 +175,7 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 
 - Optional per-campaign form fields configured at creation, answered per annotation alongside the label
 - Field types: category, multi category, number (int/float, optional min/max/step, slider rendering), short/long text, date, date range, timeline
+- Each option of a timeline is marked as a period, or as a single date when the form editor sets it so. On the time series a drag offers the period options and a click the single-date ones; the server rejects a period of one day and a single date spanning more. A date range field is never a single date
 - Each field has a title, optional description (shown on hover of a "?" icon), and a required flag
 - Required fields block submission while a label is selected; skipping stays ungated
 - Hotkeys: Tab/Shift+Tab cycle fields, number keys toggle options or focus the active input, Esc leaves the field
