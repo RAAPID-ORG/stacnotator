@@ -112,6 +112,22 @@ test.describe('Answering dated questions over the time series', () => {
     await expect(inputs.nth(1)).toHaveValue(SLICE_2024_06.end_date);
   });
 
+  test('a click marks one date even where a drag would snap to a whole slice', async ({
+    annotationPage: page,
+  }) => {
+    await loadWithFields(page, [PHENOLOGY]);
+    await lane(page, 'Phenology').click();
+    await dragPlot(page, 0.7);
+    await option(page, 'Peak').click();
+
+    await page.locator('[data-label-id="1"]').first().click();
+    const saved = page.waitForRequest(/\/annotate$/);
+    await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    expect((await saved).postDataJSON().form_values['3']).toEqual([
+      { start: SLICE_2024_06.start_date, end: SLICE_2024_06.start_date, option: 2 },
+    ]);
+  });
+
   test('timeline marks take an option, can change it, and are submitted with the task', async ({
     annotationPage: page,
   }) => {

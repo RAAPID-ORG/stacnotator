@@ -74,13 +74,15 @@ interface Choice {
 }
 
 function dragSpan(
-  drag: Pick<Drag, 'lane' | 'anchor' | 'current' | 'fixed'>,
+  drag: Pick<Drag, 'lane' | 'anchor' | 'current' | 'fixed' | 'moved' | 'mark'>,
   snapTo: SnapTo | undefined
 ): DaySpan {
   const dayAt = (time: number, edge: 'start' | 'end') =>
     snapTo?.(time)?.[edge] ?? isoDay(nearestDay(time));
-  if (drag.lane.field.type === 'date') {
-    const day = dayAt(drag.current, 'start');
+  // A click places one date, whatever it snaps to; only a drag spans a period.
+  const placesOneDate = drag.lane.field.type === 'date' || (!drag.mark && !drag.moved);
+  if (placesOneDate) {
+    const day = drag.fixed ?? dayAt(drag.current, 'start');
     return { start: day, end: day };
   }
   const forward = drag.current >= drag.anchor;
@@ -263,7 +265,17 @@ export function TimeLanes({
   const aim = joined
     ? { start: joined, end: joined }
     : active && aiming && pointerTime !== null && !underPointer && !active.periods
-      ? dragSpan({ lane: active, anchor: pointerTime, current: pointerTime, fixed: null }, snapTo)
+      ? dragSpan(
+          {
+            lane: active,
+            anchor: pointerTime,
+            current: pointerTime,
+            fixed: null,
+            moved: false,
+            mark: null,
+          },
+          snapTo
+        )
       : null;
   const dated = (span: DaySpan): Guide => ({
     ...span,
