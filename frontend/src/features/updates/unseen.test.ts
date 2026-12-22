@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { UpdateEntry } from './entries';
 import { latestDate, unseenUpdates } from './unseen';
 
-const entry = (date: string) => ({ key: 'whatsNew', date }) as UpdateEntry;
+const entry = (date: string) => ({ key: 'timeSeriesLabels', date }) as UpdateEntry;
 const entries = [entry('2026-03-01'), entry('2026-06-01'), entry('2026-01-01')];
 
 describe('unseenUpdates', () => {

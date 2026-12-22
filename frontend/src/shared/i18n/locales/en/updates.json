@@ -8,10 +8,35 @@
     "title": "What's new",
     "subtitle": "Changes to STACNotator, newest first."
   },
+  "alsoNew": "Also new",
   "entries": {
-    "whatsNew": {
-      "title": "Updates and announcements",
-      "body": "New features are now introduced here the first time you open STACNotator after a release, and stay listed under Help & guides.\n\nPlatform admins can also post announcements, such as planned maintenance. They appear as a banner at the top of every page until you close them."
+    "timeSeriesLabels": {
+      "title": "Label dates and periods on the time series",
+      "body": "You can now mark events and periods directly on the time series chart. Admins set this up in Campaign settings > Dated questions.",
+      "free": {
+        "title": "Mark your own dates and periods",
+        "caption": "For example, the stages of a crop season."
+      },
+      "fixed": {
+        "title": "Label fixed periods",
+        "caption": "For example, land cover for each year."
+      },
+      "spacing": {
+        "text": "Change the spacing between panels.",
+        "where": "Edit Layout > Hidden imagery panels > sliders icon"
+      },
+      "preload": {
+        "text": "Choose which hidden collections to preload, to save bandwidth for what your task needs.",
+        "where": "Edit Layout > Hidden imagery panels > Preload"
+      },
+      "explore": {
+        "text": "Explore opens where you left off.",
+        "where": "Automatic, in the same browser"
+      },
+      "recent": {
+        "text": "Home lists the last three campaigns you opened.",
+        "where": "Home, in the same browser"
+      }
     }
   }
 }

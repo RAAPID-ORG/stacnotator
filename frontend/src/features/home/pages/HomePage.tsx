@@ -5,6 +5,7 @@ import { useLayoutStore } from '~/shared/stores/layout.store';
 import { projectsPath } from '~/app/routes';
 import { IconPlay } from '~/shared/ui/Icons';
 import { FadeIn } from '~/shared/ui/motion';
+import { RecentCampaigns } from '../RecentCampaigns';
 
 export const HomePage = () => {
   const { t } = useTranslation();
@@ -42,6 +43,8 @@ export const HomePage = () => {
             {t('home.sourceOnGithub')}
           </a>
         </div>
+
+        <RecentCampaigns />
 
         <section className="mb-12">
           <h2 className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider mb-3">

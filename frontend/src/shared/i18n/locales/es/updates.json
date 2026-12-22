@@ -8,10 +8,35 @@
     "title": "Novedades",
     "subtitle": "Cambios en STACNotator, del más reciente al más antiguo."
   },
+  "alsoNew": "Otras novedades",
   "entries": {
-    "whatsNew": {
-      "title": "Novedades y anuncios",
-      "body": "Las funciones nuevas se presentan aquí la primera vez que abres STACNotator después de una versión, y quedan en Novedades, dentro de Ayuda y guías.\n\nLos administradores de la plataforma también pueden publicar anuncios, por ejemplo sobre un mantenimiento previsto. Aparecen como un aviso en la parte superior de cada página hasta que los cierras."
+    "timeSeriesLabels": {
+      "title": "Etiqueta fechas y periodos en la serie temporal",
+      "body": "Ahora puedes marcar eventos y periodos directamente en el gráfico de la serie temporal. Los administradores lo configuran en Configuración de la campaña > Preguntas con fecha.",
+      "free": {
+        "title": "Marca tus propias fechas y periodos",
+        "caption": "Por ejemplo, las etapas de una temporada de cultivo."
+      },
+      "fixed": {
+        "title": "Etiqueta periodos fijos",
+        "caption": "Por ejemplo, la cobertura del suelo de cada año."
+      },
+      "spacing": {
+        "text": "Cambia el espacio entre los paneles.",
+        "where": "Editar diseño > Paneles de imágenes ocultos > icono de controles deslizantes"
+      },
+      "preload": {
+        "text": "Elige qué colecciones ocultas se precargan, para reservar el ancho de banda a lo que necesita tu tarea.",
+        "where": "Editar diseño > Paneles de imágenes ocultos > Precargar"
+      },
+      "explore": {
+        "text": "Explorar se abre donde lo dejaste.",
+        "where": "Automático, en el mismo navegador"
+      },
+      "recent": {
+        "text": "Inicio muestra las tres últimas campañas que abriste.",
+        "where": "Inicio, en el mismo navegador"
+      }
     }
   }
 }

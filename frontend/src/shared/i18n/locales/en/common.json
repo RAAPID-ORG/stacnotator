@@ -136,6 +136,7 @@
     "intro": "STACNotator is a free and opensource collaborative annotation platform for satellite and aerial imagery. It is compatible with the STAC standard for geospatial data and allows visualizing and labelling features in a team. STACNotator is designed around temporal imagery, providing functionality to easily navigate through time.",
     "browseProjects": "Browse projects",
     "sourceOnGithub": "Source on GitHub",
+    "recentCampaigns": "Recent campaigns",
     "tutorial": "Tutorial",
     "gettingStarted": "Getting started",
     "videoComingSoon": "Video tutorial coming soon",
