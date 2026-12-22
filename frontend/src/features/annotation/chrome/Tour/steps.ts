@@ -8,6 +8,8 @@ export interface TourConfig {
   /** The campaign asks extra questions per annotation, so the tour has to
    *  explain when they appear and what happens if they go unanswered. */
   hasFormFields: boolean;
+  /** The form asks for dates, which are answered on the time series. */
+  hasDatedFields?: boolean;
 }
 
 const toolbar = { kind: 'anchor', name: 'toolbar' } as const;
@@ -233,7 +235,13 @@ const cheat = (
     | 'cycleFormFields'
 ) => t(`tour.cheatSheet.${key}`);
 
-function taskModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourStep[] {
+/** How the chart itself is used, the same in both modes. */
+const chartUse = (hasDatedFields = false): string[] => [
+  t('tour.timeseriesNavigate'),
+  ...(hasDatedFields ? [t('tour.timeseriesMarking')] : []),
+];
+
+function taskModeSteps({ hasTimeseries, hasFormFields, hasDatedFields }: TourConfig): TourStep[] {
   return [
     {
       id: 'welcome',
@@ -306,7 +314,10 @@ function taskModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourStep[]
             id: 'timeseries',
             target: [timeseries, mainMap, mapControls],
             title: t('tour.timeseriesTitle'),
-            body: t('tour.tasks.timeseries', { returnObjects: true }),
+            body: [
+              ...t('tour.tasks.timeseries', { returnObjects: true }),
+              ...chartUse(hasDatedFields),
+            ],
             placement: 'left' as const,
           },
         ]
@@ -399,7 +410,11 @@ function taskModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourStep[]
   ];
 }
 
-function exploreModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourStep[] {
+function exploreModeSteps({
+  hasTimeseries,
+  hasFormFields,
+  hasDatedFields,
+}: TourConfig): TourStep[] {
   const toolKeys = hasTimeseries ? ['p', 'r', 'e', 't'] : ['p', 'r', 'e'];
 
   return [
@@ -510,7 +525,10 @@ function exploreModeSteps({ hasTimeseries, hasFormFields }: TourConfig): TourSte
             target: [timeseries, mainMap],
             title: t('tour.timeseriesTitle'),
             effect: 'seed-probe' as const,
-            body: t('tour.explore.timeseries', { returnObjects: true }),
+            body: [
+              ...t('tour.explore.timeseries', { returnObjects: true }),
+              ...chartUse(hasDatedFields),
+            ],
             placement: 'left' as const,
           },
         ]

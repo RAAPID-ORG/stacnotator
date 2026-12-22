@@ -5,7 +5,8 @@ import type { ImageryCatalog } from '../../campaign/imagery';
 import { collectionsInView, windowsShown } from '../../campaign/imagery';
 import { IconSliders } from '~/shared/ui/Icons';
 import { useLayoutStore } from '../../stores/layout';
-import { toGridLayout } from '../grid';
+import { MAX_SPACING, toGridLayout } from '../grid';
+import { usePrefsStore } from '../../stores/prefs';
 import { HiddenTray, type HiddenTrayItem } from './HiddenTray';
 import { ViewAdmin } from './ViewAdmin';
 
@@ -35,6 +36,8 @@ function HiddenPanelsHeader({ count, shown }: { count: number; shown: number[] }
   const hasVisibleWindows = shown.length > 0;
   const newWindowSize = useLayoutStore((s) => s.newWindowSize);
   const setNewWindowSize = useLayoutStore((s) => s.setNewWindowSize);
+  const spacing = usePrefsStore((s) => s.panelSpacing);
+  const setSpacing = usePrefsStore((s) => s.setPanelSpacing);
   const [sizeOpen, setSizeOpen] = useState(false);
 
   return (
@@ -111,6 +114,22 @@ function HiddenPanelsHeader({ count, shown }: { count: number; shown: number[] }
               {newWindowSize.rows}
             </span>
           </label>
+          <label className="flex items-center gap-2 text-[11px] text-neutral-500">
+            <span className="w-12 shrink-0">{t('tray.spacing')}</span>
+            <input
+              type="range"
+              min={0}
+              max={MAX_SPACING}
+              step={1}
+              value={spacing}
+              onChange={(e) => setSpacing(Number(e.target.value))}
+              className="h-1.5 flex-1 cursor-pointer accent-brand-600"
+              aria-label={t('tray.spacingLabel')}
+            />
+            <span className="w-4 text-right font-medium tabular-nums text-neutral-700">
+              {spacing}
+            </span>
+          </label>
         </div>
       )}
     </div>
@@ -127,6 +146,8 @@ export function TrayContent({
   const { t } = useTranslation('annotation');
   const currentLayout = useLayoutStore((s) => s.currentLayout);
   const showWindow = useLayoutStore((s) => s.showWindow);
+  const preloadSkipped = usePrefsStore((s) => s.preloadSkipped);
+  const setPreloadSkipped = usePrefsStore((s) => s.setPreloadSkipped);
 
   const inView = view ? collectionsInView(catalog, view) : [];
   const hiddenCollections = inView.filter((c) => currentLayout.hidden.includes(c.id));
@@ -137,6 +158,22 @@ export function TrayContent({
     const source = sourceId != null ? catalog.sources.get(sourceId) : undefined;
     return {
       id: String(collection.id),
+      trailing: (
+        <label
+          className="flex shrink-0 cursor-pointer items-center gap-1 text-[10px] text-neutral-500"
+          title={t('tray.preloadHint')}
+        >
+          <input
+            type="checkbox"
+            checked={!preloadSkipped.includes(collection.id)}
+            onChange={(e) => setPreloadSkipped(collection.id, !e.target.checked)}
+            aria-label={t('tray.preloadLabel', { name: collection.name })}
+            className="h-3 w-3 cursor-pointer accent-brand-600"
+            data-testid={`preload-hidden-${collection.id}`}
+          />
+          {t('tray.preload')}
+        </label>
+      ),
       content: (
         <div
           className="flex min-w-0 items-baseline gap-2"

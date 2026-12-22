@@ -34,7 +34,13 @@ describe('EditDetails while a reshape is pending', () => {
     );
     useWorkStore.setState({
       tool: 'edit',
-      edit: { annotation: makeAnnotation({ id: 7 }), geometry: SAVED, pending: null, busy: false },
+      edit: {
+        formValues: {},
+        annotation: makeAnnotation({ id: 7 }),
+        geometry: SAVED,
+        pending: null,
+        busy: false,
+      },
       selection: [7],
     } as never);
   });
@@ -73,6 +79,7 @@ describe('EditDetails label', () => {
     useWorkStore.setState({
       tool: 'edit',
       edit: {
+        formValues: {},
         annotation: makeAnnotation({ id: 7, label_id: TREE.id }),
         geometry: SAVED,
         pending: null,
@@ -103,6 +110,7 @@ describe('EditDetails label', () => {
       useWorkStore.setState({
         tool: 'edit',
         edit: {
+          formValues: {},
           annotation: makeAnnotation({ id: 7, comment: 'Original comment' }),
           geometry: SAVED,
           pending: null,
@@ -154,6 +162,7 @@ describe('EditDetails label', () => {
       useWorkStore.setState({
         tool: 'edit',
         edit: {
+          formValues: {},
           annotation: makeAnnotation({ id: 7 }),
           geometry: SAVED,
           pending: null,
@@ -181,6 +190,7 @@ describe('EditDetails label', () => {
     it("shows comments without allowing changes to another annotator's read-only shape", () => {
       useWorkStore.setState({
         edit: {
+          formValues: {},
           annotation: makeAnnotation({
             id: 7,
             created_by_user_id: 'another-user',

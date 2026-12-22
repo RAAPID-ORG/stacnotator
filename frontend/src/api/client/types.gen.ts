@@ -345,7 +345,7 @@ export type AnnotationCreate = {
      * Form Values
      */
     form_values?: {
-        [key: string]: number | number | string | Array<number> | DateRangeValue;
+        [key: string]: number | number | string | Array<number> | DateRangeValue | Array<TimelineEntry>;
     } | null;
     /**
      * Label Id
@@ -503,7 +503,7 @@ export type AnnotationFromTaskOut = {
      * Form Values
      */
     form_values?: {
-        [key: string]: number | number | string | Array<number> | DateRangeValue;
+        [key: string]: number | number | string | Array<number> | DateRangeValue | Array<TimelineEntry>;
     } | null;
     /**
      * Active Seconds
@@ -612,7 +612,7 @@ export type AnnotationListItemOut = {
      * Form Values
      */
     form_values?: {
-        [key: string]: number | number | string | Array<number> | DateRangeValue;
+        [key: string]: number | number | string | Array<number> | DateRangeValue | Array<TimelineEntry>;
     } | null;
 };
 
@@ -696,7 +696,7 @@ export type AnnotationOut = {
      * Form Values
      */
     form_values?: {
-        [key: string]: number | number | string | Array<number> | DateRangeValue;
+        [key: string]: number | number | string | Array<number> | DateRangeValue | Array<TimelineEntry>;
     } | null;
     /**
      * Active Seconds
@@ -759,7 +759,7 @@ export type AnnotationUpdate = {
      * Form Values
      */
     form_values?: {
-        [key: string]: number | number | string | Array<number> | DateRangeValue;
+        [key: string]: number | number | string | Array<number> | DateRangeValue | Array<TimelineEntry>;
     } | null;
     /**
      * Label Id
@@ -1620,6 +1620,8 @@ export type CampaignSettingsCreate = {
     form_fields?: Array<({
         type: 'category' | 'multicategory';
     } & CategoryFormField) | ({
+        type: 'timeline';
+    } & TimelineFormField) | ({
         type: 'number';
     } & NumberFormField) | ({
         type: 'text';
@@ -1691,6 +1693,8 @@ export type CampaignSettingsOut = {
     form_fields: Array<({
         type: 'category' | 'multicategory';
     } & CategoryFormField) | ({
+        type: 'timeline';
+    } & TimelineFormField) | ({
         type: 'number';
     } & NumberFormField) | ({
         type: 'text';
@@ -1851,6 +1855,8 @@ export type CampaignUpdate = {
     form_fields?: Array<({
         type: 'category' | 'multicategory';
     } & CategoryFormField) | ({
+        type: 'timeline';
+    } & TimelineFormField) | ({
         type: 'number';
     } & NumberFormField) | ({
         type: 'text';
@@ -1867,6 +1873,8 @@ export type CampaignUpdate = {
     expected_form_fields?: Array<({
         type: 'category' | 'multicategory';
     } & CategoryFormField) | ({
+        type: 'timeline';
+    } & TimelineFormField) | ({
         type: 'number';
     } & NumberFormField) | ({
         type: 'text';
@@ -2050,13 +2058,13 @@ export type CategoryFormField = {
      */
     required?: boolean;
     /**
-     * Type
-     */
-    type: 'category' | 'multicategory';
-    /**
      * Options
      */
     options: Array<FormFieldOption>;
+    /**
+     * Type
+     */
+    type: 'category' | 'multicategory';
 };
 
 /**
@@ -4641,7 +4649,7 @@ export type TaskAnswerCreate = {
      * Form Values
      */
     form_values?: {
-        [key: string]: number | number | string | Array<number> | DateRangeValue;
+        [key: string]: number | number | string | Array<number> | DateRangeValue | Array<TimelineEntry>;
     } | null;
     /**
      * Expected Updated At
@@ -5156,6 +5164,104 @@ export type TilerOption = {
      * Allows Ingest
      */
     allows_ingest?: boolean;
+};
+
+/**
+ * TimelineEntry
+ *
+ * One marked date (start == end) or period of a timeline field.
+ */
+export type TimelineEntry = {
+    /**
+     * Start
+     */
+    start: string;
+    /**
+     * End
+     */
+    end: string;
+    /**
+     * Option
+     */
+    option: number;
+};
+
+/**
+ * TimelineFormField
+ *
+ * Dates and periods along time, each given one of the options. Without
+ * `periods` the annotator marks them freely (green-up and harvest, the
+ * segments of a disturbance history); with `periods` the campaign fixes them
+ * and each takes one answer (the land cover of every year).
+ */
+export type TimelineFormField = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Required
+     */
+    required?: boolean;
+    /**
+     * Type
+     */
+    type: 'timeline';
+    /**
+     * Options
+     */
+    options: Array<TimelineOption>;
+    /**
+     * Periods
+     */
+    periods?: Array<TimelinePeriod> | null;
+};
+
+/**
+ * TimelineOption
+ *
+ * What a mark on a timeline can be. An option is marked as a period unless
+ * it is a `single_date`, which is marked as one day.
+ */
+export type TimelineOption = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Single Date
+     */
+    single_date?: boolean;
+};
+
+/**
+ * TimelinePeriod
+ */
+export type TimelinePeriod = {
+    /**
+     * Start
+     */
+    start: string;
+    /**
+     * End
+     */
+    end: string;
+    /**
+     * Name
+     */
+    name?: string | null;
 };
 
 /**

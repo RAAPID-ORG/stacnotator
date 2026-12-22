@@ -337,8 +337,17 @@ def _check_form_field_changes(
         )
         old_option_ids = {option.id for option in getattr(old, "options", [])}
         new_option_ids = {option.id for option in getattr(field, "options", [])}
-        if shape_changed or old_option_ids - new_option_ids:
-            reshaped.append((field, "type" if shape_changed else "options"))
+        old_periods = getattr(old, "period_spans", None)
+        new_periods = getattr(field, "period_spans", None)
+        periods_changed = (old_periods is None) != (new_periods is None) or bool(
+            old_periods and new_periods and old_periods - new_periods
+        )
+        if shape_changed:
+            reshaped.append((field, "type"))
+        elif old_option_ids - new_option_ids:
+            reshaped.append((field, "options"))
+        elif periods_changed:
+            reshaped.append((field, "periods"))
 
     answered = _answered_form_field_keys(db, campaign.id) if (reshaped or removed) else set()
     if removed & answered:

@@ -1,4 +1,4 @@
-import { isDateRangeValue } from '~/shared/utils/formValues';
+import { isDateRangeValue, isTimelineValue } from '~/shared/utils/formValues';
 import type {
   AnnotationCreate,
   AnnotationOut,
@@ -92,9 +92,14 @@ export function setFieldValue(
   return next;
 }
 
+/** A multicategory answer, as opposed to the other list a form holds: a timeline's entries. */
+export function isOptionIds(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'number');
+}
+
 export function toggleMultiOption(values: FormValues, field: FormField, optionId: number) {
   const current = values[String(field.id)];
-  const selected = Array.isArray(current) ? current : [];
+  const selected = isOptionIds(current) ? current : [];
   const next = selected.includes(optionId)
     ? selected.filter((id) => id !== optionId)
     : [...selected, optionId].sort((a, b) => a - b);
@@ -108,13 +113,27 @@ export function applyCategoryOption(values: FormValues, field: FormField, option
   return setFieldValue(values, field.id, current === optionId ? null : optionId);
 }
 
+/** A timeline with fixed periods is answered once every period is. */
+function isAnswered(field: FormField, value: FormValue | null): boolean {
+  if (field.type === 'timeline' && field.periods) {
+    return isTimelineValue(value) && value.length === field.periods.length;
+  }
+  return !isEmptyValue(value);
+}
+
 export function missingRequiredFields(fields: FormField[], values: FormValues): FormField[] {
-  return fields.filter((f) => f.required && isEmptyValue(values[String(f.id)] ?? null));
+  return fields.filter((f) => f.required && !isAnswered(f, values[String(f.id)] ?? null));
 }
 
 export { isDateRangeValue };
 
 function valueEqual(a: FormValue, b: FormValue): boolean {
+  if (isTimelineValue(a) && isTimelineValue(b)) {
+    return (
+      a.length === b.length &&
+      a.every((entry, i) => valueEqual(entry, b[i]) && entry.option === b[i].option)
+    );
+  }
   if (Array.isArray(a) || Array.isArray(b)) {
     // multicategory ids are kept sorted, so position compares.
     return (

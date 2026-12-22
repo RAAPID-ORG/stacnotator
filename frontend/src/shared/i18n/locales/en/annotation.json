@@ -67,7 +67,10 @@
     "recenter": "Recenter map on the task (tasks) / fit to all annotations (explore)",
     "switchSaveFailed": "Could not save the open annotation - it is still here, retry before switching.",
     "previousAnnotation": "Previous annotation",
-    "nextAnnotation": "Next annotation"
+    "nextAnnotation": "Next annotation",
+    "stopMarking": "Stop answering on the time series",
+    "nextLane": "Answer the next dated question on the time series",
+    "previousLane": "Answer the previous dated question on the time series"
   },
   "page": {
     "breadcrumb": "Annotate",
@@ -400,6 +403,8 @@
     },
     "mainMapTitle": "Main Map",
     "timeseriesTitle": "Time Series Chart",
+    "timeseriesNavigate": "On the chart itself, click a date to show its imagery, drag to pan and Ctrl+scroll to zoom.",
+    "timeseriesMarking": "This campaign asks for dates. Each of those questions has a lane under the chart: select one, then hold Shift and click a date or drag a period on the chart to answer it. Shift+click a mark to change or remove it.",
     "minimapTitle": "Minimap",
     "controlsTitle": "Annotation Controls",
     "completeTitle": "Tour Complete",
@@ -655,13 +660,18 @@
   },
   "tray": {
     "hiddenPanels": "Hidden imagery panels ({{count}})",
-    "newSize": "Size new panels are added at",
+    "newSize": "Size of new panels, and spacing",
     "hideAll": "Hide all",
     "restoreHint": "Click a collection to add it back to the screen.",
+    "preload": "Preload",
+    "preloadLabel": "Preload {{name}} for upcoming tasks",
+    "preloadHint": "Load this imagery ahead for upcoming tasks while its panel is hidden. Remembered in this browser.",
     "perRow": "Per row",
     "perRowLabel": "Panels per row",
     "height": "Height",
     "heightLabel": "Panel height",
+    "spacing": "Spacing",
+    "spacingLabel": "Spacing between panels in pixels",
     "setup": {
       "title": "Setting up the workspace",
       "body": "Drag and resize panels into your team's starting arrangement, then select <strong>Save layout</strong> at the bottom of this panel to show imagery. Everyone can rearrange their own copy later through Edit Layout.",
@@ -732,6 +742,14 @@
     "hideForNowTip": "Hide for now - your screen split stays saved"
   },
   "formFields": {
+    "timelineHint": "Answered in its lane below the time series.",
+    "timelineNone": "Nothing marked",
+    "timelineMarked_one": "{{count}} marked",
+    "timelineMarked_other": "{{count}} marked",
+    "timelineAnswered": "{{done}} of {{total}} periods answered",
+    "timelineUnanswered": "Not answered",
+    "timelineAdd": "Add to the timeline",
+    "timelineRemove": "Remove {{name}}",
     "from": "From",
     "to": "To",
     "invalidNumber": "Check the number in {{field}}.",

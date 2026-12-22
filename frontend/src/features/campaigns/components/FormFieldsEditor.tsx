@@ -1,16 +1,26 @@
 import { useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FormFieldOption } from '~/api/client';
-import { MAX_FIELDS, MAX_OPTIONS, type FormField } from '~/features/campaigns/utils/formFields';
-import { Input, Select, Switch } from '~/shared/ui/forms';
+import type { FormFieldOption, TimelinePeriod } from '~/api/client';
+import {
+  MAX_FIELDS,
+  MAX_OPTIONS,
+  MAX_PERIODS,
+  nextPeriod,
+  type FormField,
+} from '~/features/campaigns/utils/formFields';
+import { DateField, Input, Select, Switch } from '~/shared/ui/forms';
 
-const FIELD_TYPES = ['category', 'multicategory', 'number', 'text', 'date', 'daterange'] as const;
+/** The form's questions come in two kinds, set up apart: those answered in the
+ *  controls, and those answered with dates, which also get a lane on the time
+ *  series. A field keeps to its kind; its type changes within it. */
+const PLAIN_TYPES = ['category', 'multicategory', 'number', 'text'] as const;
+const DATED_TYPES = ['timeline', 'date', 'daterange'] as const;
 
-type FieldType = (typeof FIELD_TYPES)[number];
+type FieldType = (typeof PLAIN_TYPES)[number] | (typeof DATED_TYPES)[number];
+type FieldTypes = readonly FieldType[];
 
-function isFieldType(value: string): value is FieldType {
-  return FIELD_TYPES.some((type) => type === value);
-}
+const typesOf = (type: FieldType): FieldTypes =>
+  DATED_TYPES.some((dated) => dated === type) ? DATED_TYPES : PLAIN_TYPES;
 
 type FieldBase = Pick<FormField, 'id' | 'title' | 'description' | 'required'>;
 
@@ -19,6 +29,8 @@ function makeField(type: FieldType, base: FieldBase): FormField {
     case 'category':
     case 'multicategory':
       return { ...base, type, options: [{ id: 1, name: '' }] };
+    case 'timeline':
+      return { ...base, type, options: [{ id: 1, name: '' }], periods: null };
     case 'number':
       return {
         ...base,
@@ -61,15 +73,18 @@ export const FormFieldsEditor = ({
   const { t } = useTranslation('campaigns');
   const titleRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
-  const addField = useCallback(() => {
-    const id = nextDefinitionId([...saved, ...value]);
-    const field = makeField('category', { id, title: '', required: false });
-    onChange([...value, field]);
+  const addField = useCallback(
+    (type: FieldType) => {
+      const id = nextDefinitionId([...saved, ...value]);
+      const field = makeField(type, { id, title: '', required: false });
+      onChange([...value, field]);
 
-    requestAnimationFrame(() => {
-      titleRefs.current.get(id)?.focus();
-    });
-  }, [value, saved, onChange]);
+      requestAnimationFrame(() => {
+        titleRefs.current.get(id)?.focus();
+      });
+    },
+    [value, saved, onChange]
+  );
 
   const replaceField = (next: FormField) => {
     onChange(value.map((f) => (f.id === next.id ? next : f)));
@@ -79,38 +94,52 @@ export const FormFieldsEditor = ({
     onChange(value.filter((f) => f.id !== id));
   };
 
-  return (
+  const group = (types: FieldTypes, addLabel: string) => (
     <div className="space-y-3">
-      {value.map((field) => (
-        <FieldRow
-          key={field.id}
-          field={field}
-          saved={saved.find((f) => f.id === field.id)}
-          answered={answeredFieldIds.includes(field.id)}
-          onChange={replaceField}
-          onRemove={() => removeField(field.id)}
-          titleInputRef={(el) => {
-            if (el) titleRefs.current.set(field.id, el);
-            else titleRefs.current.delete(field.id);
-          }}
-        />
-      ))}
+      {value
+        .filter((field) => typesOf(field.type) === types)
+        .map((field) => (
+          <FieldRow
+            key={field.id}
+            field={field}
+            saved={saved.find((f) => f.id === field.id)}
+            answered={answeredFieldIds.includes(field.id)}
+            onChange={replaceField}
+            onRemove={() => removeField(field.id)}
+            titleInputRef={(el) => {
+              if (el) titleRefs.current.set(field.id, el);
+              else titleRefs.current.delete(field.id);
+            }}
+          />
+        ))}
+      <button
+        onClick={() => addField(types[0])}
+        disabled={value.length >= MAX_FIELDS}
+        className="text-sm text-brand-700 hover:text-brand-900 underline underline-offset-4 decoration-brand-300 hover:decoration-brand-700 transition-colors cursor-pointer disabled:text-neutral-400 disabled:no-underline disabled:cursor-not-allowed"
+        type="button"
+      >
+        {addLabel}
+      </button>
+    </div>
+  );
 
-      <div className="space-y-1">
-        <button
-          onClick={addField}
-          disabled={value.length >= MAX_FIELDS}
-          className="text-sm text-brand-700 hover:text-brand-900 underline underline-offset-4 decoration-brand-300 hover:decoration-brand-700 transition-colors cursor-pointer disabled:text-neutral-400 disabled:no-underline disabled:cursor-not-allowed"
-          type="button"
-        >
-          {t('formFields.addField')}
-        </button>
-        {value.length >= MAX_FIELDS && (
-          <p className="text-xs text-neutral-400 italic">
-            {t('formFields.maxFields', { max: MAX_FIELDS })}
-          </p>
-        )}
-      </div>
+  return (
+    <div className="space-y-5">
+      {group(PLAIN_TYPES, t('formFields.addField'))}
+      <section data-dated-fields className="space-y-3 border-t border-neutral-200 pt-4">
+        <div>
+          <h3 className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
+            {t('formFields.dated.title')}
+          </h3>
+          <p className="section-description">{t('formFields.dated.description')}</p>
+        </div>
+        {group(DATED_TYPES, t('formFields.dated.add'))}
+      </section>
+      {value.length >= MAX_FIELDS && (
+        <p className="text-xs text-neutral-400 italic">
+          {t('formFields.maxFields', { max: MAX_FIELDS })}
+        </p>
+      )}
     </div>
   );
 };
@@ -131,6 +160,7 @@ const FieldRow = ({
   titleInputRef: (el: HTMLInputElement | null) => void;
 }) => {
   const { t } = useTranslation('campaigns');
+  const types = typesOf(field.type);
   const changeType = (type: FieldType) => {
     if (field.type === type) return;
     onChange(
@@ -165,11 +195,11 @@ const FieldRow = ({
                 value={field.type}
                 disabled={answered}
                 onChange={(e) => {
-                  const next = e.target.value;
-                  if (isFieldType(next)) changeType(next);
+                  const next = types.find((type) => type === e.target.value);
+                  if (next) changeType(next);
                 }}
               >
-                {FIELD_TYPES.map((type) => (
+                {types.map((type) => (
                   <option key={type} value={type}>
                     {t(`formFields.types.${type}`)}
                   </option>
@@ -192,10 +222,21 @@ const FieldRow = ({
             label={t('formFields.required')}
           />
 
-          {(field.type === 'category' || field.type === 'multicategory') && (
+          {field.type === 'timeline' && (
+            <p className="text-xs text-neutral-500">{t('formFields.timelineHelp')}</p>
+          )}
+          {'options' in field && (
             <CategoryOptionsConfig
               field={field}
               saved={saved && 'options' in saved ? saved.options : []}
+              answered={answered}
+              onChange={onChange}
+            />
+          )}
+          {field.type === 'timeline' && (
+            <TimelinePeriodsConfig
+              field={field}
+              saved={saved?.type === 'timeline' ? (saved.periods ?? []) : []}
               answered={answered}
               onChange={onChange}
             />
@@ -224,7 +265,7 @@ const CategoryOptionsConfig = ({
   answered,
   onChange,
 }: {
-  field: Extract<FormField, { type: 'category' | 'multicategory' }>;
+  field: Extract<FormField, { options: FormFieldOption[] }>;
   saved: FormFieldOption[];
   answered: boolean;
   onChange: (next: FormField) => void;
@@ -266,6 +307,29 @@ const CategoryOptionsConfig = ({
               maxLength={200}
             />
           </div>
+          {field.type === 'timeline' && !field.periods && (
+            <div className="w-28 shrink-0">
+              <Select
+                size="sm"
+                aria-label={t('formFields.optionShape', { name: option.name })}
+                disabled={answered && saved.some((o) => o.id === option.id)}
+                value={
+                  field.options.find((o) => o.id === option.id)?.single_date ? 'date' : 'period'
+                }
+                onChange={(e) =>
+                  onChange({
+                    ...field,
+                    options: field.options.map((o) =>
+                      o.id === option.id ? { ...o, single_date: e.target.value === 'date' } : o
+                    ),
+                  })
+                }
+              >
+                <option value="period">{t('formFields.optionPeriod')}</option>
+                <option value="date">{t('formFields.optionDate')}</option>
+              </Select>
+            </div>
+          )}
           <button
             onClick={() => setOptions(field.options.filter((o) => o.id !== option.id))}
             disabled={answered && saved.some((o) => o.id === option.id)}
@@ -293,6 +357,93 @@ const CategoryOptionsConfig = ({
           </p>
         )}
       </div>
+    </div>
+  );
+};
+
+const samePeriod = (a: TimelinePeriod, b: TimelinePeriod) => a.start === b.start && a.end === b.end;
+
+/** Whether the annotator places a timeline's marks or answers once for each of
+ *  the periods listed here. Answers are stored against a period's dates, so
+ *  once a field is answered its saved periods stay as they are. */
+const TimelinePeriodsConfig = ({
+  field,
+  saved,
+  answered,
+  onChange,
+}: {
+  field: Extract<FormField, { type: 'timeline' }>;
+  saved: TimelinePeriod[];
+  answered: boolean;
+  onChange: (next: FormField) => void;
+}) => {
+  const { t } = useTranslation('campaigns');
+  const periods = field.periods ?? null;
+  const setPeriods = (next: TimelinePeriod[] | null) => onChange({ ...field, periods: next });
+  const patch = (index: number, change: Partial<TimelinePeriod>) =>
+    setPeriods((periods ?? []).map((p, i) => (i === index ? { ...p, ...change } : p)));
+
+  return (
+    <div className="space-y-2">
+      <Switch
+        checked={periods !== null}
+        disabled={answered}
+        onChange={(checked) => setPeriods(checked ? [nextPeriod(undefined)] : null)}
+        label={t('formFields.fixedPeriods')}
+      />
+      {periods && (
+        <div className="pl-4 space-y-1.5 border-l-2 border-neutral-100">
+          <p className="text-xs text-neutral-500">{t('formFields.fixedPeriodsHelp')}</p>
+          {periods.map((period, index) => {
+            const locked = answered && saved.some((p) => samePeriod(p, period));
+            return (
+              <div key={index} className="flex gap-2 items-center">
+                <DateField
+                  size="sm"
+                  value={period.start}
+                  disabled={locked}
+                  aria-label={t('formFields.periodStart')}
+                  onChange={(e) => patch(index, { start: e.target.value })}
+                />
+                <DateField
+                  size="sm"
+                  value={period.end}
+                  disabled={locked}
+                  aria-label={t('formFields.periodEnd')}
+                  onChange={(e) => patch(index, { end: e.target.value })}
+                />
+                <div className="flex-1">
+                  <Input
+                    type="text"
+                    size="sm"
+                    value={period.name ?? ''}
+                    placeholder={t('formFields.periodName')}
+                    onChange={(e) => patch(index, { name: e.target.value || null })}
+                    maxLength={60}
+                  />
+                </div>
+                <button
+                  onClick={() => setPeriods(periods.filter((_, i) => i !== index))}
+                  disabled={locked || periods.length === 1}
+                  className="text-sm text-neutral-400 hover:text-red-600 transition-colors px-1"
+                  type="button"
+                  aria-label={t('formFields.removePeriod')}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+          <button
+            onClick={() => setPeriods([...periods, nextPeriod(periods[periods.length - 1])])}
+            disabled={periods.length >= MAX_PERIODS}
+            className="text-xs text-brand-700 hover:text-brand-900 underline underline-offset-4 decoration-brand-300 hover:decoration-brand-700 transition-colors cursor-pointer disabled:text-neutral-400 disabled:no-underline disabled:cursor-not-allowed"
+            type="button"
+          >
+            {t('formFields.addPeriod')}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

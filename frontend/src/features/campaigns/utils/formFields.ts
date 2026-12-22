@@ -1,4 +1,4 @@
-import type { CampaignSettingsCreate } from '~/api/client';
+import type { CampaignSettingsCreate, TimelinePeriod } from '~/api/client';
 import i18n from '~/shared/i18n';
 
 const t = i18n.getFixedT(null, 'campaigns');
@@ -21,6 +21,29 @@ function fieldLabel(field: FormField): string {
 
 export const MAX_FIELDS = 100;
 export const MAX_OPTIONS = 200;
+export const MAX_PERIODS = 100;
+
+const shiftDays = (day: string, days: number): string => {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+/** The period that follows `last` and runs as long: the next calendar years
+ *  after whole years, otherwise the same number of days. */
+export function nextPeriod(last: TimelinePeriod | undefined, today = new Date()): TimelinePeriod {
+  if (!last?.start || !last.end) {
+    const year = today.getUTCFullYear();
+    return { start: `${year}-01-01`, end: `${year}-12-31` };
+  }
+  if (last.start.endsWith('-01-01') && last.end.endsWith('-12-31')) {
+    const [from, to] = [Number(last.start.slice(0, 4)), Number(last.end.slice(0, 4))];
+    return { start: `${to + 1}-01-01`, end: `${2 * to - from + 1}-12-31` };
+  }
+  const days = Math.round((Date.parse(last.end) - Date.parse(last.start)) / 86_400_000);
+  const start = shiftDays(last.end, 1);
+  return { start, end: shiftDays(start, days) };
+}
 
 /** Duplicates the subset of backend/src/campaigns/form_fields.py rules we surface
  *  inline while editing. The backend stays the authority and rejects anything the
@@ -38,11 +61,20 @@ export function validateFormFields(fields: FormField[]): string[] {
       errors.push(t('validation.formFields.needsTitle', { id: field.id }));
     }
 
-    if (field.type === 'category' || field.type === 'multicategory') {
+    if ('options' in field) {
       if (field.options.length === 0) {
         errors.push(t('validation.formFields.needsOption', { field: fieldLabel(field) }));
       } else if (field.options.some((o) => !o.name.trim())) {
         errors.push(t('validation.formFields.unnamedOption', { field: fieldLabel(field) }));
+      }
+    }
+
+    if (field.type === 'timeline' && field.periods) {
+      const periods = [...field.periods].sort((a, b) => a.start.localeCompare(b.start));
+      if (periods.some((p) => !p.start || !p.end || p.start > p.end)) {
+        errors.push(t('validation.formFields.periodDates', { field: fieldLabel(field) }));
+      } else if (periods.some((p, i) => i > 0 && periods[i - 1].end >= p.start)) {
+        errors.push(t('validation.formFields.periodsOverlap', { field: fieldLabel(field) }));
       }
     }
 

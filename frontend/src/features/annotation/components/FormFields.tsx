@@ -1,12 +1,29 @@
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DateRangeValue } from '~/api/client';
+import type { DateRangeValue, TimelinePeriod } from '~/api/client';
 import { DateField } from '~/shared/ui/forms';
+import { IconChevronDown, IconClose, IconPlus } from '~/shared/ui/Icons';
+import {
+  addMark,
+  answerPeriod,
+  laneMarks,
+  markLanes,
+  periodLabel,
+  removeMark,
+  sameSpan,
+  spanDates,
+  type Lane,
+  type TimeMark,
+} from '../campaign/timeMarks';
+import { useCampaignStore } from '../stores/campaign';
+import { usePrefsStore } from '../stores/prefs';
 import { scrollableParent } from '~/shared/utils/scroll';
 import { chipGridStyle } from './chipGrid';
 import type { FormField } from '../campaign/annotation';
 import {
   applyCategoryOption,
   isDateRangeValue,
+  isOptionIds,
   numberError,
   setFieldValue,
   type FormValues,
@@ -125,9 +142,7 @@ function CategoryField({
 }) {
   const raw = values[String(field.id)];
   const isSelected = (optionId: number) =>
-    field.type === 'multicategory'
-      ? Array.isArray(raw) && raw.includes(optionId)
-      : raw === optionId;
+    field.type === 'multicategory' ? isOptionIds(raw) && raw.includes(optionId) : raw === optionId;
 
   const handleClick = (optionId: number) => onChange(applyCategoryOption(values, field, optionId));
 
@@ -327,6 +342,217 @@ function DateFamilyField({
   );
 }
 
+const selectClass =
+  'h-8 min-w-0 px-1.5 text-xs text-neutral-900 bg-white border border-neutral-300 rounded-md disabled:opacity-60';
+
+/** A timeline's answers at a glance. They are given in the field's lane over
+ *  the time series; opened, this is the same thing by hand, for an exact date
+ *  or a campaign without a chart - where it starts open. */
+function TimelineField({
+  field,
+  values,
+  onChange,
+  disabled,
+}: {
+  field: Extract<FormField, { type: 'timeline' }>;
+  values: FormValues;
+  onChange: (next: FormValues) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation('annotation');
+  const onChart = useCampaignStore((s) => (s.campaign?.time_series.length ?? 0) > 0);
+  const [open, setOpen] = useState(!onChart);
+  const lane = useMemo(() => markLanes([field])[0], [field]);
+  const marks = laneMarks(lane, values);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex items-center justify-between gap-2 rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-left text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 hover:border-neutral-400 transition-colors cursor-pointer"
+      >
+        <span data-timeline-summary>
+          {lane.periods
+            ? t('formFields.timelineAnswered', { done: marks.length, total: lane.periods.length })
+            : marks.length === 0
+              ? t('formFields.timelineNone')
+              : t('formFields.timelineMarked', { count: marks.length })}
+        </span>
+        <IconChevronDown
+          className={`h-3.5 w-3.5 text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {!open && onChart && (
+        <p className="text-[10px] text-neutral-500">{t('formFields.timelineHint')}</p>
+      )}
+      {open &&
+        (lane.periods ? (
+          <TimelinePeriods
+            lane={lane}
+            periods={lane.periods}
+            marks={marks}
+            values={values}
+            onChange={onChange}
+            disabled={disabled}
+          />
+        ) : (
+          <TimelineEntries
+            lane={lane}
+            marks={marks}
+            values={values}
+            onChange={onChange}
+            disabled={disabled}
+          />
+        ))}
+    </div>
+  );
+}
+
+interface TimelineBodyProps {
+  lane: Lane;
+  marks: TimeMark[];
+  values: FormValues;
+  onChange: (next: FormValues) => void;
+  disabled: boolean;
+}
+
+function TimelinePeriods({
+  lane,
+  periods,
+  marks,
+  values,
+  onChange,
+  disabled,
+}: TimelineBodyProps & { periods: TimelinePeriod[] }) {
+  const { t } = useTranslation('annotation');
+  return (
+    <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1">
+      {periods.map((period) => {
+        const mark = marks.find((m) => sameSpan(m, period));
+        const label = periodLabel(period);
+        return (
+          <label key={period.start} className="contents">
+            <span className="text-[11px] tabular-nums text-neutral-600">{label}</span>
+            <select
+              value={mark?.kind.option ?? ''}
+              disabled={disabled}
+              aria-label={label}
+              className={selectClass}
+              onChange={(e) => {
+                const kind = lane.kinds.find((k) => String(k.option) === e.target.value);
+                if (kind) onChange(answerPeriod(values, kind, period));
+                else if (mark) onChange(removeMark(values, mark));
+              }}
+            >
+              <option value="">{t('formFields.timelineUnanswered')}</option>
+              {lane.kinds.map((kind) => (
+                <option key={kind.option} value={kind.option ?? ''}>
+                  {kind.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+function TimelineEntries({ lane, marks, values, onChange, disabled }: TimelineBodyProps) {
+  const { t } = useTranslation('annotation');
+  const [option, setOption] = useState(lane.kinds[0].option);
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const adding = lane.kinds.find((kind) => kind.option === option);
+
+  const until = adding?.single ? start : end;
+  const complete = !!adding && !!start && (adding.single || end > start);
+  const add = () => {
+    if (!adding || !complete) return;
+    onChange(addMark(values, adding, start, until));
+    setStart('');
+    setEnd('');
+  };
+
+  return (
+    <>
+      <ul className="flex flex-col gap-1">
+        {marks.map((mark) => (
+          <li
+            key={`${mark.start}-${mark.end}-${mark.kind.option}`}
+            data-timeline-entry
+            className="flex items-center gap-1.5 text-[11px] text-neutral-700"
+          >
+            <span
+              className="w-2 h-2 rounded-sm shrink-0"
+              style={{ backgroundColor: mark.kind.color }}
+            />
+            <span className="font-medium truncate">{mark.kind.name}</span>
+            <span className="text-neutral-500 tabular-nums whitespace-nowrap">
+              {spanDates(mark)}
+            </span>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onChange(removeMark(values, mark))}
+              aria-label={t('formFields.timelineRemove', { name: mark.kind.name })}
+              title={t('formFields.timelineRemove', { name: mark.kind.name })}
+              className="ml-auto p-0.5 rounded text-neutral-400 hover:text-red-600 hover:bg-neutral-100 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <IconClose className="w-3 h-3" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="grid grid-cols-[1fr_1fr_auto] gap-1">
+        <select
+          value={option ?? ''}
+          onChange={(e) => setOption(Number(e.target.value))}
+          disabled={disabled}
+          aria-label={lane.field.title}
+          className={`col-span-3 ${selectClass}`}
+        >
+          {lane.kinds.map((kind) => (
+            <option key={kind.option} value={kind.option ?? ''}>
+              {kind.name}
+            </option>
+          ))}
+        </select>
+        <DateField
+          size="sm"
+          className={adding?.single ? 'col-span-2 min-w-0' : 'min-w-0'}
+          value={start}
+          aria-label={t('formFields.from')}
+          onChange={(e) => setStart(e.target.value)}
+          disabled={disabled}
+        />
+        {!adding?.single && (
+          <DateField
+            size="sm"
+            className="min-w-0"
+            value={end}
+            aria-label={t('formFields.to')}
+            onChange={(e) => setEnd(e.target.value)}
+            disabled={disabled}
+          />
+        )}
+        <button
+          type="button"
+          onClick={add}
+          disabled={disabled || !complete}
+          aria-label={t('formFields.timelineAdd')}
+          title={t('formFields.timelineAdd')}
+          className="h-8 w-8 flex items-center justify-center rounded-md border border-neutral-300 text-neutral-600 hover:bg-neutral-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <IconPlus className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </>
+  );
+}
+
 function FieldInput({
   field,
   values,
@@ -353,6 +579,10 @@ function FieldInput({
       return (
         <DateFamilyField field={field} values={values} onChange={onChange} disabled={disabled} />
       );
+    case 'timeline':
+      return (
+        <TimelineField field={field} values={values} onChange={onChange} disabled={disabled} />
+      );
   }
 }
 
@@ -373,23 +603,30 @@ export function FormFields({
   activeFieldIndex,
   disabled = false,
 }: FormFieldsProps) {
+  // Dated questions have lanes on the time series, so a campaign with one can
+  // leave them out of the form.
+  const hideDated = usePrefsStore((s) => s.hideDatedFields);
+  const onChart = useCampaignStore((s) => (s.campaign?.time_series.length ?? 0) > 0);
+  const lanes = hideDated && onChart ? markLanes(fields) : [];
   if (fields.length === 0) return null;
 
   return (
     <>
-      {fields.map((field, index) => (
-        <div
-          key={field.id}
-          data-form-field-id={field.id}
-          tabIndex={-1}
-          className={`flex flex-col gap-1.5 p-3 border-r border-b border-neutral-100 flex-1 basis-40 min-w-0 focus:outline-none ${
-            activeFieldIndex === index ? activeGroupClass : ''
-          }`}
-        >
-          <FieldHeader field={field} active={activeFieldIndex === index} />
-          <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
-        </div>
-      ))}
+      {fields.map((field, index) =>
+        lanes.some((lane) => lane.field === field) ? null : (
+          <div
+            key={field.id}
+            data-form-field-id={field.id}
+            tabIndex={-1}
+            className={`flex flex-col gap-1.5 p-3 border-r border-b border-neutral-100 flex-1 basis-40 min-w-0 focus:outline-none ${
+              activeFieldIndex === index ? activeGroupClass : ''
+            }`}
+          >
+            <FieldHeader field={field} active={activeFieldIndex === index} />
+            <FieldInput field={field} values={values} onChange={onChange} disabled={disabled} />
+          </div>
+        )
+      )}
     </>
   );
 }

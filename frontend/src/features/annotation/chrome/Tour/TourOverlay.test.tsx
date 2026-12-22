@@ -19,6 +19,7 @@ function renderTour(props: Partial<Parameters<typeof TourOverlay>[0]> = {}) {
       variant="tasks"
       hasTimeseries={false}
       hasFormFields={false}
+      hasDatedFields={false}
       onClose={props.onClose ?? (() => {})}
       {...props}
     />
