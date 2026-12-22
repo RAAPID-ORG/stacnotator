@@ -24,7 +24,9 @@ const forgetUpdates = (page: Page, seenThrough: string) =>
   }, seenThrough);
 
 test.describe("What's new", () => {
-  test('greets a returning user once and stays reachable from the sidebar', async ({ appPage }) => {
+  test('greets a returning user once and stays reachable from Help & guides', async ({
+    appPage,
+  }) => {
     await forgetUpdates(appPage, '2000-01-01');
     await appPage.goto('/projects');
 
@@ -34,7 +36,7 @@ test.describe("What's new", () => {
     await expect(dialog).toHaveCount(0);
 
     await appPage.reload();
-    await expect(appPage.getByRole('link', { name: "What's new" })).toBeVisible();
+    await appPage.getByRole('link', { name: 'Help & guides' }).click();
     await expect(dialog).toHaveCount(0);
 
     await appPage.getByRole('link', { name: "What's new" }).click();
@@ -57,7 +59,7 @@ test.describe('Announcements', () => {
     await expect(banner).toHaveCount(0);
 
     await Promise.all([appPage.waitForResponse('**/api/announcements'), appPage.reload()]);
-    await expect(appPage.getByRole('link', { name: "What's new" })).toBeVisible();
+    await expect(appPage.getByRole('link', { name: 'Help & guides' })).toBeVisible();
     await expect(banner).toHaveCount(0);
   });
 

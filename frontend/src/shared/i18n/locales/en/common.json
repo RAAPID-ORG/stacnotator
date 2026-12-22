@@ -39,7 +39,6 @@
     "main": "Main"
   },
   "sidebar": {
-    "currentProject": "Current project",
     "helpGuides": "Help & guides",
     "platformAdmin": "Platform admin",
     "awaitingApproval": "organizations awaiting approval",
@@ -55,14 +54,12 @@
       "settings": "Project settings"
     },
     "campaignSections": {
-      "overview": "Overview",
       "annotate": "Annotate",
       "tasks": "Tasks",
       "annotations": "Annotations",
       "agents": "Agents",
       "settings": "Campaign settings"
-    },
-    "whatsNew": "What's new"
+    }
   },
   "toasts": {
     "clearAll": "Clear all ({{count}})"
@@ -171,6 +168,8 @@
   },
   "help": {
     "title": "Help & guides",
+    "whatsNew": "What's new",
+    "whatsNewHint": "Changes to STACNotator, newest first.",
     "comingSoon": "Coming soon",
     "workInProgress": "Guides for STACNotator are a work in progress and will appear here."
   },

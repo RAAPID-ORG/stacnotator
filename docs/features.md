@@ -247,7 +247,7 @@ See [annotation-tiles.md](annotation-tiles.md) for details.
 
 ## Updates & Announcements
 
-- What's new: release notes ship with the frontend (`frontend/src/features/updates/entries.ts`, texts in the `updates` locale files, optional screenshot per entry). The first time someone opens the app after a release, a dialog shows the entries they have not seen until they click "Got it"; it does not open on the annotation page. All entries stay listed under What's new in the sidebar. What was seen is remembered per browser
+- What's new: release notes ship with the frontend (`frontend/src/features/updates/entries.ts`, texts in the `updates` locale files, optional screenshot per entry). The first time someone opens the app after a release, a dialog shows the entries they have not seen until they click "Got it"; it does not open on the annotation page. All entries stay listed under What's new, which is linked from Help & guides. What was seen is remembered per browser
 - Announcements: platform admins write them under Platform admin > Announcements (message, information or warning, optional start and end time). A live announcement shows as a banner at the top of every page to everyone signed in, until that person closes it
 
 ## Task Management
