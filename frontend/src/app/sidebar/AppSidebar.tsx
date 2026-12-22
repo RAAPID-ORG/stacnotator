@@ -81,13 +81,13 @@ type NavItemProps = {
   label: string;
   collapsed: boolean;
   active?: boolean;
-  depth?: 0 | 1;
+  depth?: 0 | 1 | 2;
   emphasis?: boolean;
   trailing?: ReactNode;
   onNavigate?: () => void;
 };
 
-const DEPTH_PADDING = ['pl-2', 'pl-1.5'] as const;
+const DEPTH_PADDING = ['pl-2', 'pl-1.5', 'pl-5'] as const;
 
 const NavItem = ({
   to,
@@ -171,12 +171,7 @@ const IconLink = ({
   </Link>
 );
 
-const SectionLabel = ({ children, collapsed }: { children: string; collapsed: boolean }) =>
-  collapsed ? (
-    <div className="mx-2 my-1 border-t border-neutral-200" />
-  ) : (
-    <div className="px-2 pt-3 pb-1 text-[11px] font-medium text-neutral-400">{children}</div>
-  );
+const Divider = () => <div className="mx-2 my-1.5 border-t border-neutral-200" />;
 
 /**
  * Navigation, from the top: where you can go, the place you are in (a project,
@@ -301,7 +296,7 @@ export const AppSidebar = ({
 
           {project && projectId !== null && (
             <>
-              <SectionLabel collapsed={collapsed}>{t('sidebar.project')}</SectionLabel>
+              <Divider />
               <div className="flex flex-col gap-px" data-testid="sidebar-project">
                 <NavItem
                   to={projectPath(projectId)}
@@ -325,27 +320,25 @@ export const AppSidebar = ({
                     ))}
                   </Pages>
                 )}
-              </div>
-              {campaignId !== null && campaign && (
-                <>
-                  <SectionLabel collapsed={collapsed}>{t('sidebar.campaign')}</SectionLabel>
-                  <div className="flex flex-col gap-px" data-testid="sidebar-campaign">
-                    <NavItem
-                      to={campaignPath(projectId, campaignId)}
-                      active={openCampaignSection === null}
-                      icon={<IconOverview />}
-                      label={capitalizeFirst(campaign.name)}
-                      emphasis
-                      {...item}
-                    />
-                    <Pages collapsed={collapsed}>
+                {campaignId !== null && campaign && (
+                  <Pages collapsed={collapsed}>
+                    <div className="flex flex-col gap-px" data-testid="sidebar-campaign">
+                      <NavItem
+                        to={campaignPath(projectId, campaignId)}
+                        depth={1}
+                        active={openCampaignSection === null}
+                        icon={<IconOverview />}
+                        label={capitalizeFirst(campaign.name)}
+                        emphasis
+                        {...item}
+                      />
                       {campaignSections(campaign).map(
                         (section) =>
                           section && (
                             <NavItem
                               key={section}
                               to={campaignPath(projectId, campaignId, section)}
-                              depth={1}
+                              depth={2}
                               active={openCampaignSection === section}
                               icon={CAMPAIGN_SECTION_ICON[section]}
                               label={t(`sidebar.campaignSections.${section}`)}
@@ -353,10 +346,10 @@ export const AppSidebar = ({
                             />
                           )
                       )}
-                    </Pages>
-                  </div>
-                </>
-              )}
+                    </div>
+                  </Pages>
+                )}
+              </div>
             </>
           )}
         </nav>

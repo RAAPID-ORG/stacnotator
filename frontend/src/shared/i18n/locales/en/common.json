@@ -39,8 +39,6 @@
     "main": "Main"
   },
   "sidebar": {
-    "project": "Project",
-    "campaign": "Campaign",
     "helpGuides": "Help & guides",
     "platformAdmin": "Platform admin",
     "awaitingApproval": "organizations awaiting approval",
