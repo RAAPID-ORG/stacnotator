@@ -98,6 +98,8 @@ export interface RenderedImage {
   meta: Record<string, unknown>;
 }
 
+const NO_IMAGE = 'no image';
+
 interface CellMeta {
   i: number;
   row: number;
@@ -197,7 +199,7 @@ export async function renderView(input: RenderInput): Promise<RenderedImage> {
           meta: {
             ...place(rect),
             kind: kindOf(cell),
-            label: 'no image',
+            label: NO_IMAGE,
             warning: extractErrorMessage(err, String(err)),
           },
         })
@@ -247,6 +249,11 @@ export async function renderView(input: RenderInput): Promise<RenderedImage> {
  *  fills. */
 export const hasMissingTiles = ({ meta }: RenderedImage): boolean =>
   (meta.cells as CellMeta[]).some((cell) => cell.tiles_missing === true);
+
+/** Cells that could not be drawn at all, such as a chart whose data request failed: asking
+ *  for the view again has to draw it again rather than hand back the same gap. */
+export const hasFailedCells = ({ meta }: RenderedImage): boolean =>
+  (meta.cells as CellMeta[]).some((cell) => cell.label === NO_IMAGE);
 
 const kindOf = (cell: ViewCell): CellMeta['kind'] =>
   cell.timeseries_ids != null ? 'timeseries' : cell.basemap_id != null ? 'basemap' : 'imagery';

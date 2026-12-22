@@ -27,7 +27,7 @@ import {
   type ProbeOptions,
   type LocatedProbe,
 } from './agents/probe';
-import { hasMissingTiles, renderView, type RenderedImage } from './agents/render';
+import { hasFailedCells, hasMissingTiles, renderView, type RenderedImage } from './agents/render';
 import {
   campaignContext,
   checkView,
@@ -117,7 +117,7 @@ function createApi(campaign: CampaignOutFull, stage: HTMLElement): AgentPageApi 
       })
       .then(
         (image): RenderedView => {
-          if (hasMissingTiles(image)) drawn.delete(key);
+          if (hasMissingTiles(image) || hasFailedCells(image)) drawn.delete(key);
           return { view, ...image };
         },
         (err: unknown): RenderedView => {
