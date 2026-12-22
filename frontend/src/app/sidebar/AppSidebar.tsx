@@ -355,8 +355,8 @@ export const AppSidebar = ({
         </nav>
 
         <div
-          className={`flex gap-0.5 border-t border-neutral-200 py-1 ${
-            collapsed ? 'flex-col items-center px-2' : 'items-center pl-2.5 pr-2'
+          className={`flex border-t border-neutral-200 px-2 py-1 ${
+            collapsed ? 'flex-col items-center gap-0.5' : 'items-center justify-center gap-3'
           }`}
           data-testid="sidebar-utilities"
         >
