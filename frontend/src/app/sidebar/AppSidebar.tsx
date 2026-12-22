@@ -19,9 +19,6 @@ import {
 import { useOrganizations } from '~/features/organizations/hooks/useOrganizations';
 import { pendingAdminActions } from '~/features/organizations/utils/organizations';
 import { projectSections, type ProjectSection } from '~/features/projects/projectSections';
-import { UPDATES } from '~/features/updates/entries';
-import { unseenUpdates } from '~/features/updates/unseen';
-import { useUpdatesStore } from '~/features/updates/updates.store';
 import { useAccountStore } from '~/shared/stores/account.store';
 import { CountBadge } from '~/shared/ui/Badge';
 import { capitalizeFirst } from '~/shared/utils/utility';
@@ -33,7 +30,6 @@ import {
   IconGear,
   IconHome,
   IconMap,
-  IconMegaphone,
   IconOverview,
   IconPencil,
   IconRobot,
@@ -147,30 +143,6 @@ const Pages = ({ children, collapsed }: { children: ReactNode; collapsed: boolea
   </div>
 );
 
-/** A footer link shown as its icon alone; its name is the tooltip. */
-const IconLink = ({
-  to,
-  icon,
-  label,
-  active,
-  onNavigate,
-}: Pick<NavItemProps, 'to' | 'icon' | 'label' | 'active' | 'onNavigate'>) => (
-  <Link
-    to={to}
-    title={label}
-    aria-label={label}
-    aria-current={active ? 'page' : undefined}
-    onClick={onNavigate}
-    className={`relative flex h-8 w-8 items-center justify-center rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30 [&>svg]:h-4 [&>svg]:w-4 ${
-      active
-        ? 'bg-brand-50 text-brand-800'
-        : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900'
-    }`}
-  >
-    {icon}
-  </Link>
-);
-
 const Divider = () => <div className="mx-2 my-1.5 border-t border-neutral-200" />;
 
 /**
@@ -190,11 +162,6 @@ export const AppSidebar = ({
   const isPlatformAdmin = useAccountStore((s) => s.account?.is_platform_admin ?? false);
   const { orgs } = useOrganizations();
   const approvals = pendingAdminActions(orgs, isPlatformAdmin).organizationApprovals;
-  const hasUnseenUpdates =
-    unseenUpdates(
-      UPDATES,
-      useUpdatesStore((s) => s.seenThrough)
-    ).length > 0;
 
   const match = PROJECT_ROUTE.exec(pathname);
   const projectId = match ? Number(match[1]) : null;
@@ -354,49 +321,33 @@ export const AppSidebar = ({
           )}
         </nav>
 
-        <div
-          className={`flex border-t border-neutral-200 px-2 py-1 ${
-            collapsed ? 'flex-col items-center gap-0.5' : 'items-center justify-center gap-3'
-          }`}
-          data-testid="sidebar-utilities"
-        >
-          <IconLink
+        <div className="flex flex-col gap-px border-t border-neutral-200 px-2 py-1.5">
+          <NavItem
             to={helpPath()}
             icon={<IconBook />}
             label={t('sidebar.helpGuides')}
-            active={pathname === helpPath()}
-            onNavigate={close}
-          />
-          <IconLink
-            to={updatesPath()}
-            icon={
-              <>
-                <IconMegaphone />
-                {hasUnseenUpdates && (
-                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-600 ring-2 ring-white" />
-                )}
-              </>
-            }
-            label={t('sidebar.whatsNew')}
-            active={pathname === updatesPath()}
-            onNavigate={close}
+            active={pathname === helpPath() || pathname === updatesPath()}
+            {...item}
           />
           {isPlatformAdmin && (
-            <IconLink
+            <NavItem
               to={platformAdminPath()}
               icon={
                 <>
                   <IconShield />
-                  <CountBadge
-                    count={approvals}
-                    label={t('sidebar.awaitingApproval')}
-                    className="absolute -right-1 -top-1 ring-2 ring-white"
-                  />
+                  {collapsed && (
+                    <CountBadge
+                      count={approvals}
+                      label={t('sidebar.awaitingApproval')}
+                      className="absolute -right-2 -top-1.5 ring-2 ring-white"
+                    />
+                  )}
                 </>
               }
               label={t('sidebar.platformAdmin')}
               active={pathname === platformAdminPath()}
-              onNavigate={close}
+              trailing={<CountBadge count={approvals} label={t('sidebar.awaitingApproval')} />}
+              {...item}
             />
           )}
         </div>

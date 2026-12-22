@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { helpPath } from '~/app/routes';
 import { useLayoutStore } from '~/shared/stores/layout.store';
 import { FadeIn } from '~/shared/ui/motion';
 import { UpdateCard } from '../components/UpdateCard';
@@ -12,7 +13,10 @@ export const UpdatesPage = () => {
   const markSeen = useUpdatesStore((s) => s.markSeen);
 
   useEffect(() => {
-    setBreadcrumbs([{ label: t('page.title') }]);
+    setBreadcrumbs([
+      { label: t('help.title', { ns: 'common' }), path: helpPath() },
+      { label: t('page.title') },
+    ]);
   }, [setBreadcrumbs, t]);
 
   useEffect(markSeen, [markSeen]);

@@ -59,8 +59,7 @@
       "annotations": "Anotaciones",
       "agents": "Agentes",
       "settings": "Configuración de la campaña"
-    },
-    "whatsNew": "Novedades"
+    }
   },
   "toasts": {
     "clearAll": "Borrar todo ({{count}})"
@@ -169,6 +168,8 @@
   },
   "help": {
     "title": "Ayuda y guías",
+    "whatsNew": "Novedades",
+    "whatsNewHint": "Cambios en STACNotator, del más reciente al más antiguo.",
     "comingSoon": "Próximamente",
     "workInProgress": "Las guías de STACNotator están en preparación y aparecerán aquí."
   },
