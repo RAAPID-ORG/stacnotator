@@ -34,6 +34,7 @@ import {
   IconHome,
   IconMap,
   IconMegaphone,
+  IconOverview,
   IconPencil,
   IconRobot,
   IconShield,
@@ -68,12 +69,8 @@ const projectSectionPath = (projectId: number, section: ProjectSection) =>
   section === 'campaigns' ? projectPath(projectId) : `${projectPath(projectId)}?tab=${section}`;
 
 /** The name's first letter on a tile, standing in for a logo the app does not have. */
-const Monogram = ({ name, tone = 'neutral' }: { name: string; tone?: 'neutral' | 'brand' }) => (
-  <span
-    className={`flex w-5 h-5 items-center justify-center rounded text-[10px] font-semibold ${
-      tone === 'brand' ? 'bg-brand-700 text-white' : 'bg-neutral-100 text-neutral-600'
-    }`}
-  >
+const Monogram = ({ name }: { name: string }) => (
+  <span className="flex w-5 h-5 items-center justify-center rounded bg-neutral-100 text-[10px] font-semibold text-neutral-600">
     {name.trim().charAt(0).toUpperCase() || '?'}
   </span>
 );
@@ -336,7 +333,7 @@ export const AppSidebar = ({
                     <NavItem
                       to={campaignPath(projectId, campaignId)}
                       active={openCampaignSection === null}
-                      icon={<Monogram name={campaign.name} tone="brand" />}
+                      icon={<IconOverview />}
                       label={capitalizeFirst(campaign.name)}
                       emphasis
                       {...item}
@@ -365,8 +362,8 @@ export const AppSidebar = ({
         </nav>
 
         <div
-          className={`flex gap-0.5 border-t border-neutral-200 px-2 py-1.5 ${
-            collapsed ? 'flex-col items-center' : 'items-center'
+          className={`flex gap-0.5 border-t border-neutral-200 py-1.5 ${
+            collapsed ? 'flex-col items-center px-2' : 'items-center pl-2.5 pr-2'
           }`}
           data-testid="sidebar-utilities"
         >
