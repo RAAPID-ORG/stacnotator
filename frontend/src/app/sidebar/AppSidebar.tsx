@@ -355,7 +355,7 @@ export const AppSidebar = ({
         </nav>
 
         <div
-          className={`flex gap-0.5 border-t border-neutral-200 py-1.5 ${
+          className={`flex gap-0.5 border-t border-neutral-200 py-1 ${
             collapsed ? 'flex-col items-center px-2' : 'items-center pl-2.5 pr-2'
           }`}
           data-testid="sidebar-utilities"
@@ -401,7 +401,7 @@ export const AppSidebar = ({
           )}
         </div>
 
-        <div className="px-2 pb-2">
+        <div className="border-t border-neutral-200 px-2 py-2">
           <AccountMenu collapsed={collapsed} onNavigate={close} />
         </div>
       </aside>
