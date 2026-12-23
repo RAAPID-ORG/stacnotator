@@ -6,6 +6,7 @@ it evaluates the formula, asks Earth Engine for the values at a point, and shape
 the result. Failures surface as the domain errors below for the router to map.
 """
 
+import re
 from dataclasses import dataclass
 from statistics import median
 from typing import Any
@@ -28,6 +29,15 @@ _ZONE_TILE_SCALE = 2
 
 class TimeseriesFetchError(Exception):
     """Base error for a failed Earth Engine time series fetch."""
+
+
+# Earth Engine drops the HTTP status of a failed call and keeps only its reason, such as
+# "Too many concurrent aggregations." for a 429 or "The service is currently unavailable."
+# for a 503, so a load failure has to be recognised by its wording.
+_OVERLOADED = re.compile(
+    r"\b429\b|quota|rate limit|too many (concurrent|requests)|capacity exceeded|currently unavailable",
+    re.IGNORECASE,
+)
 
 
 class RateLimited(TimeseriesFetchError):
@@ -157,7 +167,7 @@ def _get_info(computed: Any) -> Any:
     except (ee.EEException, HttpError) as exc:
         status = getattr(getattr(exc, "resp", None), "status", None)
         message = str(exc)
-        if status == 429 or "429" in message or "quota" in message.lower():
+        if status in (429, 503) or _OVERLOADED.search(message):
             raise RateLimited(message) from exc
         raise UpstreamFailed(message) from exc
 

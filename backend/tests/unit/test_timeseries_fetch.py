@@ -213,7 +213,10 @@ class TestFetchIndexSeries:
         ("message", "expected"),
         [
             ("quota exceeded: 429 Too Many Requests", fetch.RateLimited),
+            ("Too many concurrent aggregations.", fetch.RateLimited),
+            ("The service is currently unavailable.", fetch.RateLimited),
             ("computation timed out", fetch.UpstreamFailed),
+            ("Too many pixels in the region.", fetch.UpstreamFailed),
         ],
     )
     def test_maps_earth_engine_failures_to_domain_errors(self, message, expected):
