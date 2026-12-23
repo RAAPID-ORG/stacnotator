@@ -39,7 +39,6 @@
     "main": "Principal"
   },
   "sidebar": {
-    "currentProject": "Proyecto actual",
     "helpGuides": "Ayuda y guías",
     "platformAdmin": "Administración",
     "awaitingApproval": "organizaciones pendientes de aprobación",
@@ -55,7 +54,6 @@
       "settings": "Configuración del proyecto"
     },
     "campaignSections": {
-      "overview": "Resumen",
       "annotate": "Anotar",
       "tasks": "Tareas",
       "annotations": "Anotaciones",
@@ -138,6 +136,7 @@
     "intro": "STACNotator es una plataforma colaborativa, gratuita y de código abierto, para anotar imágenes satelitales y aéreas. Es compatible con el estándar STAC para datos geoespaciales y permite visualizar y etiquetar elementos en equipo. STACNotator está diseñado en torno a imágenes temporales y ofrece funciones para navegar fácilmente a través del tiempo.",
     "browseProjects": "Explorar proyectos",
     "sourceOnGithub": "Código fuente en GitHub",
+    "recentCampaigns": "Campañas recientes",
     "tutorial": "Tutorial",
     "gettingStarted": "Primeros pasos",
     "videoComingSoon": "Videotutorial próximamente",
@@ -170,6 +169,8 @@
   },
   "help": {
     "title": "Ayuda y guías",
+    "whatsNew": "Novedades",
+    "whatsNewHint": "Cambios en STACNotator, del más reciente al más antiguo.",
     "comingSoon": "Próximamente",
     "workInProgress": "Las guías de STACNotator están en preparación y aparecerán aquí."
   },
@@ -180,5 +181,9 @@
     "yoursLabel": "Tus tareas asignadas completadas",
     "allTooltip": "Tareas completadas en total: {{count}}",
     "yoursTooltip": "Tus tareas asignadas respondidas: {{count}}"
+  },
+  "announcements": {
+    "dismiss": "Cerrar anuncio",
+    "loadFailed": "No se pudieron cargar los anuncios"
   }
 }

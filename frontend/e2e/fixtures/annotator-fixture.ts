@@ -219,6 +219,11 @@ async function installBaseApiMocks(page: Page, api: ApiCapture): Promise<void> {
     await route.fulfill({ json: MOCK_USER });
   });
 
+  // GET /api/announcements - nothing announced unless a spec says so.
+  await page.route('**/api/announcements', async (route) => {
+    await route.fulfill({ json: [] });
+  });
+
   // GET /api/campaigns/{id}/tiler-token - mints the cookie a campaign's credentialed tiles ride on.
   await page.route('**/api/campaigns/*/tiler-token', async (route) => {
     await route.fulfill({ json: { expires_in: 3600 } });
@@ -337,6 +342,14 @@ async function installAuthBypass(page: Page): Promise<void> {
         key,
         JSON.stringify({ ...existing, state, version: existing.version ?? 0 })
       );
+      // The "What's new" dialog opens on top of whatever page a returning user
+      // lands on; a spec that wants it clears this key before the app boots.
+      if (!localStorage.getItem('updates-seen')) {
+        localStorage.setItem(
+          'updates-seen',
+          JSON.stringify({ state: { seenThrough: '9999-12-31' }, version: 0 })
+        );
+      }
     } catch {
       // localStorage unavailable - ignore
     }

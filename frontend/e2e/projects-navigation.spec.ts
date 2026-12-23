@@ -461,3 +461,21 @@ test.describe('Projects list', () => {
     );
   });
 });
+
+test('Home lists the three campaigns opened last, newest first', async ({ appPage }) => {
+  await appPage.route(ROUTE.campaignSummary, (route) => {
+    const id = Number(/campaigns\/(\d+)/.exec(route.request().url())![1]);
+    return route.fulfill({ json: { ...MOCK_CAMPAIGN, id, name: `Campaign ${id}` } });
+  });
+  const recent = appPage.getByTestId('recent-campaigns').getByRole('link');
+  for (const id of [1, 2, 3, 4, 2]) {
+    await appPage.goto(`/projects/7/campaigns/${id}`);
+    await expect(appPage.getByRole('link', { name: `Campaign ${id}` }).first()).toBeVisible();
+  }
+
+  await appPage.goto('/');
+  await expect(recent).toHaveText([/Campaign 2/, /Campaign 4/, /Campaign 3/]);
+  await expect(recent.first()).toContainText(MOCK_PROJECT.name);
+  await recent.first().click();
+  await expect(appPage).toHaveURL(/\/projects\/7\/campaigns\/2$/);
+});

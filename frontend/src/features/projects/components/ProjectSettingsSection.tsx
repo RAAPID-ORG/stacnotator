@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRecentCampaigns } from '~/shared/stores/recentCampaigns.store';
 import { Button, Field, Input, Textarea } from '~/shared/ui/forms';
 import { ConfirmDialog } from '~/shared/ui/ConfirmDialog';
 import { TypeToDeleteDialog } from '~/shared/ui/TypeToDeleteDialog';
@@ -51,6 +52,7 @@ export const ProjectSettingsSection = ({ project }: ProjectSettingsSectionProps)
     ...deleteProjectMutation(),
     meta: { errorMessage: t('settings.deleteFailed') },
     onSuccess: () => {
+      useRecentCampaigns.getState().forget((c) => c.projectId === project.id);
       setConfirmDelete(false);
       void queryClient.invalidateQueries({ queryKey: listProjectsQueryKey() });
       showAlert(t('settings.deleted'), 'success');

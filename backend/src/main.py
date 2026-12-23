@@ -19,6 +19,7 @@ from src import perf
 from src.agents.router import router as agents_router
 from src.annotation.router import router as annotations_router
 from src.annotation.router import tile_router as annotation_tile_router
+from src.announcements.router import router as announcements_router
 from src.auth.router import router as auth_router
 from src.background import fail_stale_status_runs, requeue_stale_runs
 from src.campaigns.router import router as campaigns_router
@@ -415,4 +416,5 @@ app.include_router(planet_router, prefix="/api")
 app.include_router(custom_layers_router, prefix="/api")
 app.include_router(visualizers_router, prefix="/api")
 app.include_router(agents_router, prefix="/api")
+app.include_router(announcements_router, prefix="/api")
 # Tile serving (mosaic tiles, STAC/COG tiles) is handled by the separate tiler service

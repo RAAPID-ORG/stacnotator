@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRecentCampaigns } from '~/shared/stores/recentCampaigns.store';
 import { Spinner } from '~/shared/ui/Spinner';
 import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -165,6 +166,7 @@ export const CampaignSettingsPage = () => {
     ...deleteCampaignMutation(),
     meta: { errorMessage: t('settingsPage.errors.deleteCampaign') },
     onSuccess: () => {
+      useRecentCampaigns.getState().forget((c) => c.id === campaignId);
       void queryClient.invalidateQueries({
         queryKey: listProjectCampaignsQueryKey({ path: { project_id: projectId } }),
       });

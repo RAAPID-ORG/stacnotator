@@ -879,6 +879,60 @@ export type AnnotatorInfo = {
 };
 
 /**
+ * AnnouncementIn
+ *
+ * What an admin writes; saving one that exists replaces all of it.
+ */
+export type AnnouncementIn = {
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Level
+     */
+    level?: 'info' | 'warning';
+    /**
+     * Starts At
+     */
+    starts_at?: string | null;
+    /**
+     * Ends At
+     */
+    ends_at?: string | null;
+};
+
+/**
+ * AnnouncementOut
+ */
+export type AnnouncementOut = {
+    /**
+     * Id
+     */
+    id: number;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Level
+     */
+    level: 'info' | 'warning';
+    /**
+     * Starts At
+     */
+    starts_at: string | null;
+    /**
+     * Ends At
+     */
+    ends_at: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * AssetInfo
  */
 export type AssetInfo = {
@@ -11631,3 +11685,124 @@ export type AnnotateAgentTaskResponses = {
 };
 
 export type AnnotateAgentTaskResponse = AnnotateAgentTaskResponses[keyof AnnotateAgentTaskResponses];
+
+export type ListLiveAnnouncementsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/announcements';
+};
+
+export type ListLiveAnnouncementsResponses = {
+    /**
+     * Response Listliveannouncements
+     *
+     * Successful Response
+     */
+    200: Array<AnnouncementOut>;
+};
+
+export type ListLiveAnnouncementsResponse = ListLiveAnnouncementsResponses[keyof ListLiveAnnouncementsResponses];
+
+export type CreateAnnouncementData = {
+    body: AnnouncementIn;
+    path?: never;
+    query?: never;
+    url: '/api/announcements';
+};
+
+export type CreateAnnouncementErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAnnouncementError = CreateAnnouncementErrors[keyof CreateAnnouncementErrors];
+
+export type CreateAnnouncementResponses = {
+    /**
+     * Successful Response
+     */
+    201: AnnouncementOut;
+};
+
+export type CreateAnnouncementResponse = CreateAnnouncementResponses[keyof CreateAnnouncementResponses];
+
+export type ListAllAnnouncementsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/announcements/all';
+};
+
+export type ListAllAnnouncementsResponses = {
+    /**
+     * Response Listallannouncements
+     *
+     * Successful Response
+     */
+    200: Array<AnnouncementOut>;
+};
+
+export type ListAllAnnouncementsResponse = ListAllAnnouncementsResponses[keyof ListAllAnnouncementsResponses];
+
+export type DeleteAnnouncementData = {
+    body?: never;
+    path: {
+        /**
+         * Announcement Id
+         */
+        announcement_id: number;
+    };
+    query?: never;
+    url: '/api/announcements/{announcement_id}';
+};
+
+export type DeleteAnnouncementErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteAnnouncementError = DeleteAnnouncementErrors[keyof DeleteAnnouncementErrors];
+
+export type DeleteAnnouncementResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteAnnouncementResponse = DeleteAnnouncementResponses[keyof DeleteAnnouncementResponses];
+
+export type ReplaceAnnouncementData = {
+    body: AnnouncementIn;
+    path: {
+        /**
+         * Announcement Id
+         */
+        announcement_id: number;
+    };
+    query?: never;
+    url: '/api/announcements/{announcement_id}';
+};
+
+export type ReplaceAnnouncementErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReplaceAnnouncementError = ReplaceAnnouncementErrors[keyof ReplaceAnnouncementErrors];
+
+export type ReplaceAnnouncementResponses = {
+    /**
+     * Successful Response
+     */
+    200: AnnouncementOut;
+};
+
+export type ReplaceAnnouncementResponse = ReplaceAnnouncementResponses[keyof ReplaceAnnouncementResponses];

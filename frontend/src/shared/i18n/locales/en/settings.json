@@ -7,7 +7,8 @@
   "tabs": {
     "organizations": "Organizations",
     "users": "Users",
-    "organizationsToReview": "organizations to review"
+    "organizationsToReview": "organizations to review",
+    "announcements": "Announcements"
   },
   "profile": {
     "title": "Profile information",
@@ -40,7 +41,7 @@
   },
   "platformAdmin": {
     "title": "Platform admin",
-    "subtitle": "Approve organizations and manage platform administrators."
+    "subtitle": "Approve organizations, manage platform administrators and post announcements."
   },
   "platform": {
     "usersHeading": "Platform users <count>({{count}})</count>",
@@ -110,5 +111,41 @@
       "approveDescription": "Members will be able to create projects and campaigns under this organization.",
       "rejectDescription": "Members lose access to this organization until it is approved again."
     }
+  },
+  "announcements": {
+    "heading": "Announcements",
+    "description": "Shown as a banner at the top of every page to everyone who is signed in, until they close it.",
+    "new": "New announcement",
+    "edit": "Edit announcement",
+    "delete": "Delete announcement",
+    "deleteTitle": "Delete this announcement?",
+    "cancel": "Cancel",
+    "save": "Save",
+    "empty": "No announcements yet.",
+    "message": "Message",
+    "messageHint": "{{count}} of {{limit}} characters",
+    "level": "Kind",
+    "levels": {
+      "info": "Information",
+      "warning": "Warning"
+    },
+    "startsAt": "Show from",
+    "startsHint": "Empty shows it right away.",
+    "endsAt": "Show until",
+    "endsHint": "Empty keeps it until deleted.",
+    "endsBeforeStart": "Must be after the start.",
+    "status": {
+      "live": "Showing now",
+      "scheduled": "Scheduled",
+      "ended": "Ended"
+    },
+    "shownAlways": "Until deleted",
+    "shownFrom": "From {{from}}",
+    "shownUntil": "Until {{until}}",
+    "shownBetween": "{{from}} to {{until}}",
+    "saved": "Announcement saved",
+    "loadFailed": "Failed to load announcements",
+    "saveFailed": "Failed to save the announcement",
+    "deleteFailed": "Failed to delete the announcement"
   }
 }

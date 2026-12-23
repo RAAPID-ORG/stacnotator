@@ -6,6 +6,7 @@ import {
   ANNOTATION_ROUTE,
   campaignPath,
   helpPath,
+  updatesPath,
   platformAdminPath,
   projectPath,
   projectsPath,
@@ -53,15 +54,12 @@ const PROJECT_SECTION_ICON: Record<ProjectSection, ReactNode> = {
 };
 
 const CAMPAIGN_SECTION_ICON = {
-  overview: <IconOverview />,
   annotate: <IconPencil />,
   tasks: <IconTaskList />,
   annotations: <IconChart />,
   agents: <IconRobot />,
   settings: <IconGear />,
 };
-
-type CampaignSectionKey = keyof typeof CAMPAIGN_SECTION_ICON;
 
 const projectSectionPath = (projectId: number, section: ProjectSection) =>
   section === 'campaigns' ? projectPath(projectId) : `${projectPath(projectId)}?tab=${section}`;
@@ -85,7 +83,7 @@ type NavItemProps = {
   onNavigate?: () => void;
 };
 
-const DEPTH_PADDING = ['pl-2', 'pl-5', 'pl-8'] as const;
+const DEPTH_PADDING = ['pl-2', 'pl-1.5', 'pl-5'] as const;
 
 const NavItem = ({
   to,
@@ -113,7 +111,9 @@ const NavItem = ({
         {icon}
       </span>
       {!collapsed && (
-        <span className={`flex-1 min-w-0 ${emphasis ? 'break-words leading-[1.3]' : 'truncate'}`}>
+        <span
+          className={`flex-1 min-w-0 ${emphasis ? 'line-clamp-2 break-words leading-[1.3]' : 'truncate'}`}
+        >
           {label}
         </span>
       )}
@@ -134,12 +134,16 @@ const NavItem = ({
   );
 };
 
-const SectionLabel = ({ children, collapsed }: { children: string; collapsed: boolean }) =>
-  collapsed ? (
-    <div className="mx-2 my-2 border-t border-neutral-200" />
-  ) : (
-    <div className="px-2 pt-5 pb-1 text-[11px] font-medium text-neutral-400">{children}</div>
-  );
+/** The pages of the project or campaign above them, hung on a guide line. */
+const Pages = ({ children, collapsed }: { children: ReactNode; collapsed: boolean }) => (
+  <div
+    className={`flex flex-col gap-px ${collapsed ? '' : 'ml-[17px] border-l border-neutral-200 pl-1'}`}
+  >
+    {children}
+  </div>
+);
+
+const Divider = () => <div className="mx-2 my-1.5 border-t border-neutral-200" />;
 
 /**
  * Navigation, from the top: where you can go, the place you are in (a project,
@@ -236,7 +240,10 @@ export const AppSidebar = ({
           )}
         </div>
 
-        <nav aria-label={t('nav.main')} className="flex-1 overflow-y-auto px-2 py-2">
+        <nav
+          aria-label={t('nav.main')}
+          className={`flex-1 overflow-y-auto px-2 ${collapsed ? 'py-1' : 'py-2'}`}
+        >
           <div className="flex flex-col gap-px">
             <NavItem
               to="/"
@@ -256,7 +263,7 @@ export const AppSidebar = ({
 
           {project && projectId !== null && (
             <>
-              <SectionLabel collapsed={collapsed}>{t('sidebar.currentProject')}</SectionLabel>
+              <Divider />
               <div className="flex flex-col gap-px" data-testid="sidebar-project">
                 <NavItem
                   to={projectPath(projectId)}
@@ -265,57 +272,61 @@ export const AppSidebar = ({
                   emphasis
                   {...item}
                 />
-                {campaignId === null &&
-                  projectSections(project).map((section) => (
-                    <NavItem
-                      key={section}
-                      to={projectSectionPath(projectId, section)}
-                      depth={1}
-                      active={onProjectPage && openProjectSection === section}
-                      icon={PROJECT_SECTION_ICON[section]}
-                      label={t(`sidebar.projectSections.${section}`)}
-                      {...item}
-                    />
-                  ))}
+                {campaignId === null && (
+                  <Pages collapsed={collapsed}>
+                    {projectSections(project).map((section) => (
+                      <NavItem
+                        key={section}
+                        to={projectSectionPath(projectId, section)}
+                        depth={1}
+                        active={onProjectPage && openProjectSection === section}
+                        icon={PROJECT_SECTION_ICON[section]}
+                        label={t(`sidebar.projectSections.${section}`)}
+                        {...item}
+                      />
+                    ))}
+                  </Pages>
+                )}
                 {campaignId !== null && campaign && (
-                  <>
-                    {collapsed ? (
-                      <div className="mx-2 my-1.5 border-t border-neutral-200" />
-                    ) : (
-                      <div
-                        className="pl-5 pr-2 pt-0.5 pb-0.5 text-[13px] font-medium leading-[1.3] break-words text-neutral-900"
-                        title={campaign.name}
-                      >
-                        {capitalizeFirst(campaign.name)}
-                      </div>
-                    )}
-                    {campaignSections(campaign).map((section) => {
-                      const key: CampaignSectionKey = section ?? 'overview';
-                      return (
-                        <NavItem
-                          key={key}
-                          to={campaignPath(projectId, campaignId, section ?? undefined)}
-                          depth={2}
-                          active={openCampaignSection === section}
-                          icon={CAMPAIGN_SECTION_ICON[key]}
-                          label={t(`sidebar.campaignSections.${key}`)}
-                          {...item}
-                        />
-                      );
-                    })}
-                  </>
+                  <Pages collapsed={collapsed}>
+                    <div className="flex flex-col gap-px" data-testid="sidebar-campaign">
+                      <NavItem
+                        to={campaignPath(projectId, campaignId)}
+                        depth={1}
+                        active={openCampaignSection === null}
+                        icon={<IconOverview />}
+                        label={capitalizeFirst(campaign.name)}
+                        emphasis
+                        {...item}
+                      />
+                      {campaignSections(campaign).map(
+                        (section) =>
+                          section && (
+                            <NavItem
+                              key={section}
+                              to={campaignPath(projectId, campaignId, section)}
+                              depth={2}
+                              active={openCampaignSection === section}
+                              icon={CAMPAIGN_SECTION_ICON[section]}
+                              label={t(`sidebar.campaignSections.${section}`)}
+                              {...item}
+                            />
+                          )
+                      )}
+                    </div>
+                  </Pages>
                 )}
               </div>
             </>
           )}
         </nav>
 
-        <div className="flex flex-col gap-px px-2 pb-2">
+        <div className="flex flex-col gap-px border-t border-neutral-200 px-2 py-1.5">
           <NavItem
             to={helpPath()}
             icon={<IconBook />}
             label={t('sidebar.helpGuides')}
-            active={pathname === helpPath()}
+            active={pathname === helpPath() || pathname === updatesPath()}
             {...item}
           />
           {isPlatformAdmin && (
@@ -341,7 +352,7 @@ export const AppSidebar = ({
           )}
         </div>
 
-        <div className="px-2 py-2 border-t border-neutral-200">
+        <div className="border-t border-neutral-200 px-2 py-2">
           <AccountMenu collapsed={collapsed} onNavigate={close} />
         </div>
       </aside>
