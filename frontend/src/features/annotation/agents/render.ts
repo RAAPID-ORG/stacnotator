@@ -15,7 +15,9 @@ import type BaseLayer from 'ol/layer/Base';
 import TileLayer from 'ol/layer/Tile';
 import { intersects } from 'ol/extent';
 import { fromLonLat } from 'ol/proj';
+import type ImageTile from 'ol/ImageTile';
 import type Tile from 'ol/Tile';
+import type UrlTile from 'ol/source/UrlTile';
 import type TileSource from 'ol/source/Tile';
 import type { TileSourceEvent } from 'ol/source/Tile';
 import TileState from 'ol/TileState';
@@ -313,7 +315,7 @@ async function drawCell(
   if (footprint) layers.push(footprint);
 
   const mpp = metersPerPixel(center.lat, zoom);
-  const { image, tileErrors, complete } = await renderMap(
+  const { image, tileErrors, emptyTiles, complete } = await renderMap(
     stage,
     layers,
     [center.lon, center.lat],
@@ -322,9 +324,7 @@ async function drawCell(
   );
   const warning = !complete
     ? 'tiles still missing when drawn: hatched areas are no data'
-    : tileErrors
-      ? `${tileErrors} tiles failed: hatched areas are no data`
-      : undefined;
+    : tileWarning(tileErrors, emptyTiles);
   return {
     image,
     rect,
@@ -341,6 +341,46 @@ async function drawCell(
       ...(!complete ? { tiles_missing: true } : {}),
     },
   };
+}
+
+/** The tiler's answer when no scene of the slice passes its filters (MPC and titiler-pgstac). */
+export const isEmptyTileResponse = (status: number, body: string): boolean =>
+  status === 404 && body.includes('No assets found');
+
+export function tileWarning(failed: number, empty: number): string | undefined {
+  const parts = [
+    ...(empty
+      ? [
+          `${empty} tiles have no scene for these dates (none passes the imagery filters, such as cloud cover)`,
+        ]
+      : []),
+    ...(failed ? [`${failed} tiles failed to load`] : []),
+  ];
+  return parts.length ? `${parts.join('; ')}: hatched areas are no data` : undefined;
+}
+
+/** An image tile hides its HTTP status, so ask once more for the failed ones to tell a date
+ *  without a scene, which drawing again never fills, from a tile that failed to load. */
+async function countEmptyTiles(errored: [Tile, TileSource][], view: View): Promise<number> {
+  const empty = await Promise.all(
+    errored.map(async ([tile, source]) => {
+      const url = (source as UrlTile).getTileUrlFunction()?.(
+        tile.tileCoord,
+        1,
+        view.getProjection()
+      );
+      if (!url) return false;
+      try {
+        const credentials =
+          (tile as ImageTile).getCrossOrigin?.() === 'use-credentials' ? 'include' : 'omit';
+        const response = await fetch(url, { credentials });
+        return isEmptyTileResponse(response.status, await response.text());
+      } catch {
+        return false;
+      }
+    })
+  );
+  return empty.filter(Boolean).length;
 }
 
 function taskFootprint(wkt: string): LayerSpec | null {
@@ -394,7 +434,12 @@ async function renderMap(
   center: [number, number],
   zoom: number,
   size: number
-): Promise<{ image: HTMLCanvasElement; tileErrors: number; complete: boolean }> {
+): Promise<{
+  image: HTMLCanvasElement;
+  tileErrors: number;
+  emptyTiles: number;
+  complete: boolean;
+}> {
   const target = document.createElement('div');
   target.style.width = `${size}px`;
   target.style.height = `${size}px`;
@@ -403,8 +448,8 @@ async function renderMap(
   const layers = specs.map(createLayer);
   // OpenLayers counts an errored tile as finished, so rendercomplete can fire
   // before the layer's error recovery has retried it.
-  const failed = new Set<Tile>();
-  const settled = () => [...failed].every((tile) => !tileRetryPending(tile));
+  const failed = new Map<Tile, TileSource>();
+  const settled = () => [...failed.keys()].every((tile) => !tileRetryPending(tile));
   const tileSources = layers
     .map((layer) => (layer instanceof TileLayer ? (layer.getSource() as TileSource | null) : null))
     .filter((source): source is TileSource => source != null);
@@ -426,7 +471,7 @@ async function renderMap(
   };
   const listeners = tileSources.map((source) => {
     const onError = ({ tile }: TileSourceEvent) => {
-      if (inView(source, tile)) failed.add(tile);
+      if (inView(source, tile)) failed.set(tile, source);
     };
     const onLoaded = ({ tile }: TileSourceEvent) => failed.delete(tile);
     source.on('tileloaderror', onError);
@@ -461,8 +506,10 @@ async function renderMap(
       });
       map.renderSync();
     });
-    const tileErrors = [...failed].filter((tile) => tile.getState() === TileState.ERROR).length;
-    return { image: composite(target, size), tileErrors, complete };
+    const errored = [...failed].filter(([tile]) => tile.getState() === TileState.ERROR);
+    const image = composite(target, size);
+    const emptyTiles = await countEmptyTiles(errored, view);
+    return { image, tileErrors: errored.length - emptyTiles, emptyTiles, complete };
   } finally {
     clearInterval(pump);
     listeners.forEach((remove) => remove());
