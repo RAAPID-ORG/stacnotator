@@ -98,7 +98,7 @@ make ci-check        # everything CI runs, including all end-to-end specs
 
 If users or operators will notice the change, add a line under "Unreleased" in
 [CHANGELOG.md](CHANGELOG.md) (or `sdk/CHANGELOG.md` for the SDK). How releases are
-versioned and cut is in [docs/releasing.md](docs/releasing.md).
+versioned and cut is in [docs/development.md](docs/development.md#releases).
 
 ### Commits and pull requests
 

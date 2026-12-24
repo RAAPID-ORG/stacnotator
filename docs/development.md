@@ -111,4 +111,25 @@ See [deployment/azure/README.md](../deployment/azure/README.md) for the full dep
 
 ## Releases
 
-Versioned releases are tags on `main`, cut after the production deployment of that commit is healthy. The `Release` and `Release SDK` workflows publish them. See [releasing.md](releasing.md) for versioning, the changelog and the steps.
+A release is a tag on `main`. It deploys nothing: production already deploys on every push to `main`, and the tag is set afterwards on a commit that is running.
+
+| Artifact                      | Version lives in                         | Tag          | Workflow          |
+| ----------------------------- | ---------------------------------------- | ------------ | ----------------- |
+| Application                   | `backend/pyproject.toml`, `CITATION.cff` | `vX.Y.Z`     | `release.yml`     |
+| Python SDK, `stacnotator-sdk` | `sdk/pyproject.toml`                     | `sdk-vX.Y.Z` | `release-sdk.yml` |
+
+`release.yml` refuses a tag that is not on `main` or does not match those versions and a `CHANGELOG.md` section. It then pushes the backend image to `ghcr.io/raapid-org/stacnotator-backend` and creates the GitHub release from the changelog section plus the list of merged pull requests; Zenodo archives that release under the project DOI. The frontend is not published as an image because its API address and sign-in configuration are compiled in. `release-sdk.yml` runs the SDK tests, builds the package and publishes it to PyPI after approval of the `pypi` environment.
+
+**Versioning.** [Semantic Versioning](https://semver.org/). Until 1.0, a minor version may break and a patch version may not. Breaking means an operator or integrator has to act: an environment variable renamed, removed or newly required; a migration that `alembic upgrade head` cannot apply alone; an `/api` endpoint or export column the SDK or exports rely on changing shape; a newer tiler being required. Such a change gets an "Upgrade notes" subsection in the changelog.
+
+**Changelog.** `CHANGELOG.md` and `sdk/CHANGELOG.md` are written for users and operators. A pull request they will notice adds a line under "Unreleased"; refactors, tests and CI changes stay out.
+
+**Cutting an application release:**
+
+1. On a branch: `cd backend && uv version X.Y.Z`, set `version` and `date-released` in `CITATION.cff`, and rename the changelog's "Unreleased" section to `## [X.Y.Z] - YYYY-MM-DD` with a new empty "Unreleased" above it.
+2. Merge through `develop` into `main` and wait for the production deployment to report healthy.
+3. `git tag -a vX.Y.Z -m "STACNotator X.Y.Z"` on that commit and push the tag.
+
+The SDK is the same with `sdk/pyproject.toml`, `sdk/CHANGELOG.md` and an `sdk-vX.Y.Z` tag. If a workflow check fails nothing is published: fix the cause, delete the tag and tag again.
+
+**One-time setup outside the repository:** a tag ruleset restricting who may push `v*` and `sdk-v*` tags; public visibility for the `stacnotator-backend` package after its first push; a PyPI [trusted publisher](https://docs.pypi.org/trusted-publishers/) for `stacnotator-sdk` (workflow `release-sdk.yml`, environment `pypi`) and that GitHub Environment with required reviewers.

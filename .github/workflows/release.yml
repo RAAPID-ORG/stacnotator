@@ -2,7 +2,7 @@ name: Release
 
 # Publishes a release from a version tag: checks the tag against the versions in
 # the repository, pushes the backend image, and creates the GitHub release that
-# Zenodo archives. The process around it is in docs/releasing.md.
+# Zenodo archives. The process around it is in docs/development.md.
 
 on:
   push:

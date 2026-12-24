@@ -198,12 +198,12 @@ disabled in production. Read the deployment guide before exposing an instance.
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | [Architecture](docs/architecture.md)                              | FastAPI backend, React/Vite/OpenLayers frontend, PostgreSQL with PostGIS and pgvector, and the optional tiler. |
 | [Features](docs/features.md)                                      | Campaigns, imagery, annotation, review, and visualizers.                                                       |
-| [Development](docs/development.md)                                | Repository workflow, code generation, checks, and CI.                                                          |
+| [Development](docs/development.md)                                | Repository workflow, code generation, checks, CI, and releases.                                                |
 | [Tile serving](docs/tile-serving.md) and [tilers](docs/tilers.md) | Imagery providers, compositing, access control, and deployment topology.                                       |
 | [Labelling policy](docs/labelling-policy.md)                      | Who can annotate, review, and contribute to task completion.                                                   |
 | [Python SDK](sdk/README.md)                                       | Installation, annotation access, and active-learning examples.                                                 |
 | [Agentic labelling](docs/agentic-labelling.md)                    | Agent setup and MCP integration.                                                                               |
-| [Releasing](docs/releasing.md) and [changelog](CHANGELOG.md)      | Versioning, release steps, and what changed in each version.                                                   |
+| [Changelog](CHANGELOG.md)                                         | What changed in each version.                                                                                  |
 
 Application code lives in `backend/` and `frontend/`, database image
 configuration in `db/`, and the Python client in `sdk/`. Development and

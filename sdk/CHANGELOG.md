@@ -2,7 +2,7 @@
 
 Changes to the `stacnotator-sdk` Python package. Versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and are tagged
-`sdk-vX.Y.Z`; see [docs/releasing.md](../docs/releasing.md).
+`sdk-vX.Y.Z`; see [docs/development.md](../docs/development.md#releases).
 
 ## [Unreleased]
 

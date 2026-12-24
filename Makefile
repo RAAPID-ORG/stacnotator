@@ -7,8 +7,7 @@
 	dev-restore-backup \
 	az-deploy-prod az-deploy-dev az-deploy-dev-dry-run az-sync-prod-to-dev \
 	az-download-prod-db az-download-dev-db \
-	az-logs-prod az-logs-dev az-bootstrap-prod az-bootstrap-dev \
-	release-prepare
+	az-logs-prod az-logs-dev az-bootstrap-prod az-bootstrap-dev
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
@@ -325,10 +324,3 @@ az-bootstrap-prod: ## One-time prod setup: Key Vault secrets, Static Web App, wo
 
 az-bootstrap-dev: ## One-time dev setup: Key Vault secrets, Static Web App, workload profile
 	./deployment/azure/bootstrap.sh dev
-
-###################################################
-# Release Commands
-###################################################
-
-release-prepare: ## Write a release version into the repo: make release-prepare VERSION=0.2.0
-	@./scripts/prepare-release.sh "$(VERSION)"

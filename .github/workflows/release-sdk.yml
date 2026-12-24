@@ -1,7 +1,7 @@
 name: Release SDK
 
 # Publishes stacnotator-sdk to PyPI from an sdk-vX.Y.Z tag, using PyPI trusted
-# publishing (no stored token). One-time setup is in docs/releasing.md.
+# publishing (no stored token). One-time setup is in docs/development.md.
 
 on:
   push:
