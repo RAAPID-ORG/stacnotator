@@ -178,6 +178,34 @@ class TestKrippendorffAlpha:
         }
         assert _calculate_krippendorff_alpha(data) == pytest.approx(1.0)
 
+    def test_matches_krippendorffs_published_example(self):
+        """The nominal example of Krippendorff (2011), "Computing Krippendorff's
+        Alpha-Reliability": four observers, twelve units, some values missing."""
+        observers = [uuid4() for _ in range(4)]
+        ratings = [
+            [1, 2, 3, 3, 2, 1, 4, 1, 2, None, None, None],
+            [1, 2, 3, 3, 2, 2, 4, 1, 2, 5, None, 3],
+            [None, 3, 3, 3, 2, 3, 4, 2, 2, 5, 1, None],
+            [1, 2, 3, 3, 2, 4, 4, 1, 2, 5, 1, None],
+        ]
+        data = {
+            unit: [(observer, row[unit]) for observer, row in zip(observers, ratings, strict=True)]
+            for unit in range(12)
+        }
+        assert _calculate_krippendorff_alpha(data) == pytest.approx(0.743, abs=5e-4)
+
+    def test_skipped_answers_are_missing_values(self):
+        u1, u2, u3 = uuid4(), uuid4(), uuid4()
+        with_skips = {
+            1: [(u1, 1), (u2, 1), (u3, None)],
+            2: [(u1, 2), (u2, 1), (u3, None)],
+            3: [(u1, 2), (u2, None)],
+        }
+        without = {1: [(u1, 1), (u2, 1)], 2: [(u1, 2), (u2, 1)]}
+        assert _calculate_krippendorff_alpha(with_skips) == pytest.approx(
+            _calculate_krippendorff_alpha(without)
+        )
+
 
 type TaskAnswers = dict[int, list[tuple[UUID, Answer]]]
 

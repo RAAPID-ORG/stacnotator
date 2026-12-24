@@ -12,7 +12,6 @@ dependencies = [
     "geoalchemy2>=0.18.1",
     "geopandas>=1.0.1",
     "httpx>=0.28.0",
-    "krippendorff>=0.6.1",
     "pandas>=2.3.3",
     "pgvector>=0.3.6",
     "psycopg2-binary>=2.9.11",
