@@ -108,3 +108,7 @@ Backend tests are split: pure logic lives in DB-free unit tests under `backend/t
 - **Dev:** run the `Deploy Dev` workflow manually (`workflow_dispatch`); it only runs on `develop` and is gated by the `dev` Environment. Can be run via the GH Action -> workflows page.
 
 See [deployment/azure/README.md](../deployment/azure/README.md) for the full deployment workflow.
+
+## Releases
+
+Versioned releases are tags on `main`, cut after the production deployment of that commit is healthy. The `Release` and `Release SDK` workflows publish them. See [releasing.md](releasing.md) for versioning, the changelog and the steps.

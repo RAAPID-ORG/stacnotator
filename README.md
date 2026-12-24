@@ -203,6 +203,7 @@ disabled in production. Read the deployment guide before exposing an instance.
 | [Labelling policy](docs/labelling-policy.md)                      | Who can annotate, review, and contribute to task completion.                                                   |
 | [Python SDK](sdk/README.md)                                       | Installation, annotation access, and active-learning examples.                                                 |
 | [Agentic labelling](docs/agentic-labelling.md)                    | Agent setup and MCP integration.                                                                               |
+| [Releasing](docs/releasing.md) and [changelog](CHANGELOG.md)      | Versioning, release steps, and what changed in each version.                                                   |
 
 Application code lives in `backend/` and `frontend/`, database image
 configuration in `db/`, and the Python client in `sdk/`. Development and
