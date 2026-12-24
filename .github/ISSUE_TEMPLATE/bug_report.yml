@@ -1,0 +1,72 @@
+name: Bug report
+description: Something does not work as documented or expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems do not belong here. Report them privately as described in
+        [SECURITY.md](https://github.com/RAAPID-ORG/stacnotator/blob/main/SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The shortest sequence that shows the problem. Name the page, the campaign mode (Tasks or Explore) and the imagery source if they matter.
+      placeholder: |
+        1. Open a campaign with ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release tag or commit SHA of the instance you ran.
+      placeholder: v0.1.0 or a commit SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - Local development stack (make dev-up)
+        - Docker Compose production deployment
+        - Azure deployment
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Annotation page
+        - Campaign setup and imagery
+        - Tasks, assignments and review
+        - Visualizers
+        - Organizations, projects and members
+        - Python SDK or labelling agents
+        - Tiler
+        - Deployment
+        - Documentation
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: Browser console errors, backend log lines with their `request_id`, screenshots. Remove API keys, tokens and personal data first.
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Firefox 142 on Ubuntu 24.04
