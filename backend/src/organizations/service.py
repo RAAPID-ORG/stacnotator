@@ -389,6 +389,11 @@ def revoke_invite(
     db.commit()
 
 
+def has_pending_invite(db: Session, email: str) -> bool:
+    invited = select(Invite.id).where(Invite.email == email.strip().lower()).limit(1)
+    return db.scalar(invited) is not None
+
+
 def consume_invites_for_new_user(db: Session, user: User) -> None:
     """Redeem every invite matching the new user's lowercased email: org
     invites become active non-admin memberships, project invites non-admin

@@ -22,6 +22,11 @@ DEV_TILER_TOKEN_SECRET = "dev-tiler-secret-change-in-production"  # noqa: S105
 DEV_APIKEY_ENCRYPTION_SECRET = base64.b64encode(b"stacnotator-dev-insecure-key-32b").decode()
 
 
+def _parse_names(v: str) -> frozenset[str]:
+    """A comma-separated list of emails or domains, trimmed and lowercased."""
+    return frozenset(name.strip().lower() for name in v.split(",") if name.strip())
+
+
 def _parse_origins(v: str | list[str]) -> list[str]:
     """CORS_ORIGINS as a JSON array, a comma-separated string, or already a list."""
     if isinstance(v, list):
@@ -172,6 +177,44 @@ class Settings(BaseSettings):
         if self.ENVIRONMENT == "production" and self.AUTH_PROVIDER == "local":
             raise ValueError("AUTH_PROVIDER=local cannot be used with ENVIRONMENT=production")
         return self
+
+    # Who may create an account on first sign-in. "open": anyone the auth provider
+    # authenticates. "invite": only an email an organization or project admin has
+    # invited, or one named by the two lists below. Accounts that already exist are
+    # never affected. Neither list grants a role: a new account has no memberships.
+    REGISTRATION_MODE: Literal["open", "invite"] = "open"
+    # Comma-separated. A domain matches the whole part after the last "@", so
+    # "example.org" admits a@example.org and neither a@sub.example.org nor
+    # a@notexample.org.
+    REGISTRATION_ALLOWED_DOMAINS: str = ""
+    REGISTRATION_ALLOWED_EMAILS: str = ""
+
+    @field_validator("REGISTRATION_ALLOWED_DOMAINS", mode="after")
+    @classmethod
+    def _domains_must_be_bare_hosts(cls, v: str) -> str:
+        for domain in _parse_names(v):
+            if "@" in domain or "*" in domain or "." not in domain:
+                raise ValueError(
+                    f"REGISTRATION_ALLOWED_DOMAINS: {domain!r} is not a domain like example.org"
+                )
+        return v
+
+    @field_validator("REGISTRATION_ALLOWED_EMAILS", mode="after")
+    @classmethod
+    def _emails_must_have_one_at(cls, v: str) -> str:
+        for email in _parse_names(v):
+            local, _, domain = email.rpartition("@")
+            if not local or "." not in domain:
+                raise ValueError(f"REGISTRATION_ALLOWED_EMAILS: {email!r} is not an email address")
+        return v
+
+    @property
+    def registration_allowed_domains(self) -> frozenset[str]:
+        return _parse_names(self.REGISTRATION_ALLOWED_DOMAINS)
+
+    @property
+    def registration_allowed_emails(self) -> frozenset[str]:
+        return _parse_names(self.REGISTRATION_ALLOWED_EMAILS)
 
     # Firebase credentials: can be either a file path or direct JSON content
     FIREBASE_CREDENTIALS_PATH: str | None = None

@@ -143,3 +143,33 @@ class TestOptionalFields:
     def test_auth_provider_defaults_to_firebase(self):
         s = _make_settings()
         assert s.AUTH_PROVIDER == "firebase"
+
+
+class TestRegistration:
+    def test_is_open_unless_configured(self):
+        assert _make_settings().REGISTRATION_MODE == "open"
+
+    def test_lists_are_read_from_comma_separated_env_values(self):
+        settings = _make_settings_from_env(
+            {
+                "REGISTRATION_MODE": "invite",
+                "REGISTRATION_ALLOWED_DOMAINS": "Example.org, lab.example",
+                "REGISTRATION_ALLOWED_EMAILS": " Owner@Partner.example ",
+            }
+        )
+        assert settings.registration_allowed_domains == {"example.org", "lab.example"}
+        assert settings.registration_allowed_emails == {"owner@partner.example"}
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"REGISTRATION_MODE": "closed"},
+            {"REGISTRATION_ALLOWED_DOMAINS": "*.example.org"},
+            {"REGISTRATION_ALLOWED_DOMAINS": "ada@example.org"},
+            {"REGISTRATION_ALLOWED_DOMAINS": "org"},
+            {"REGISTRATION_ALLOWED_EMAILS": "example.org"},
+        ],
+    )
+    def test_a_malformed_value_stops_startup(self, overrides):
+        with pytest.raises(ValidationError):
+            _make_settings(**overrides)

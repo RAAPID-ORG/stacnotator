@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from src.auth.constants import TERMS_VERSION
 from src.auth.dependencies import require_authenticated_user, require_platform_admin
+from src.auth.grant_admin import NoSuchAccount, grant_admin_to_email
 from src.auth.models import User
 from src.auth.providers.base import ExternalAuthEmailNotVerified
 from src.auth.router import edit_user_info as router_edit_user_info
@@ -89,6 +90,55 @@ class TestRegisterUser:
         assert created.email == "new@test.com"
         assert created.issuer == "firebase"
         db.commit.assert_called_once()
+
+    def _register_in_invite_mode(self, email, *, invited, grants_platform_admin=False):
+        db = _mock_db()
+        db.scalar.return_value = 7 if invited else None
+        settings = MagicMock(
+            REGISTRATION_MODE="invite",
+            registration_allowed_emails=frozenset(),
+            registration_allowed_domains=frozenset({"example.org"}),
+        )
+        with (
+            patch("src.auth.service._get_user_by_external_id", return_value=None),
+            patch("src.auth.service._get_user_by_email", return_value=None),
+            patch("src.auth.service.get_settings", return_value=settings),
+        ):
+            register_user(db, {"uid": "new-1", "email": email}, "firebase", grants_platform_admin)
+        return db
+
+    def test_invite_mode_refuses_an_uninvited_email_and_creates_nothing(self):
+        with pytest.raises(HTTPException) as error:
+            self._register_in_invite_mode("stranger@elsewhere.net", invited=False)
+        assert error.value.status_code == 403
+        assert error.value.detail == "registration_closed"
+
+    @pytest.mark.parametrize(
+        ("email", "invited"),
+        [("stranger@elsewhere.net", True), ("ada@example.org", False)],
+    )
+    def test_invite_mode_admits_an_invited_email_or_an_allowed_domain(self, email, invited):
+        db = self._register_in_invite_mode(email, invited=invited)
+        created = db.add.call_args_list[0].args[0]
+        assert created.email == email
+        assert created.is_platform_admin is False
+
+    def test_invite_mode_leaves_existing_accounts_alone(self):
+        db = _mock_db()
+        existing = _make_user(email="stranger@elsewhere.net")
+        settings = MagicMock(REGISTRATION_MODE="invite")
+        with (
+            patch("src.auth.service._get_user_by_external_id", return_value=existing),
+            patch("src.auth.service.get_settings", return_value=settings),
+        ):
+            token = {"uid": existing.external_uid, "email": existing.email}
+            assert register_user(db, token, "firebase") is existing
+
+    def test_the_local_admin_registers_in_invite_mode(self):
+        db = self._register_in_invite_mode(
+            "admin@localhost", invited=False, grants_platform_admin=True
+        )
+        assert db.add.call_args_list[0].args[0].is_platform_admin is True
 
     def test_no_username_is_derived_from_the_token(self):
         """The provider's name is not unique, and usernames have to be: the
@@ -402,3 +452,26 @@ def test_the_address_book_leaves_labelling_agents_out():
 
     statement = str(db.scalars.call_args.args[0].compile(compile_kwargs={"literal_binds": True}))
     assert "users.issuer != 'agent'" in statement
+
+
+class TestGrantAdminToEmail:
+    def test_promotes_the_one_matching_account(self):
+        db = _mock_db()
+        user = _make_user(email="owner@lab.example")
+        db.scalars.return_value.all.return_value = [user]
+        assert grant_admin_to_email(db, " Owner@Lab.Example ") == (user, True)
+        assert user.is_platform_admin is True
+        db.commit.assert_called_once()
+
+    def test_reports_an_account_that_is_already_admin_without_writing(self):
+        db = _mock_db()
+        user = _make_user(admin=True)
+        db.scalars.return_value.all.return_value = [user]
+        assert grant_admin_to_email(db, user.email) == (user, False)
+        db.commit.assert_not_called()
+
+    def test_refuses_an_email_with_no_account(self):
+        db = _mock_db()
+        with pytest.raises(NoSuchAccount):
+            grant_admin_to_email(db, "nobody@lab.example")
+        db.commit.assert_not_called()

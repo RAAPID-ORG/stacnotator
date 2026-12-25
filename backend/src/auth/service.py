@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session
 from src.auth.constants import AGENT_ISSUER, TERMS_VERSION
 from src.auth.models import User
 from src.auth.providers.base import AuthenticatedUser
+from src.auth.registration import REGISTRATION_CLOSED, may_register
 from src.auth.usernames import username_error
-from src.organizations.service import consume_invites_for_new_user
+from src.config import get_settings
+from src.organizations.service import consume_invites_for_new_user, has_pending_invite
 
 # ============================================================================
 # Internal Helper Functions
@@ -40,6 +42,20 @@ def _email_conflict() -> HTTPException:
     )
 
 
+def _require_admission(db: Session, email: str) -> None:
+    settings = get_settings()
+    if settings.REGISTRATION_MODE == "open":
+        return
+    if not may_register(
+        email,
+        mode=settings.REGISTRATION_MODE,
+        allowed_emails=settings.registration_allowed_emails,
+        allowed_domains=settings.registration_allowed_domains,
+        invited=has_pending_invite(db, email),
+    ):
+        raise HTTPException(status_code=403, detail=REGISTRATION_CLOSED)
+
+
 def _get_user_by_email(db: Session, email: str) -> User | None:
     stmt = select(User).where(User.email == email)
     return db.scalar(stmt)
@@ -60,7 +76,8 @@ def register_user(
     Register or retrieve user from external authentication token.
 
     If user already exists, returns existing user. Otherwise creates
-    a new user record.
+    a new user record, unless REGISTRATION_MODE is "invite" and nothing
+    admits this email (403 registration_closed).
 
     Args:
         db: Database session
@@ -90,6 +107,10 @@ def register_user(
         if existing.issuer == issuer and existing.external_uid == token["uid"]:
             return existing
         raise _email_conflict()
+
+    # The local provider's single built-in user is the instance's own admin.
+    if not grants_platform_admin:
+        _require_admission(db, email)
 
     # No name is derived here: a username has to be unique, and the one the
     # provider hands over (a Google display name, an email local part) is not.
