@@ -35,6 +35,8 @@ on:
         required: false
       CUSTOM_DOMAINS:
         required: false
+      REGISTRATION_ALLOWED_EMAILS:
+        required: false
 
 jobs:
   deploy:
@@ -84,6 +86,9 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           EXTRA_TILERS: ${{ vars.EXTRA_TILERS }}
+          REGISTRATION_MODE: ${{ vars.REGISTRATION_MODE }}
+          REGISTRATION_ALLOWED_DOMAINS: ${{ vars.REGISTRATION_ALLOWED_DOMAINS }}
+          REGISTRATION_ALLOWED_EMAILS: ${{ secrets.REGISTRATION_ALLOWED_EMAILS }}
           TILER_AZURE_SIGNING: ${{ vars.TILER_AZURE_SIGNING }}
           DEPLOY_ENV: ${{ inputs.deploy-env }}
         run: ./deployment/azure/deploy.sh "$DEPLOY_ENV"

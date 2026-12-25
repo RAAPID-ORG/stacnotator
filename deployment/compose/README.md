@@ -69,26 +69,54 @@ same Compose command followed by `logs --tail=100 backend gateway`.
 
 Register through the application, verify the email if using email/password, and
 choose a username. Firebase users are not automatically platform administrators.
-Promote your account once through the database:
+Promote your account once, from the host:
 
 ```bash
 docker compose --env-file .env.production \
-  -f docker-compose.prod.yml -f deployment/compose/compose.https.yml exec db \
-  sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+  -f docker-compose.prod.yml -f deployment/compose/compose.https.yml exec backend \
+  python -m src.auth.grant_admin you@example.org
 ```
 
-In the SQL session, use the UID from Firebase Authentication:
-
-```sql
-UPDATE auth.users
-SET is_platform_admin = true
-WHERE issuer = 'firebase' AND external_uid = '<YOUR-FIREBASE-UID>'
-RETURNING id, display_name;
-```
-
-Confirm that exactly your account was updated, then exit with `\q` and reload
-the app. Use Platform admin to approve organizations and manage access.
+The command changes exactly one existing account and prints which one. It
+refuses an email nobody has signed in with. Reload the app, then use Platform
+admin to approve organizations, grant further administrators and manage access.
 Do not run the development seeding script against a production database.
+
+### Restrict who can sign up
+
+By default anyone who can sign in with Firebase gets an account. A new account
+has no memberships and sees no projects, but it can request an organization.
+To run an instance for a closed group, set in `.env.production`:
+
+```dotenv
+REGISTRATION_MODE=invite
+REGISTRATION_ALLOWED_DOMAINS=example.org
+REGISTRATION_ALLOWED_EMAILS=first.admin@partner.example
+```
+
+In `invite` mode a first sign-in only creates an account when one of these holds:
+
+- an organization or project admin has invited that email address (Members >
+  Invite). The app sends no email; tell the person to sign up with that address
+- the address is on a domain in `REGISTRATION_ALLOWED_DOMAINS`. The domain has to
+  equal the whole part after the `@`, so `example.org` does not admit
+  `sub.example.org`
+- the address is listed in `REGISTRATION_ALLOWED_EMAILS`. Use this for the first
+  administrator, who has to sign in before anyone can invite
+
+Everyone else is told the instance is invite-only. Both lists only admit; they
+grant no role. Recreate the backend after changing them
+(`up -d backend` with the Compose command above).
+
+Things this setting does not do:
+
+- It does not remove accounts that already exist. Review Platform admin > Users
+  after switching from `open`.
+- It does not stop a person from holding a Firebase account. To prevent that too,
+  turn off "Enable create (sign-up)" under Authentication > Settings > User
+  actions in the Firebase console and create accounts there.
+- It does not take access away later. There is no way yet to block an account;
+  remove the person's memberships, and disable their Firebase user.
 
 ## Optional imagery services
 

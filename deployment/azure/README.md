@@ -345,6 +345,7 @@ Safety relies on:
    | `AZURE_RESOURCE_GROUP` | The environment's resource group name |
    | `EE_SERVICE_ACCOUNT` | Same Earth Engine SA used in `.env.deploy.<env>` |
    | `CUSTOM_DOMAINS` | Extra origins appended to `CORS_ORIGINS`. Optional; prod only in practice |
+   | `REGISTRATION_ALLOWED_EMAILS` | Optional. Comma-separated addresses admitted in `invite` mode, e.g. the first administrator. A secret because the repo and its logs are public |
 
    `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` are shared with the prod workflow. Check where they live by opening Settings → Environments → `production` → Environment secrets:
    - If they're listed there, copy them into the `dev` Environment too.
@@ -366,6 +367,8 @@ Safety relies on:
    |---|---|
    | `PUBLIC_DOMAIN` | The environment's parent domain. Only needed once the custom domains are bound (see [Custom domains](#custom-domains---one-time-per-environment-required-for-hosted-tiler-tiles) above) |
    | `EXTRA_TILERS` | Optional. Additional externally-hosted tilers, inner JSON without outer braces |
+   | `REGISTRATION_MODE` | Optional. `invite` closes sign-up to invited emails and the two lists below; defaults to `open`. See [Restrict who can sign up](../compose/README.md#restrict-who-can-sign-up) |
+   | `REGISTRATION_ALLOWED_DOMAINS` | Optional. Comma-separated email domains admitted in `invite` mode |
    | `TILER_AZURE_SIGNING` | Optional. `true` to let the tiler read internal-storage COGs via managed identity |
    | `VITE_FIREBASE_API_KEY` | Firebase client config, same values `bootstrap.sh` uploads to Key Vault |
    | `VITE_FIREBASE_AUTH_DOMAIN` | " |
@@ -425,8 +428,8 @@ Config reaches a deploy from two places, and the environment always wins over th
 
 | Kind | Names |
 |---|---|
-| Environment secrets | `AZURE_CLIENT_ID`, `AZURE_RESOURCE_GROUP`, `EE_SERVICE_ACCOUNT`, `CUSTOM_DOMAINS` (prod), `TILER_REPO_TOKEN` |
-| Environment variables | `PUBLIC_DOMAIN`, `EXTRA_TILERS`, `TILER_AZURE_SIGNING`, `TILER_REPO_REF`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` |
+| Environment secrets | `AZURE_CLIENT_ID`, `AZURE_RESOURCE_GROUP`, `EE_SERVICE_ACCOUNT`, `CUSTOM_DOMAINS` (prod), `REGISTRATION_ALLOWED_EMAILS`, `TILER_REPO_TOKEN` |
+| Environment variables | `PUBLIC_DOMAIN`, `EXTRA_TILERS`, `TILER_AZURE_SIGNING`, `TILER_REPO_REF`, `REGISTRATION_MODE`, `REGISTRATION_ALLOWED_DOMAINS`, `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` |
 | Repository secrets | `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` |
 
 **Laptop deploys** read `deployment/azure/.env.deploy.<env>` (gitignored; see `.env.deploy.example`). It supplies the same identifiers plus the credential file paths `bootstrap.sh` uploads. It never overrides a variable already present in the environment, so a stray file on a runner cannot influence CI.
@@ -438,8 +441,19 @@ Optional knobs, in either place:
 - `EXTRA_TILERS` - registers additional externally hosted tilers (e.g. a GCP VM tiler) into the backend's `TILERS` registry.
 - `TILER_AZURE_SIGNING` - lets the tiler read internal-storage custom-map COGs via managed identity (passed through as `AZURE_SIGNING_ENABLED`).
 - `CUSTOM_DOMAINS` - extra origins appended to `CORS_ORIGINS`.
+- `REGISTRATION_MODE`, `REGISTRATION_ALLOWED_DOMAINS`, `REGISTRATION_ALLOWED_EMAILS` - close sign-up to invited people; see [Restrict who can sign up](../compose/README.md#restrict-who-can-sign-up).
 - `TILER_NAME` / `TILER_ALLOWS_INGEST` - shared between backend registry and tiler config so `allows_ingest` cannot drift.
 - `TILER_DEDICATED` - put the tiler on a D8 dedicated workload profile (`bootstrap.sh` provisions it).
+
+## First administrator
+
+Firebase users are not platform administrators. After the first deploy, sign in to the app once, then promote that account from an interactive terminal:
+
+```bash
+az containerapp exec -n stacnotator-prod-backend -g <rg> --command "python -m src.auth.grant_admin you@example.org"
+```
+
+It changes exactly one existing account and prints which one. Further administrators are granted in the app under Platform admin.
 
 ## Tiler Authentication
 

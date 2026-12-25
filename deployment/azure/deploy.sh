@@ -98,6 +98,13 @@ BACKEND_ENV=(
     "DEFAULT_TILER=$TILER_NAME"
 )
 [ -n "$TILER_COOKIE_DOMAIN" ] && BACKEND_ENV+=("TILER_COOKIE_DOMAIN=$TILER_COOKIE_DOMAIN")
+# Who may create an account on first sign-in; the backend defaults to open.
+for registration_var in REGISTRATION_MODE REGISTRATION_ALLOWED_DOMAINS REGISTRATION_ALLOWED_EMAILS; do
+    if [ -n "${!registration_var:-}" ]; then
+        BACKEND_ENV+=("$registration_var=${!registration_var}")
+    fi
+done
+ci_mask "${REGISTRATION_ALLOWED_EMAILS:-}"
 
 if [ "$DRY_RUN" = "true" ]; then
     echo -e "${BLUE}Backend secrets:${NC}"
