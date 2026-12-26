@@ -182,7 +182,9 @@ a production environment template and an HTTPS gateway, including database
 persistence, migrations, Firebase setup, and first-administrator provisioning.
 This is a single-host starting point, not a high-availability setup.
 
-Multi-user authentication still depends on Firebase. Earth Engine features,
+Multi-user authentication still depends on Firebase. Sign-up is open by default;
+set `REGISTRATION_MODE=invite` to admit only invited people
+([details](deployment/compose/README.md#restrict-who-can-sign-up)). Earth Engine features,
 paid imagery, and hosted tilers have their own service and credential
 requirements. For a hosted tiler, the browser-facing app and tiler must share
 a registrable domain, with matching token secrets and cookie configuration.

@@ -23,6 +23,9 @@ every merged pull request. The Python SDK is versioned on its own; see
 - Grid sampling for task generation, duplicating selected tasks into a task set,
   and duplicating a campaign into another project.
 - Reviewer assignment for selected tasks and an Any/All user filter.
+- Invite-only registration: `REGISTRATION_MODE=invite` admits only invited emails
+  and the configured domains and addresses, and `python -m src.auth.grant_admin`
+  makes the first platform admin.
 - STAC imagery and overlays read from private Azure storage.
 - Visualization editing with live preview, and band selection from any asset.
 - Adjustable spacing between layout panels.

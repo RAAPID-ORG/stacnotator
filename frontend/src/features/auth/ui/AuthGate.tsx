@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '~/app/providers/AuthProvider';
 import { EmailVerificationScreen } from './EmailVerificationScreen';
+import { RegistrationClosedScreen } from './RegistrationClosedScreen';
 import { LoginScreen } from './LoginScreen';
 import { UsernameGate } from './UsernameGate';
 import { LoadingSpinner } from '~/shared/ui/LoadingSpinner';
@@ -27,6 +28,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   const account = useAccountStore((s) => s.account);
   const accountError = useAccountStore((s) => s.error);
   const emailNotVerified = useAccountStore((s) => s.emailNotVerified);
+  const registrationClosed = useAccountStore((s) => s.registrationClosed);
   const fetchAccount = useAccountStore((s) => s.fetchAccount);
   const clear = useAccountStore((s) => s.clear);
 
@@ -64,6 +66,8 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   if (!loggedIn) return <LoginScreen />;
 
   if (emailNotVerified) return <EmailVerificationScreen />;
+
+  if (registrationClosed) return <RegistrationClosedScreen />;
 
   if (!account && accountError) {
     return (

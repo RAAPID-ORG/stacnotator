@@ -10,6 +10,7 @@ type AccountState = {
   loading: boolean;
   error: string | null;
   emailNotVerified: boolean;
+  registrationClosed: boolean;
   fetchAccount: () => Promise<void>;
   clear: () => void;
 };
@@ -19,9 +20,10 @@ export const useAccountStore = create<AccountState>((set) => ({
   loading: false,
   error: null,
   emailNotVerified: false,
+  registrationClosed: false,
 
   fetchAccount: async () => {
-    set({ loading: true, error: null, emailNotVerified: false });
+    set({ loading: true, error: null, emailNotVerified: false, registrationClosed: false });
     try {
       const { data } = await me();
       set({ account: data, loading: false });
@@ -30,5 +32,12 @@ export const useAccountStore = create<AccountState>((set) => ({
     }
   },
 
-  clear: () => set({ account: null, loading: false, error: null, emailNotVerified: false }),
+  clear: () =>
+    set({
+      account: null,
+      loading: false,
+      error: null,
+      emailNotVerified: false,
+      registrationClosed: false,
+    }),
 }));
