@@ -37,6 +37,8 @@ every merged pull request. The Python SDK is versioned on its own; see
 - Tile sessions are scoped to one campaign or visualizer instead of listing every
   campaign a user can see.
 - Explore reopens where the annotator left it.
+- The development tiler reads local COGs only from the folder set as `COG_DIR`; the
+  repository's `cogs/` folder is gone. Set `COG_DIR=./cogs` to keep using yours.
 - Time series use daily UTC dates, and chart navigation follows the imagery.
 - The sidebar follows the organization, project and campaign hierarchy.
 - Exports and application logs protect annotator privacy.
