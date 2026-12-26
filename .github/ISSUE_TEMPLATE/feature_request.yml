@@ -1,0 +1,33 @@
+name: Feature request
+description: Propose new functionality or a change to existing behaviour
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and where the application falls short today. A concrete annotation or campaign workflow helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What you would like to see. Sketches and examples from other tools are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds
+      description: What you do today instead, and other approaches you considered.
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you implement this?
+      options:
+        - "Yes, I would open a pull request"
+        - "Maybe, with guidance"
+        - "No"
+    validations:
+      required: true

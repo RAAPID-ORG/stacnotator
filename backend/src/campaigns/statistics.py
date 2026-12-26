@@ -5,7 +5,6 @@ from itertools import combinations
 from typing import Any, NamedTuple
 from uuid import UUID
 
-import krippendorff
 import numpy as np
 from sqlalchemy import CompoundSelect, Select, select
 from sqlalchemy.orm import Session
@@ -31,54 +30,37 @@ Answer = int | str | None
 def _calculate_krippendorff_alpha(
     annotations_by_task: dict[int, list[tuple[UUID, Answer]]],
 ) -> float | None:
-    """Krippendorff's Alpha (nominal) over every task with at least two annotators,
-    or None when there is not enough to compare."""
-    # Filter tasks with at least 2 annotations
-    multi_annotated_tasks = {
-        task_id: annots for task_id, annots in annotations_by_task.items() if len(annots) >= 2
-    }
+    """Krippendorff's Alpha (nominal) over every task at least two annotators answered,
+    or None when there is not enough to compare.
 
-    if not multi_annotated_tasks:
-        return None
-
-    all_users = set()
-    codes: dict[int | str, float] = {}
-    for annots in multi_annotated_tasks.values():
+    A skip or a task an annotator never saw is a missing value. With m answers on a
+    task, each ordered pair of them weighs 1 / (m - 1), so every answer counts once:
+    alpha = 1 - observed disagreement / disagreement expected from the label totals.
+    """
+    label_totals: Counter[int | str] = Counter()
+    observed_disagreement = 0.0
+    for annots in annotations_by_task.values():
+        answer_of: dict[UUID, int | str] = {}
         for user_id, answer in annots:
-            all_users.add(user_id)
             if answer is not None:
-                codes.setdefault(answer, float(len(codes)))
+                answer_of.setdefault(user_id, answer)
+        answered = len(answer_of)
+        if answered < 2:
+            continue
+        labels = Counter(answer_of.values())
+        label_totals.update(labels)
+        disagreeing_pairs = answered**2 - sum(count**2 for count in labels.values())
+        observed_disagreement += disagreeing_pairs / (answered - 1)
 
-    if len(codes) < 2:
+    total = sum(label_totals.values())
+    if total < 2:
         return None
-
-    # One row per annotator, one column per task; a skip or a task the
-    # annotator never saw is missing (nan). Answers are nominal codes.
-    users_list = sorted(list(all_users))
-    tasks_list = sorted(list(multi_annotated_tasks.keys()))
-
-    reliability_data = []
-    for user_id in users_list:
-        row = []
-        for task_id in tasks_list:
-            annots = multi_annotated_tasks[task_id]
-            user_code = np.nan
-            for u, answer in annots:
-                if u == user_id and answer is not None:
-                    user_code = codes[answer]
-                    break
-            row.append(user_code)
-        reliability_data.append(row)
-
-    # Convert to numpy array
-    reliability_matrix = np.array(reliability_data)
-
-    # Calculate Krippendorff's Alpha using nominal metric
-    try:
-        alpha = krippendorff.alpha(reliability_matrix, level_of_measurement="nominal")
-        return float(alpha) if not np.isnan(alpha) else None
-    except Exception:
+    expected_disagreement = (total**2 - sum(count**2 for count in label_totals.values())) / (
+        total - 1
+    )
+    if expected_disagreement == 0:
         return None
+    return 1.0 - observed_disagreement / expected_disagreement
 
 
 def _calculate_pairwise_agreement(

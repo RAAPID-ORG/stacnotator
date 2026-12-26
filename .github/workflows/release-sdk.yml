@@ -1,0 +1,89 @@
+name: Release SDK
+
+# Publishes stacnotator-sdk to PyPI from an sdk-vX.Y.Z tag, using PyPI trusted
+# publishing (no stored token). One-time setup is in docs/development.md.
+
+on:
+  push:
+    tags: ["sdk-v[0-9]+.[0-9]+.[0-9]+"]
+
+concurrency:
+  group: release-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require the tag to be on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME does not point at a commit on main."
+            exit 1
+          fi
+
+      - name: Require matching version
+        run: |
+          version="${GITHUB_REF_NAME#sdk-v}"
+          package="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)"
+          if [ "$package" != "$version" ]; then
+            echo "::error file=sdk/pyproject.toml::version is $package, tag is $version"
+            exit 1
+          fi
+          if ! ../scripts/changelog-section.sh "$version" CHANGELOG.md > /dev/null; then
+            echo "::error file=sdk/CHANGELOG.md::no section for $version"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Test
+        run: |
+          uv sync --frozen --extra agent --python 3.12
+          uv run pytest -q
+
+      - name: Build
+        run: uv build --out-dir dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-dist
+          path: sdk/dist/
+          retention-days: 7
+
+  publish:
+    name: Publish to PyPI
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-dist
+          path: dist
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          version: "latest"
+          enable-cache: false
+
+      - name: Publish
+        run: uv publish --trusted-publishing always dist/*
