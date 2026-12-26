@@ -108,6 +108,10 @@ def _stac_search_query() -> dict:
     }
 
 
+# The rest stay unassigned, so labelling agents have open tasks to take.
+ASSIGNED_TASKS = 80
+
+
 def _seed_tasks(db: Session, campaign: Campaign, user: User) -> list[int]:
     task_set_id = db.execute(
         select(TaskSet.id).where(
@@ -134,7 +138,7 @@ def _seed_tasks(db: Session, campaign: Campaign, user: User) -> list[int]:
     )
     db.execute(
         insert(TaskAssignment),
-        [{"task_id": tid, "user_id": user.id} for tid in task_ids],
+        [{"task_id": tid, "user_id": user.id} for tid in task_ids[:ASSIGNED_TASKS]],
     )
     db.commit()
     return task_ids
@@ -224,7 +228,14 @@ def _ensure_dev_org_and_project(db: Session, user: User) -> Project:
                 status=MEMBER_STATUS_ACTIVE,
             )
         )
-        for tiler_name in registry.all_names():
+    # Also on a rerun: a tiler enabled in .env after the first seed is not yet granted.
+    granted = set(
+        db.scalars(
+            select(OrganizationTiler.tiler_name).where(OrganizationTiler.organization_id == org.id)
+        )
+    )
+    for tiler_name in registry.all_names():
+        if tiler_name not in granted:
             db.add(OrganizationTiler(organization_id=org.id, tiler_name=tiler_name))
     project = db.scalar(
         select(Project).where(Project.organization_id == org.id, Project.name == "Ukraine Crops")
@@ -367,6 +378,8 @@ def seed_dev_data(firebase_uid: str | None = None):
                 LabelBase(id=4, name="Water"),
                 LabelBase(id=5, name="Crop Field"),
             ],
+            # The box drawn around each sample; agent labelling needs it.
+            sample_extent_meters=100,
             **UKRAINE_BBOX,
         )
 
@@ -384,7 +397,7 @@ def seed_dev_data(firebase_uid: str | None = None):
         logger.info("Campaign created: id=%d", campaign.id)
         _seed_default_view(db, campaign.id)
 
-        logger.info("Creating and assigning 100 random sample tasks...")
+        logger.info("Creating 100 random sample tasks, %d assigned to you...", ASSIGNED_TASKS)
         task_ids = _seed_tasks(db, campaign, user)
 
         # Explore campaign (same imagery & timeseries, no tasks)
