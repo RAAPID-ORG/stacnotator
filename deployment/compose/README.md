@@ -6,6 +6,10 @@ the FastAPI backend, and the built frontend. Caddy provides HTTPS and sends API
 and frontend requests through the same public origin. No Azure services are
 required, but multi-user authentication still requires Firebase.
 
+This is step 2 of the [deployment guide](../README.md). Set up Firebase first
+([step 1](../README.md#1-set-up-firebase)), and return to the guide afterwards
+for the first administrator and sign-up control.
+
 This setup is a starting point for operators, not a managed service or a
 high-availability deployment. You are responsible for updates, backups,
 monitoring, access controls, and your deployment's privacy notice.
@@ -31,7 +35,7 @@ Edit `.env.production`:
 - Set a unique `POSTGRES_PASSWORD` and generate independent application secrets:
   `openssl rand -hex 32` for `TILER_TOKEN_SECRET` and
   `openssl rand -base64 32` for `APIKEY_ENCRYPTION_SECRET`.
-- Configure Firebase using the [README instructions](../../README.md#firebase-authentication).
+- Use the values from [Set up Firebase](../README.md#1-set-up-firebase).
   Set the three `VITE_FIREBASE_*` values and an absolute path to the Firebase
   Admin SDK JSON key in `FIREBASE_CREDENTIALS_PATH_HOST`. Keep the key outside
   the checkout. The backend runs as a non-root user, so the file and its parent
@@ -65,58 +69,10 @@ backend readiness. Open `https://<APP_DOMAIN>` and check
 `https://<APP_DOMAIN>/readyz`. If startup fails, inspect the services with the
 same Compose command followed by `logs --tail=100 backend gateway`.
 
-### Set up the first administrator
-
-Register through the application, verify the email if using email/password, and
-choose a username. Firebase users are not automatically platform administrators.
-Promote your account once, from the host:
-
-```bash
-docker compose --env-file .env.production \
-  -f docker-compose.prod.yml -f deployment/compose/compose.https.yml exec backend \
-  python -m src.auth.grant_admin you@example.org
-```
-
-The command changes exactly one existing account and prints which one. It
-refuses an email nobody has signed in with. Reload the app, then use Platform
-admin to approve organizations, grant further administrators and manage access.
-Do not run the development seeding script against a production database.
-
-### Restrict who can sign up
-
-By default anyone who can sign in with Firebase gets an account. A new account
-has no memberships and sees no projects, but it can request an organization.
-To run an instance for a closed group, set in `.env.production`:
-
-```dotenv
-REGISTRATION_MODE=invite
-REGISTRATION_ALLOWED_DOMAINS=example.org
-REGISTRATION_ALLOWED_EMAILS=first.admin@partner.example
-```
-
-In `invite` mode a first sign-in only creates an account when one of these holds:
-
-- an organization or project admin has invited that email address (Members >
-  Invite). The app sends no email; tell the person to sign up with that address
-- the address is on a domain in `REGISTRATION_ALLOWED_DOMAINS`. The domain has to
-  equal the whole part after the `@`, so `example.org` does not admit
-  `sub.example.org`
-- the address is listed in `REGISTRATION_ALLOWED_EMAILS`. Use this for the first
-  administrator, who has to sign in before anyone can invite
-
-Everyone else is told the instance is invite-only. Both lists only admit; they
-grant no role. Recreate the backend after changing them
-(`up -d backend` with the Compose command above).
-
-Things this setting does not do:
-
-- It does not remove accounts that already exist. Review Platform admin > Users
-  after switching from `open`.
-- It does not stop a person from holding a Firebase account. To prevent that too,
-  turn off "Enable create (sign-up)" under Authentication > Settings > User
-  actions in the Firebase console and create accounts there.
-- It does not take access away later. There is no way yet to block an account;
-  remove the person's memberships, and disable their Firebase user.
+Then continue with the deployment guide:
+[create the first administrator](../README.md#3-create-the-first-administrator)
+and, for a closed group,
+[restrict who can sign up](../README.md#4-restrict-who-can-sign-up).
 
 ## Optional imagery services
 

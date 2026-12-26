@@ -1,6 +1,6 @@
 # Deployment Scripts
 
-Scripts for deploying STACNotator to Azure. They self-manage all application resources (Container Apps, Static Web App, identities, RBAC) within the project's resource group, so app deploys stay independent of the platform-managed infrastructure.
+Scripts for deploying STACNotator to Azure. This is step 2 of the [deployment guide](../README.md), which covers the Firebase project these scripts expect, the first administrator, and sign-up control. They self-manage all application resources (Container Apps, Static Web App, identities, RBAC) within the project's resource group, so app deploys stay independent of the platform-managed infrastructure.
 
 ## How deployments work
 
@@ -367,7 +367,7 @@ Safety relies on:
    |---|---|
    | `PUBLIC_DOMAIN` | The environment's parent domain. Only needed once the custom domains are bound (see [Custom domains](#custom-domains---one-time-per-environment-required-for-hosted-tiler-tiles) above) |
    | `EXTRA_TILERS` | Optional. Additional externally-hosted tilers, inner JSON without outer braces |
-   | `REGISTRATION_MODE` | Optional. `invite` closes sign-up to invited emails and the two lists below; defaults to `open`. See [Restrict who can sign up](../compose/README.md#restrict-who-can-sign-up) |
+   | `REGISTRATION_MODE` | Optional. `invite` closes sign-up to invited emails and the two lists below; defaults to `open`. See [Restrict who can sign up](../README.md#4-restrict-who-can-sign-up) |
    | `REGISTRATION_ALLOWED_DOMAINS` | Optional. Comma-separated email domains admitted in `invite` mode |
    | `TILER_AZURE_SIGNING` | Optional. `true` to let the tiler read internal-storage COGs via managed identity |
    | `VITE_FIREBASE_API_KEY` | Firebase client config, same values `bootstrap.sh` uploads to Key Vault |
@@ -441,19 +441,13 @@ Optional knobs, in either place:
 - `EXTRA_TILERS` - registers additional externally hosted tilers (e.g. a GCP VM tiler) into the backend's `TILERS` registry.
 - `TILER_AZURE_SIGNING` - lets the tiler read internal-storage custom-map COGs via managed identity (passed through as `AZURE_SIGNING_ENABLED`).
 - `CUSTOM_DOMAINS` - extra origins appended to `CORS_ORIGINS`.
-- `REGISTRATION_MODE`, `REGISTRATION_ALLOWED_DOMAINS`, `REGISTRATION_ALLOWED_EMAILS` - close sign-up to invited people; see [Restrict who can sign up](../compose/README.md#restrict-who-can-sign-up).
+- `REGISTRATION_MODE`, `REGISTRATION_ALLOWED_DOMAINS`, `REGISTRATION_ALLOWED_EMAILS` - close sign-up to invited people; see [Restrict who can sign up](../README.md#4-restrict-who-can-sign-up).
 - `TILER_NAME` / `TILER_ALLOWS_INGEST` - shared between backend registry and tiler config so `allows_ingest` cannot drift.
 - `TILER_DEDICATED` - put the tiler on a D8 dedicated workload profile (`bootstrap.sh` provisions it).
 
 ## First administrator
 
-Firebase users are not platform administrators. After the first deploy, sign in to the app once, then promote that account from an interactive terminal:
-
-```bash
-az containerapp exec -n stacnotator-prod-backend -g <rg> --command "python -m src.auth.grant_admin you@example.org"
-```
-
-It changes exactly one existing account and prints which one. Further administrators are granted in the app under Platform admin.
+Firebase users are not platform administrators. After the first deploy, follow [Create the first administrator](../README.md#3-create-the-first-administrator) in the deployment guide.
 
 ## Tiler Authentication
 
