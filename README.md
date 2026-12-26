@@ -54,8 +54,7 @@ The development stack runs the frontend, backend, and database in Docker, with
 hot reloading. It is tested on macOS and Linux. You need Git, Make, and Docker
 with the Compose plugin (`docker compose version` must work):
 
-- **macOS:** [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/),
-  or another Docker runtime such as [Colima](https://github.com/abiosoft/colima).
+- **macOS:** [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/).
   Git and Make come with the Xcode Command Line Tools (`xcode-select --install`).
 - **Linux:** [Docker Engine](https://docs.docker.com/engine/install/) with the
   [Compose plugin](https://docs.docker.com/compose/install/linux/), and your user
@@ -96,6 +95,9 @@ development stack.
 > Only use this setup for local development. Refer to the [deployment docs](deployment/README.md) for deployment in production and shared environments.
 
 ### Optional features: custom imagery and time series
+
+Neither is needed for the steps above: without them you can create campaigns
+on Planetary Computer imagery and label them.
 
 **Custom imagery.** Without further setup STACNotator shows imagery from
 Microsoft Planetary Computer, which hosts its own tile service, and only with
