@@ -114,8 +114,8 @@ open it via a small link icon next to the overlay selector in the annotation vie
 
 `cog_url` is normally a hosted http(s) URL the tiler can fetch. On a local dev stack running
 the tiler profile, a tiler-local `/data/cogs/<file>.tif` path also works: the dev tiler
-serves the repo's `cogs/` folder from there, so writing the file into that folder replaces
-the upload entirely.
+serves the folder named by `COG_DIR` in the stack's `.env` from there, so writing the file
+into that folder replaces the upload entirely.
 
 Most prediction tasks are categorical, so pass `classes` to render discrete values with an
 in-app legend instead of a continuous colormap:

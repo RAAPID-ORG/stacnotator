@@ -152,9 +152,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      # Serve custom COGs from disk: drop *.tif into $COG_DIR (default ./cogs) and register a
-      # custom map with cog_url=/data/cogs/<file>.tif. Read-only.
-      - ${COG_DIR:-./cogs}:/data/cogs:ro
+      # Serve custom COGs from disk: set COG_DIR to a folder of *.tif and register a custom
+      # map with cog_url=/data/cogs/<file>.tif. Unset, an empty volume stands in for it.
+      - ${COG_DIR:-tiler_cogs_dev}:/data/cogs:ro
     ports:
       - "${TILER_PORT:-8083}:8000"
     networks:
@@ -208,6 +208,8 @@ volumes:
     driver: local
   # pgstac data for the optional tiler (profile: tiler)
   tiler_pgstac_data_dev:
+    driver: local
+  tiler_cogs_dev:
     driver: local
 
 networks:

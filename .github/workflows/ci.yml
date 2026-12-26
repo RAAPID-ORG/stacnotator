@@ -57,6 +57,9 @@ jobs:
       - name: Ruff format check
         run: uv run ruff format --check src/
 
+      - name: Type check
+        run: uv run mypy src/
+
   sdk:
     name: "SDK: Tests, Lint & Type Check"
     runs-on: ubuntu-latest
@@ -233,7 +236,13 @@ jobs:
   vulnerability-scan:
     name: "Docker: Build & Vulnerability Scan"
     needs: [backend-lint, frontend-lint]
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/vulnerability-scan.yml
+    with:
+      # Only a push to main is deployed, so only that run keeps its images.
+      publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     secrets:
       TILER_REPO_TOKEN: ${{ secrets.TILER_REPO_TOKEN }}
 
@@ -255,17 +264,22 @@ jobs:
   # Deploy to Azure production  (main only, push events only)
   deploy-prod:
     name: "Deploy: Azure Production"
-    needs: [backend-test, docker-build]
+    needs: [backend-test, vulnerability-scan, docker-build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     # The workflow-level default is read-only, and a called workflow cannot request
-    # more than its caller holds. deploy.yml needs id-token for the OIDC login.
+    # more than its caller holds. deploy.yml needs id-token for the OIDC login and
+    # packages to read the scanned images.
     permissions:
       contents: read
       id-token: write
+      packages: read
     uses: ./.github/workflows/deploy.yml
     with:
       environment: production
       deploy-env: prod
+      backend-image: ${{ needs.vulnerability-scan.outputs.backend-image }}
+      tiler-image: ${{ needs.vulnerability-scan.outputs.tiler-image }}
+      tiler-revision: ${{ needs.vulnerability-scan.outputs.tiler-revision }}
     secrets:
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}

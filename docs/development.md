@@ -50,12 +50,15 @@ With `COMPOSE_PROFILES=tiler` (see the [README](../README.md#optional-features-c
 Docker builds the tiler from the checkout that `TILER_CONTEXT` names. Without
 `TILER_CONTEXT` it fetches the tiler's GitHub repository, which only works once
 that repository is public. See [`.env.example`](../.env.example) for the port
-and COG-directory options. The tiler listens on http://localhost:8083.
+option. The tiler listens on http://localhost:8083. To serve custom maps from
+disk instead of a URL, point `COG_DIR` at a folder of COGs and register them as
+`/data/cogs/<file>.tif`.
 
 An organization can only use a tiler it has been allowed. `make dev-init`
 allows the development organization every configured tiler; for any other
 organization a platform admin switches it on under **Platform admin >
 Organizations > Tile access**.
+
 Without a tiler, imagery configurations that need one are rejected during
 campaign setup. Leave the Earth Engine settings empty to work without time
 series and embeddings.
@@ -114,7 +117,7 @@ Feature work happens on `feature/*`, `fix/*`, `refactor/*`, or `hotfix/*` branch
 | Job                                 | What it runs                                                           | When                                                        |
 | ----------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Secret scanning                     | Gitleaks                                                               | every CI run                                                |
-| Backend lint                        | Ruff lint + format check (Python 3.12 via `uv`)                        | every CI run                                                |
+| Backend lint                        | Ruff lint + format check, mypy (Python 3.12 via `uv`)                  | every CI run                                                |
 | Frontend lint                       | ESLint, `tsc --noEmit`, Prettier check (Node 22)                       | every CI run                                                |
 | Backend tests                       | Dockerized `pytest`                                                    | `develop`/`main` + PRs to them                              |
 | Frontend E2E                        | Playwright with mocked APIs                                            | `main` + PRs to `main`                                      |
@@ -135,8 +138,15 @@ remain visible in the report but do not block. High and critical application-lib
 and frontend dependency findings block even without an available fix, unless covered
 by an applicable ignore entry. Scanner errors also block deployment.
 These scans cover newly built images, not continuous monitoring of deployed images.
-Deployment still rebuilds images, so the scans do not guarantee that the deployed
-artifacts contain exactly the same dependencies as the scanned images.
+
+Backend and tiler images are built once. On a push to `main` and in the Deploy Dev
+workflow, an image that passes its scan is pushed to a private GitHub package
+(`stacnotator-ci-backend`, `stacnotator-ci-tiler`), and the deploy copies that digest
+into the Azure registry and runs it. The tiler's deploy script runs from the commit
+its image was built from. Two builds stay outside this: the frontend, which is
+bundled during the deploy because its API address and sign-in configuration are
+compiled in (from the same lockfile that was scanned), and `make az-deploy-*` from a
+laptop, which builds in the Azure registry without a scan.
 
 Scanned builds pull current base images. The backend and tiler Dockerfiles apply
 Debian stable updates, remove unused mount tools, and clear setuid/setgid bits
