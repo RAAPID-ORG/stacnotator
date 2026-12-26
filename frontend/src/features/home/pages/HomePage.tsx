@@ -3,7 +3,6 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useLayoutStore } from '~/shared/stores/layout.store';
 import { projectsPath } from '~/app/routes';
-import { IconPlay } from '~/shared/ui/Icons';
 import { FadeIn } from '~/shared/ui/motion';
 import { RecentCampaigns } from '../RecentCampaigns';
 
@@ -48,20 +47,18 @@ export const HomePage = () => {
 
         <section className="mb-12">
           <h2 className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider mb-3">
-            {t('home.tutorial')}
+            {t('home.featureTour')}
           </h2>
-          <div className="rounded-xl border border-neutral-200 bg-white overflow-hidden shadow-sm">
-            <div className="aspect-video bg-neutral-900 flex items-center justify-center relative">
-              <div className="absolute inset-0 bg-gradient-to-br from-brand-700/30 via-neutral-900/70 to-neutral-900/95" />
-              <div className="relative text-center px-6">
-                <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center mx-auto mb-3">
-                  <IconPlay className="w-7 h-7 text-white/90" />
-                </div>
-                <p className="text-sm font-medium text-white/90">{t('home.gettingStarted')}</p>
-                <p className="text-xs text-white/50 mt-0.5">{t('home.videoComingSoon')}</p>
-              </div>
-            </div>
-          </div>
+          <video
+            controls
+            playsInline
+            preload="none"
+            poster="/media/stacnotator-features-poster.jpg"
+            aria-label={t('home.featureTourLabel')}
+            className="block w-full aspect-[1920/1084] rounded-xl border border-neutral-200 bg-white shadow-sm"
+          >
+            <source src="/media/stacnotator-features.mp4" type="video/mp4" />
+          </video>
         </section>
 
         <section className="mb-12">
