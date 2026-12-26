@@ -99,3 +99,28 @@ def test_non_json_success_body_raises_clear_error():
 
     with pytest.raises(ApiError, match="API URL"):
         http.get("/auth/me")
+
+
+@responses.activate
+def test_shed_request_is_sent_again_after_retry_after(monkeypatch):
+    waits = []
+    monkeypatch.setattr("stacnotator._http.time.sleep", waits.append)
+    busy = {"detail": "Server busy, retry shortly"}
+    responses.post(f"{BASE}/api/agents/a/next", json=busy, status=503, headers={"Retry-After": "2"})
+    responses.post(f"{BASE}/api/agents/a/next", json={"task": 1})
+    http = Http(BASE, NoneTokenProvider())
+
+    assert http.post("/agents/a/next") == {"task": 1}
+    assert len(responses.calls) == 2
+    assert 2 <= waits[0] <= 4
+
+
+@responses.activate
+def test_503_without_retry_after_is_not_retried(monkeypatch):
+    monkeypatch.setattr("stacnotator._http.time.sleep", lambda _: None)
+    responses.get(f"{BASE}/api/campaigns/9", json={"detail": "down"}, status=503)
+    http = Http(BASE, NoneTokenProvider())
+
+    with pytest.raises(ApiError):
+        http.get("/campaigns/9")
+    assert len(responses.calls) == 1

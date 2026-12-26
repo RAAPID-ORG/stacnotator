@@ -13,6 +13,7 @@ import { AuthGate } from '~/features/auth/ui/AuthGate';
 import { legalKeyFromPath } from '~/features/legal/docs';
 import { visualizerSlugFromPath } from '~/features/visualizers/route';
 import { queryClient } from '~/api/queryClient';
+import { retryOverloaded } from '~/shared/utils/overloadRetry';
 
 const LegalPage = lazy(() => import('~/features/legal/LegalPage'));
 const AgentRenderPage = lazy(() => import('~/features/annotation/AgentRenderPage'));
@@ -24,6 +25,7 @@ const VisualizerPage = lazy(() =>
 client.setConfig({
   baseUrl: import.meta.env.VITE_API_BASE_URL,
   throwOnError: true,
+  fetch: retryOverloaded(),
 });
 
 // Setup authentication and token refresh interceptors

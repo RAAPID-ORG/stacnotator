@@ -143,3 +143,5 @@ def test_zonal_series_maps_earth_engine_errors(events, monkeypatch, error, statu
     resp, _ = _zonal(events, monkeypatch, fetched=error)
 
     assert resp.status_code == status
+    # Only a load failure is worth sending again.
+    assert ("Retry-After" in resp.headers) == (status == 503)
