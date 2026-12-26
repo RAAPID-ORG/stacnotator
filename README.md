@@ -1,5 +1,3 @@
-# STACNotator
-
 ![STACNotator: satellite imagery annotation, with the application's logo and real Sentinel-2 imagery of irrigated Kansas farmland](docs/assets/stacnotator-banner.jpg)
 
 [![CI](https://github.com/RAAPID-ORG/stacnotator/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/RAAPID-ORG/stacnotator/actions/workflows/ci.yml?query=branch%3Adevelop)
@@ -8,8 +6,6 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23807896.svg)](https://doi.org/10.5281/zenodo.23807896)
 
 [Features](#features) | [Local development](#local-development) | [Deployment](#deployment) | [Documentation](#documentation) | [Contributing](#contributing) | [Citation](#citation)
-
-## Project maturity
 
 > [!IMPORTANT]
 > STACNotator is under active development and is **alpha software**. Features,
@@ -26,15 +22,13 @@ for annotating satellite imagery time series collaboratively. It connects to
 different dates into a shared workspace, and lets people label locations, mark dates on time series, or draw features on a
 map.
 
-It is intended for researchers and annotation teams building reference datasets
-for remote sensing, including crop mapping, land-cover classification, and
-model evaluation.
+STACNotator was developed and codesigned with multiple organizations working in the EO space and aims to solve previous pain points, such as imagery preloading and keyboard-driven navigation to keep annotation fast and smooth across dates and visualizations, without requiring any preprocessing. Imagery is streamed from supported catalogs and tile services.
 
-Imagery preloading and keyboard-driven navigation keep annotation fast and smooth
-across dates and visualizations, without requiring any preprocessing: Imagery is streamed from supported
-catalogs and tile services.
+It is intended for building reference datasets for remote sensing, including crop mapping, land-cover classification, and for model evaluation.
 
 ## Features
+
+https://github.com/user-attachments/assets/60cf86bb-65f5-454a-ba92-8ad50341d388
 
 | Feature                          | Description                                                                                                                                                          |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
