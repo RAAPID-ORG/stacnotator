@@ -21,9 +21,9 @@
 ## Overview
 
 STACNotator is an open-source web application from [NASA Harvest](https://nasaharvest.org/)
-for annotating satellite imagery time series. It connects to
+for annotating satellite imagery time series collaboratively. It connects to
 [SpatioTemporal Asset Catalogs (STAC)](https://stacspec.org/), brings imagery from
-different dates into a shared workspace, and lets people label locations or draw
+different dates into a shared workspace, and lets people label locations, timeseries or draw
 features on a map.
 
 It is intended for researchers and annotation teams building reference datasets
@@ -52,7 +52,7 @@ active-learning workflows.
 | Review labels                    | Collect multiple answers per task, flag annotations for review, and configure whose answers count toward completion.                                                 |
 | Bring your own layers            | Add Planet Basemaps, XYZ imagery, prediction rasters as COG overlays, and PMTiles vector layers. Some sources require credentials or a hosted tiler.                 |
 | Use time series and embeddings   | Add Earth Engine time series and AlphaEarth embeddings when Earth Engine credentials are configured.                                                                 |
-| Connect research workflows       | Export annotations as CSV or GeoJSON, use the Python SDK for active learning, or connect labelling agents through the MCP server.                                    |
+| Connect research workflows       | Use the Python SDK for active learning workflows, creating new tasks or exporting labels                                  |
 | Share maps                       | Publish visualizers with imagery and overlays, optionally allowing access without an account. Check provider licenses before publishing.                             |
 
 The interface supports English and Spanish, keyboard-driven annotation, and
@@ -75,26 +75,14 @@ make dev-up
 ```
 
 The default configuration uses a built-in local administrator, so you do not
-need Firebase or Earth Engine to try the application. `make dev-init` builds
-the images, starts the services, runs migrations, and seeds example campaigns.
-
-| Service                       | Address                        |
-| ----------------------------- | ------------------------------ |
-| Application                   | http://localhost:5173          |
-| Backend                       | http://localhost:8000          |
-| Interactive API documentation | http://localhost:8000/api/docs |
-
-> [!WARNING]
-> Local authentication gives every request administrator access. Use it only on
-> a trusted development machine, and do not expose the development ports to a
-> network. Local authentication is refused in production.
+need Firebase or Earth Engine to try the application.
 
 Stop the stack with `make dev-down`. Data remains in Docker volumes.
 
-### Optional imagery services
+### Optional Features: Custom Imagery & Timeseries
 
-Microsoft Planetary Computer imagery with **first-valid compositing** works
-without a hosted tiler. For other public STAC catalogs, advanced compositing or
+**Custom Imagery (Optional)**: By default STACNotator can only visualize data from the Microsoft Planetary Computer imagery which hosts its own tiling service.
+However, this only works with **first-valid compositing**. For other public STAC catalogs, advanced compositing or
 masking, and custom COG overlays, enable the optional
 [stacnotator-tiler](https://github.com/RAAPID-ORG/stacnotator-tiler) service by adding
 these settings to `.env`:
@@ -106,15 +94,10 @@ DEFAULT_TILER=hosted
 ```
 
 Run `make dev-init` again to build and start the additional services.
-Docker builds the tiler from its GitHub repository; no separate checkout is
-needed. Use `TILER_CONTEXT` to select a local checkout instead, and see
-[`.env.example`](.env.example) for port and COG-directory options. Without a
-tiler, unsupported imagery configurations are rejected during campaign setup.
 
-Earth Engine time series and embedding features require an
+**Timeseries & Embeddings (Optional)**: Earth Engine time series and embeddings require an
 [Earth Engine service account](https://developers.google.com/earth-engine/guides/service_account).
 Set `EE_SERVICE_ACCOUNT` and `EE_PRIVATE_KEY_PATH_HOST` in `.env` to enable them.
-Leave those features off when working without Earth Engine credentials.
 
 ### Firebase authentication
 
