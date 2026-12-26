@@ -1,0 +1,112 @@
+name: Release
+
+# Publishes a release from a version tag: checks the tag against the versions in
+# the repository, pushes the backend image, and creates the GitHub release that
+# Zenodo archives. The process around it is in docs/development.md.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Require the tag to be on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME does not point at a commit on main."
+            exit 1
+          fi
+
+      - name: Require matching versions
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          backend="$(sed -n 's/^version = "\(.*\)"$/\1/p' backend/pyproject.toml | head -n 1)"
+          citation="$(sed -n 's/^version: "\(.*\)"$/\1/p' CITATION.cff)"
+          status=0
+          if [ "$backend" != "$version" ]; then
+            echo "::error file=backend/pyproject.toml::version is $backend, tag is $version"
+            status=1
+          fi
+          if [ "$citation" != "$version" ]; then
+            echo "::error file=CITATION.cff::version is $citation, tag is $version"
+            status=1
+          fi
+          if ! ./scripts/changelog-section.sh "$version" > release-notes.md; then
+            echo "::error file=CHANGELOG.md::no section for $version"
+            status=1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          exit "$status"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 7
+
+  backend-image:
+    name: Publish backend image
+    needs: [verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-backend"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --pull \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            -t "$image:$VERSION" -t "$image:latest" backend
+          docker push "$image:$VERSION"
+          docker push "$image:latest"
+
+  github-release:
+    name: Create GitHub release
+    needs: [verify, backend-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "STACNotator $GITHUB_REF_NAME" \
+            --notes-file release-notes.md --generate-notes
