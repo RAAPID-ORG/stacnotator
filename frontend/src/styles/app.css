@@ -937,3 +937,12 @@ input[type='range'] {
 .map-notices .map-status:not(.pointer-events-none) {
   pointer-events: auto;
 }
+
+/* Shades the edge of a scroll area only while there is more content past it. */
+.scroll-shadow {
+  background:
+    linear-gradient(white 30%, transparent) top / 100% 32px no-repeat local,
+    linear-gradient(transparent, white 70%) bottom / 100% 32px no-repeat local,
+    linear-gradient(rgb(0 0 0 / 0.12), transparent) top / 100% 10px no-repeat scroll,
+    linear-gradient(transparent, rgb(0 0 0 / 0.12)) bottom / 100% 10px no-repeat scroll;
+}

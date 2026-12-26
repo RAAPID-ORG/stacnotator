@@ -6,6 +6,19 @@ import { projectsPath } from '~/app/routes';
 import { FadeIn } from '~/shared/ui/motion';
 import { RecentCampaigns } from '../RecentCampaigns';
 
+const FEATURES = [
+  'imagery',
+  'labelling',
+  'timeSeries',
+  'teams',
+  'review',
+  'layers',
+  'embeddings',
+  'sdk',
+  'visualizers',
+  'agents',
+] as const;
+
 export const HomePage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -46,31 +59,18 @@ export const HomePage = () => {
         <RecentCampaigns />
 
         <section className="mb-12">
-          <h2 className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider mb-3">
-            {t('home.featureTour')}
-          </h2>
-          <video
-            controls
-            playsInline
-            preload="none"
-            poster="/media/stacnotator-features-poster.jpg"
-            aria-label={t('home.featureTourLabel')}
-            className="block w-full aspect-[1920/1084] rounded-xl border border-neutral-200 bg-white shadow-sm"
-          >
-            <source src="/media/stacnotator-features.mp4" type="video/mp4" />
-          </video>
-        </section>
-
-        <section className="mb-12">
           <h2 className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider mb-4">
             {t('home.features')}
           </h2>
+          <OverviewVideo />
           <dl className="space-y-5">
-            <Feature title={t('home.stacTitle')} body={t('home.stacBody')} />
-            <Feature title={t('home.teamsTitle')} body={t('home.teamsBody')} />
-            <Feature title={t('home.changeTitle')} body={t('home.changeBody')} />
-            <Feature title={t('home.modesTitle')} body={t('home.modesBody')} />
-            <Feature title={t('home.activeLearningTitle')} body={t('home.activeLearningBody')} />
+            {FEATURES.map((feature) => (
+              <Feature
+                key={feature}
+                title={t(`home.featureList.${feature}.title`)}
+                body={t(`home.featureList.${feature}.body`)}
+              />
+            ))}
           </dl>
         </section>
 
@@ -92,6 +92,28 @@ export const HomePage = () => {
         </div>
       </FadeIn>
     </div>
+  );
+};
+
+const OverviewVideo = () => {
+  const { t } = useTranslation();
+
+  return (
+    <figure className="mb-10 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl">
+      <figcaption className="border-b border-neutral-200 px-4 py-3 text-sm font-medium text-neutral-900">
+        {t('home.videoTitle')}
+      </figcaption>
+      <video
+        controls
+        playsInline
+        preload="none"
+        poster="/media/stacnotator-features-poster.jpg"
+        aria-label={t('home.videoLabel')}
+        className="block w-full aspect-[1920/1084]"
+      >
+        <source src="/media/stacnotator-features.mp4" type="video/mp4" />
+      </video>
+    </figure>
   );
 };
 
