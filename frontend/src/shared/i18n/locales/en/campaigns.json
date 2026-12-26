@@ -498,7 +498,7 @@
     "strategies": {
       "random": {
         "label": "Random Sampling",
-        "description": "Randomly sample points within the region"
+        "description": "Randomly sample points within the region, evenly by area. Region edges are very slightly approximated."
       },
       "grid": {
         "label": "Grid Sampling",

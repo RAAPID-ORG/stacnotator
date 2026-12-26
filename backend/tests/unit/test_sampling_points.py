@@ -59,6 +59,14 @@ class TestGenerateRandomPoints:
         polygon = box(0, 0, 1, 1)
         assert len(generate_random_points(polygon, 10, rng(None))) == 10
 
+    def test_uniform_by_area_not_degrees(self):
+        # Area is proportional to sin(lat): ~47% of this box lies above 50N,
+        # against ~57% of its degrees.
+        points = generate_random_points(box(-10, 35, 30, 70), 5000, rng())
+        share_north = sum(p.y > 50 for p in points) / len(points)
+        south, split, north = np.sin(np.radians([35, 50, 70]))
+        assert share_north == pytest.approx((north - split) / (north - south), abs=0.03)
+
 
 class TestGenerateGridPoints:
     def test_neighbours_sit_one_spacing_apart(self):
