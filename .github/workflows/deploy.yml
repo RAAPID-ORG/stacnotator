@@ -17,6 +17,18 @@ on:
         description: Argument passed to deploy.sh (prod or dev)
         required: true
         type: string
+      backend-image:
+        description: Scanned backend image to deploy, as registry/repository@sha256:...
+        required: true
+        type: string
+      tiler-image:
+        description: Scanned tiler image to deploy, as registry/repository@sha256:...
+        required: true
+        type: string
+      tiler-revision:
+        description: Tiler commit the image was built from; its deploy script runs from it
+        required: true
+        type: string
     secrets:
       # Declared rather than inherited: this workflow holds the only credentials
       # that can change a deployed environment, so what reaches it is a list you
@@ -45,19 +57,21 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      packages: read
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      # The tiler is its own repo; check it out so deploy.sh can build and deploy it.
+      # The tiler is its own repo; check it out so deploy.sh can run its
+      # deploy script, at the commit the scanned image was built from.
       - name: Check out tiler repo
         uses: actions/checkout@v4
         with:
           persist-credentials: false
           repository: RAAPID-ORG/stacnotator-tiler
-          ref: ${{ vars.TILER_REPO_REF || 'main' }}
+          ref: ${{ inputs.tiler-revision }}
           token: ${{ secrets.TILER_REPO_TOKEN }}
           path: stacnotator-tiler
 
@@ -91,4 +105,8 @@ jobs:
           REGISTRATION_ALLOWED_EMAILS: ${{ secrets.REGISTRATION_ALLOWED_EMAILS }}
           TILER_AZURE_SIGNING: ${{ vars.TILER_AZURE_SIGNING }}
           DEPLOY_ENV: ${{ inputs.deploy-env }}
+          BACKEND_IMAGE: ${{ inputs.backend-image }}
+          TILER_IMAGE: ${{ inputs.tiler-image }}
+          IMAGE_SOURCE_USERNAME: ${{ github.actor }}
+          IMAGE_SOURCE_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: ./deployment/azure/deploy.sh "$DEPLOY_ENV"

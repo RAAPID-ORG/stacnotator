@@ -21,22 +21,33 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   vulnerability-scan:
     if: github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/vulnerability-scan.yml
+    with:
+      publish: true
     secrets:
       TILER_REPO_TOKEN: ${{ secrets.TILER_REPO_TOKEN }}
 
   deploy-dev:
     needs: [vulnerability-scan]
     if: github.ref == 'refs/heads/develop'
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
     uses: ./.github/workflows/deploy.yml
     with:
       environment: dev
       deploy-env: dev
+      backend-image: ${{ needs.vulnerability-scan.outputs.backend-image }}
+      tiler-image: ${{ needs.vulnerability-scan.outputs.tiler-image }}
+      tiler-revision: ${{ needs.vulnerability-scan.outputs.tiler-revision }}
     secrets:
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}

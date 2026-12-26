@@ -9,7 +9,7 @@ Two scripts, split by lifecycle:
 | Script | When | What |
 |---|---|---|
 | `bootstrap.sh <env>` | Once per environment, and on credential rotation | Upload Firebase + Earth Engine credentials, generate the shared secrets when absent, create the Static Web App, add the tiler workload profile |
-| `deploy.sh <env>` | Every release | Resolve config, build backend + tiler + frontend concurrently, one write per resource, gate on backend health |
+| `deploy.sh <env>` | Every release | Resolve config, build backend + tiler + frontend concurrently (CI hands it the scanned backend and tiler images instead), one write per resource, gate on backend health |
 
 A release reaches Azure one of two ways, and both run the *same* `deploy.sh`. They differ only in where the identifiers come from and who approves.
 
@@ -44,7 +44,7 @@ Neither path touches a database beyond the `alembic upgrade head` the backend co
 
 Every value a deploy needs is derived before the first write. A Container App with external ingress is always `<app-name>.<CAE default domain>`, and with `PUBLIC_DOMAIN` set the browser-facing hosts are string construction, so nothing has to be read back mid-deploy. That means each resource is written exactly once and the backend produces a **single revision** per deploy, with one alembic run and one unambiguous health gate.
 
-The backend, tiler and frontend builds are independent and run concurrently; each stage's output is buffered and printed when it is joined, so parallel logs stay readable. The tiler image is tagged with the tiler repo's own commit SHA.
+The backend, tiler and frontend stages are independent and run concurrently; each stage's output is buffered and printed when it is joined, so parallel logs stay readable. The tiler image is tagged with the tiler repo's own commit SHA.
 
 `./deployment/azure/deploy.sh <env> --dry-run` resolves the config, prints every value and every command it would run, and writes nothing.
 
@@ -80,7 +80,7 @@ CI runs `deploy.sh` only. The environment must already be bootstrapped from a la
 
 `deploy.sh` runs from GitHub Actions on a GitHub-hosted runner, authenticating via OIDC (no stored credentials). Both environments are gated by a GitHub Environment with required reviewers, so every deploy waits on a human Approve click.
 
-The job reaches nothing private: every step is the ARM control plane, ACR (which builds server-side and is publicly reachable), or a public upload endpoint. Migrations run on backend container startup, inside the VNet, not from CI. A step that did need the VNet would have to run on the platform's shared self-hosted runners, which GitHub advises against for a public repository - so keep the deploy on public endpoints.
+The job reaches nothing private: every step is the ARM control plane (including the image copy into ACR, which runs server-side), or a public upload endpoint. Migrations run on backend container startup, inside the VNet, not from CI. A step that did need the VNet would have to run on the platform's shared self-hosted runners, which GitHub advises against for a public repository - so keep the deploy on public endpoints.
 
 Both callers share `.github/workflows/deploy.yml`, a reusable workflow taking the GitHub Environment to use and the argument for `deploy.sh`. All deploy mechanics live there; the callers differ only in which environment they select.
 
@@ -88,6 +88,8 @@ Both callers share `.github/workflows/deploy.yml`, a reusable workflow taking th
 |---|---|---|---|
 | **prod** | push to `main` | `deploy-prod` job in `.github/workflows/ci.yml` (runs after tests + image build pass) | `production` Environment approval |
 | **dev** | manual `Run workflow` on `develop` | `.github/workflows/deploy-dev.yml` | `dev` Environment approval |
+
+**Images are built once.** The scan job builds the backend and tiler images, scans them and pushes the ones that passed to private GitHub packages. `deploy.yml` receives them by digest, `deploy.sh` copies them into ACR with `az acr import` and the container apps run `<image>@sha256:...`, so what was scanned is what ships. The CI identity needs `Microsoft.ContainerRegistry/registries/importImage/action` on the registry, which **Contributor** includes. Keep the `stacnotator-ci-*` packages private: the tiler image is built from a private repository.
 
 The dev workflow deploys code only and never touches a database. To refresh dev data, run `make az-sync-prod-to-dev` separately (see below) - note this clears all existing dev data. One-time Environment setup for dev is documented under [Deploy Dev workflow](#deploy-dev-workflow-code-only-no-db-sync).
 
@@ -272,7 +274,7 @@ make az-deploy-dev
 
 The script will:
 1. Resolve the full configuration: two `az` calls for the platform resources, everything else derived. `CORS_ORIGINS`, `TILERS`, `DEFAULT_TILER` and `TILER_COOKIE_DOMAIN` are computed here, not applied in a later pass.
-2. Start three concurrent stages: backend image build (`az acr build`), tiler build and deploy (delegated to the tiler repo's `deployment/deploy-containerapp.sh`, checkout required - see Prerequisites), and the frontend `npm ci && npm run build`.
+2. Start three concurrent stages: backend image (`az acr build`; in CI, a copy of the scanned image), tiler image and deploy (delegated to the tiler repo's `deployment/deploy-containerapp.sh`, checkout required - see Prerequisites), and the frontend `npm ci && npm run build`.
 3. Record the pre-migration UTC restore point, then create or update the backend Container App in a **single** write carrying its complete environment and Key Vault secret refs (no plaintext credentials). One write means one revision, one alembic run.
 4. Upload the frontend bundle to the Static Web App.
 5. Poll the new backend revision until `healthState=Healthy`.
@@ -299,7 +301,7 @@ az postgres flexible-server restore --resource-group <rg> \
 
 The restore window is whatever backup retention the server is provisioned with, so the recorded instant is only usable inside it.
 
-**Image tagging**: defaults to git commit SHA. Override with `IMAGE_TAG` env var.
+**Image tagging**: defaults to git commit SHA. Override with `IMAGE_TAG` env var. CI deploys run by digest; the tag is only a label there. A laptop deploy builds and runs the tag, and does not scan it.
 
 **Migrations**: triggered by the new backend container starting, not by this script. To run alembic against a specific revision manually (e.g. for inspection), use:
 
@@ -351,7 +353,7 @@ Safety relies on:
    - If they're listed there, copy them into the `dev` Environment too.
    - If they're not listed there, they're Organization secrets (Settings → Organization → Secrets and variables → Actions). Make sure the `dev` Environment is allowed in their access policy.
 
-2. **Add the tiler-repo checkout token + ref at the REPOSITORY level** (Settings → Secrets and variables → Actions). The tiler lives in its own private repo (`RAAPID-ORG/stacnotator-tiler`); the deploy jobs **and** the non-environment `docker-build` job (PR/push to `main`) check it out. Because `docker-build` is not environment-scoped, it can't read Environment secrets - so these are repository-level:
+2. **Add the tiler-repo checkout token + ref at the REPOSITORY level** (Settings → Secrets and variables → Actions). The tiler lives in its own private repo (`RAAPID-ORG/stacnotator-tiler`); the deploy jobs **and** the non-environment vulnerability scan jobs check it out. Because the scan is not environment-scoped, it can't read Environment secrets - so these are repository-level:
 
    | Repository **secret** | Value |
    |---|---|

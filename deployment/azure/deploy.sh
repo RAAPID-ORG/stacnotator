@@ -4,7 +4,11 @@
 #
 # Every value is resolved before the first write (see env.sh), so each resource is
 # written exactly once and the backend produces a single revision per deploy. The
-# three builds are independent and run concurrently.
+# backend, tiler and frontend stages are independent and run concurrently.
+#
+# CI passes BACKEND_IMAGE and TILER_IMAGE, the images it built and scanned, as
+# registry/repository@sha256:... They are copied into ACR and deployed by digest. A
+# laptop deploy leaves them unset and builds both in ACR, unscanned.
 #
 # One-time environment setup lives in bootstrap.sh.
 #
@@ -56,14 +60,32 @@ fi
 # rather than an unrelated stacnotator commit.
 TILER_IMAGE_TAG=$(git -C "$TILER_REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo "$IMAGE_TAG")
 
+BACKEND_IMAGE="${BACKEND_IMAGE:-}"
+TILER_IMAGE="${TILER_IMAGE:-}"
+for image_var in BACKEND_IMAGE TILER_IMAGE; do
+    if [ -z "${!image_var}" ] && [ "${CI:-}" != "true" ]; then
+        continue
+    fi
+    if [[ ! "${!image_var}" =~ ^[^@]+@sha256:[0-9a-f]{64}$ ]]; then
+        echo -e "${RED}Error: $image_var must be registry/repository@sha256:<digest>, got '${!image_var}'.${NC}" >&2
+        exit 1
+    fi
+done
+
 resolve_config "$ENV"
 mask_resolved_config
 
 echo -e "${GREEN}Stacnotator deploy (${ENV})${NC}"
 echo ""
 print_config
-echo -e "  Backend image:  backend:$IMAGE_TAG"
-echo -e "  Tiler image:    tiler:$TILER_IMAGE_TAG"
+# What the container apps run: the scanned digest, or the tag a laptop deploy builds.
+BACKEND_REF="$ACR_LOGIN_SERVER/backend:$IMAGE_TAG"
+[ -n "$BACKEND_IMAGE" ] && BACKEND_REF="$ACR_LOGIN_SERVER/backend@${BACKEND_IMAGE#*@}"
+TILER_REF="$ACR_LOGIN_SERVER/tiler:$TILER_IMAGE_TAG"
+[ -n "$TILER_IMAGE" ] && TILER_REF="$ACR_LOGIN_SERVER/tiler@${TILER_IMAGE#*@}"
+
+echo -e "  Backend image:  ${BACKEND_REF#*/} (tag $IMAGE_TAG)"
+echo -e "  Tiler image:    ${TILER_REF#*/} (tag $TILER_IMAGE_TAG)"
 echo ""
 
 # Key Vault secret refs, resolved at runtime by the user-assigned identity.
@@ -113,8 +135,15 @@ if [ "$DRY_RUN" = "true" ]; then
     echo -e "${BLUE}Backend environment:${NC}"
     printf '  %s\n' "${BACKEND_ENV[@]}"
     echo ""
-    echo -e "${BLUE}Would run, backend/tiler/frontend builds concurrently:${NC}"
-    echo "  az acr build --registry $ACR_NAME --image backend:$IMAGE_TAG -f backend/Dockerfile backend/"
+    echo -e "${BLUE}Would run, backend/tiler/frontend stages concurrently:${NC}"
+    if [ -n "$BACKEND_IMAGE" ]; then
+        echo "  az acr import --name $ACR_NAME --source $BACKEND_IMAGE --image backend:$IMAGE_TAG"
+    else
+        echo "  az acr build --registry $ACR_NAME --image backend:$IMAGE_TAG -f backend/Dockerfile backend/"
+    fi
+    if [ -n "$TILER_IMAGE" ]; then
+        echo "  az acr import --name $ACR_NAME --source $TILER_IMAGE --image tiler:$TILER_IMAGE_TAG"
+    fi
     echo "  $TILER_REPO_DIR/deployment/deploy-containerapp.sh  (tiler:$TILER_IMAGE_TAG)"
     echo "  npm ci && npm run build  (VITE_API_BASE_URL=https://$API_HOST)"
     echo "  az containerapp create-or-update $APP_BACKEND"
@@ -158,7 +187,7 @@ if [ -z "$VITE_FIREBASE_API_KEY" ] || [ -z "$VITE_FIREBASE_AUTH_DOMAIN" ] || [ -
 fi
 ci_mask "$VITE_FIREBASE_API_KEY" "$VITE_FIREBASE_AUTH_DOMAIN" "$VITE_FIREBASE_PROJECT_ID"
 
-# Stage runner. The builds are independent, so they run concurrently; each stage's
+# Stage runner. The stages are independent, so they run concurrently; each stage's
 # output is buffered and printed when it is joined, so parallel logs stay readable.
 STAGE_DIR="$(mktemp -d)"
 declare -A STAGE_PID
@@ -196,23 +225,43 @@ join_stage() {
     echo -e "${GREEN}Done: $name${NC}"
 }
 
-build_backend() {
+# Copies a scanned image into ACR server-side. The copy keeps its digest. --force lets a
+# rerun of the same commit move the tag, which only labels the image for people.
+import_image() {
+    local source="$1" target="$2" credentials=()
+    if [ -n "${IMAGE_SOURCE_PASSWORD:-}" ]; then
+        credentials=(--username "$IMAGE_SOURCE_USERNAME" --password "$IMAGE_SOURCE_PASSWORD")
+    fi
+    az acr import --name "$ACR_NAME" --source "$source" --image "$target" --force "${credentials[@]}"
+}
+
+prepare_backend() {
+    if [ -n "$BACKEND_IMAGE" ]; then
+        import_image "$BACKEND_IMAGE" "backend:$IMAGE_TAG"
+        return
+    fi
     az acr build --registry "$ACR_NAME" --image "backend:$IMAGE_TAG" \
         -f "$REPO_ROOT/backend/Dockerfile" "$REPO_ROOT/backend/"
 }
 
 # The tiler repo owns its own build and deploy; we hand it this environment's
-# parameters. The backend depends on it: the searches it registers and the tile
-# tokens it mints follow the tiler's contract, so the tiler is live first.
+# parameters and, from CI, the scanned image to use instead of building one. The
+# backend depends on it: the searches it registers and the tile tokens it mints follow
+# the tiler's contract, so the tiler is live first.
 deploy_tiler() {
-    local profile=""
+    local profile="" skip_build=false
     [ "$TILER_DEDICATED" = "true" ] && profile="tiler-dedicated"
+    if [ -n "$TILER_IMAGE" ]; then
+        import_image "$TILER_IMAGE" "tiler:$TILER_IMAGE_TAG" || return
+        skip_build=true
+    fi
     RESOURCE_GROUP="$RESOURCE_GROUP" \
         CONTAINERAPP_NAME="$APP_TILER" \
         CAE_NAME="$CAE_NAME" \
         ACR_NAME="$ACR_NAME" \
         ACR_LOGIN_SERVER="$ACR_LOGIN_SERVER" \
         IMAGE_TAG="$TILER_IMAGE_TAG" \
+        SKIP_BUILD="$skip_build" IMAGE="$TILER_REF" \
         IDENTITY_ID="$IDENTITY_ID" \
         DB_HOST_SECRET_URI="$(kv_uri "${PROJECT_NAME}-postgres-host")" \
         TILER_DB_PASSWORD_SECRET_URI="$(kv_uri tiler-db-password)" \
@@ -246,14 +295,14 @@ deploy_backend() {
         # keeps its original sizing while the WORKERS and pool env vars are applied
         # regardless, silently oversubscribing a container that never grew.
         az containerapp update --name "$APP_BACKEND" -g "$RESOURCE_GROUP" \
-            --image "$ACR_LOGIN_SERVER/backend:$IMAGE_TAG" \
+            --image "$BACKEND_REF" \
             --cpu "$BACKEND_CPU" --memory "$BACKEND_MEM" \
             --min-replicas "$BACKEND_MIN" --max-replicas "$BACKEND_MAX" \
             --set-env-vars "${BACKEND_ENV[@]}" --output none
     else
         az containerapp create --name "$APP_BACKEND" -g "$RESOURCE_GROUP" \
             --environment "$CAE_NAME" \
-            --image "$ACR_LOGIN_SERVER/backend:$IMAGE_TAG" \
+            --image "$BACKEND_REF" \
             --target-port 8000 --ingress external \
             --cpu "$BACKEND_CPU" --memory "$BACKEND_MEM" \
             --min-replicas "$BACKEND_MIN" --max-replicas "$BACKEND_MAX" \
@@ -311,11 +360,11 @@ wait_for_backend_health() {
     return 1
 }
 
-start_stage build-backend build_backend
+start_stage backend-image prepare_backend
 start_stage tiler deploy_tiler
 start_stage build-frontend build_frontend
 
-join_stage build-backend
+join_stage backend-image
 join_stage tiler
 
 # Captured immediately before the image swap, because the new container runs
