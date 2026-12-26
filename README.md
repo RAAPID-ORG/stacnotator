@@ -31,13 +31,8 @@ for remote sensing, including crop mapping, land-cover classification, and
 model evaluation.
 
 Imagery preloading and keyboard-driven navigation keep annotation fast and smooth
-across dates and visualizations. It streams imagery from supported
-catalogs and tile services, without requiring you to preprocess and maintain
-your own imagery archive.
-
-You can run it locally as a single user or host an instance for a team.
-The [Python SDK](sdk/README.md) connects annotations to model-training and
-active-learning workflows.
+across dates and visualizations, without requiring any preprocessing: Imagery is streamed from supported
+catalogs and tile services.
 
 ## Features
 
@@ -52,6 +47,7 @@ active-learning workflows.
 | Check labels with embeddings     | Compare each label with its nearest neighbours in AlphaEarth embeddings to find likely mistakes. Needs Earth Engine credentials.                                     |
 | Connect research workflows       | Export annotations as CSV or GeoJSON, or use the Python SDK for active-learning workflows: read labels, create new tasks and register model predictions as overlays. |
 | Share maps                       | Publish visualizers with imagery and overlays, optionally open to people without an account. Check provider licenses before publishing.                              |
+| Agentic Labeling MCP                       | MCP Server to allow swarms of VLLM agents to connect to the platform and label tasks.                   |
 
 The interface supports English and Spanish, keyboard-driven annotation, and
 saved workspace layouts, including pop-out windows for multiple monitors.
@@ -61,7 +57,7 @@ See the [full feature overview](docs/features.md) for details.
 
 The development stack runs the frontend, backend, and database in Docker, with
 hot reloading. You need Git, [Docker Engine and Compose](https://docs.docker.com/compose/install/),
-and Make. Allow at least 4 GB of RAM for the stack; imagery workloads may need more.
+and Make. Allow at least 4 GB of RAM for the stack.
 
 ```bash
 git clone https://github.com/RAAPID-ORG/stacnotator.git
@@ -104,12 +100,11 @@ Set `EE_SERVICE_ACCOUNT` and `EE_PRIVATE_KEY_PATH_HOST` in `.env` to enable them
 
 ## Deployment
 
-The steps above run STACNotator for one person on one machine. To host it for a
-team, follow the [deployment guide](deployment/README.md): it sets up Firebase
+To host STACNotator for a team, follow the [deployment guide](deployment/README.md): it sets up Firebase
 for sign-in, deploys the application either with
 [Docker Compose on any server](deployment/compose/README.md) or on
 [Azure](deployment/azure/README.md), creates the first administrator, and shows
-how to limit who can register.
+how to limit who can register. Currently, the deployment instructions are updated and maintained reliably only for Azure deployments.
 
 ## Documentation
 
