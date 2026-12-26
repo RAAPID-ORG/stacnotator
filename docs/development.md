@@ -6,7 +6,8 @@ How we run, branch, review, test, and ship STACNotator. To host an instance see 
 
 The [README](../README.md#local-development) starts the stack: `make dev-init`
 builds the images, starts the services, runs migrations and seeds example
-campaigns, and `make dev-up` starts it again later with hot reloading.
+campaigns, and `make dev-up` starts it again later with hot reloading. The
+setup is tested on macOS and Linux.
 
 | Service                       | Address                        |
 | ----------------------------- | ------------------------------ |
@@ -32,6 +33,11 @@ make dev-openapi        # Regenerate the frontend API client from the running ba
 make dev-reset          # Recreate the database, migrate and seed again
 ```
 
+On Linux the development containers run as root, so files they create in the
+repository belong to root: a migration from `make dev-migrate-create` and the
+`backend/logs` folder. Take a new migration back with
+`sudo chown -R "$USER" backend/alembic/versions` before editing it.
+
 To run tooling outside Docker, use Python 3.12 with [uv](https://docs.astral.sh/uv/)
 for the backend and SDK, and Node.js 22 with npm for the frontend. Install the
 locked dependencies with `uv sync --frozen` in `backend/` and `sdk/`, and
@@ -41,12 +47,26 @@ who only use the library.
 ### Tiler and Earth Engine
 
 With `COMPOSE_PROFILES=tiler` (see the [README](../README.md#optional-features-custom-imagery-and-time-series)),
-Docker builds the tiler from its GitHub repository; no separate checkout is
-needed. Set `TILER_CONTEXT` to build from a local checkout instead, and see
-[`.env.example`](../.env.example) for the port and COG-directory options.
+Docker builds the tiler from the checkout that `TILER_CONTEXT` names. Without
+`TILER_CONTEXT` it fetches the tiler's GitHub repository, which only works once
+that repository is public. See [`.env.example`](../.env.example) for the port
+and COG-directory options. The tiler listens on http://localhost:8083.
+
+An organization can only use a tiler it has been allowed. `make dev-init`
+allows the development organization every configured tiler; for any other
+organization a platform admin switches it on under **Platform admin >
+Organizations > Tile access**.
 Without a tiler, imagery configurations that need one are rejected during
 campaign setup. Leave the Earth Engine settings empty to work without time
 series and embeddings.
+
+### Agent labelling against the development stack
+
+The [agentic labelling](agentic-labelling.md) plugin and its MCP server also
+work against the development stack; they need [uv](https://docs.astral.sh/uv/)
+on your machine. Give the agent `http://localhost:5173` as the deployment. It
+opens a browser tab where you confirm with **Authorize**. Of the sample
+campaign's 100 tasks, 80 are assigned to you and 20 are left open for agents.
 
 ### Firebase sign-in in the development stack
 

@@ -3,6 +3,7 @@
 [![CI](https://github.com/RAAPID-ORG/stacnotator/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/RAAPID-ORG/stacnotator/actions/workflows/ci.yml?query=branch%3Adevelop)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Status: alpha](https://img.shields.io/badge/status-alpha-orange.svg)](#project-maturity)
+[![Local setup: macOS | Linux](https://img.shields.io/badge/local%20setup-macOS%20%7C%20Linux-lightgrey.svg)](#local-development)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23807896.svg)](https://doi.org/10.5281/zenodo.23807896)
 
 [Features](#features) | [Local development](#local-development) | [Deployment](#deployment) | [Documentation](#documentation) | [Contributing](#contributing) | [Citation](#citation)
@@ -50,8 +51,20 @@ See the [full feature overview](docs/features.md) for details.
 ## Local development
 
 The development stack runs the frontend, backend, and database in Docker, with
-hot reloading. You need Git, [Docker Engine and Compose](https://docs.docker.com/compose/install/),
-and Make. Allow at least 4 GB of RAM for the stack.
+hot reloading. It is tested on macOS and Linux. You need Git, Make, and Docker
+with the Compose plugin (`docker compose version` must work):
+
+- **macOS:** [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/),
+  or another Docker runtime such as [Colima](https://github.com/abiosoft/colima).
+  Git and Make come with the Xcode Command Line Tools (`xcode-select --install`).
+- **Linux:** [Docker Engine](https://docs.docker.com/engine/install/) with the
+  [Compose plugin](https://docs.docker.com/compose/install/linux/), and your user
+  in the `docker` group so that `docker` runs
+  [without sudo](https://docs.docker.com/engine/install/linux-postinstall/).
+  Install Make from your package manager if it is missing, for example
+  `sudo apt install make`.
+
+Allow at least 4 GB of RAM for Docker, and keep ports 5173, 8000 and 5433 free.
 
 ```bash
 git clone https://github.com/RAAPID-ORG/stacnotator.git
@@ -62,9 +75,17 @@ make dev-init
 make dev-up
 ```
 
+`make dev-init` is the one-time setup. It builds the images, starts the stack
+in the background, runs the database migrations and creates two sample
+campaigns. The first run takes a few minutes and needs internet access, because
+the sample imagery is registered with Microsoft Planetary Computer. `make dev-up`
+then attaches to the running stack and shows its logs; on later days it is the
+only command you need.
+
 The default configuration uses a built-in local administrator, so you do not
 need Firebase or Earth Engine to try the application. Open
-http://localhost:5173 once the stack is up.
+http://localhost:5173 once the stack is up, accept the terms of service shown on
+the first visit, and open the sample project under **Projects**.
 
 Stop the stack with `make dev-down`. Data remains in Docker volumes. The
 [development guide](docs/development.md) lists the everyday commands, the
@@ -81,19 +102,28 @@ Microsoft Planetary Computer, which hosts its own tile service, and only with
 **first-valid compositing**. Other public STAC catalogs, other compositing or
 masking, and custom COG overlays need the optional
 [stacnotator-tiler](https://github.com/RAAPID-ORG/stacnotator-tiler) service.
-Enable it by adding these settings to `.env`:
+The tiler repository is not public yet, so Docker cannot fetch it by itself:
+clone it next to this repository with your GitHub access and point
+`TILER_CONTEXT` at it. Then add these settings to `.env`:
 
 ```dotenv
 COMPOSE_PROFILES=tiler
 TILERS={"hosted":{"url":"http://localhost:8083","internal_url":"http://tiler:8000","allows_ingest":true}}
 DEFAULT_TILER=hosted
+TILER_CONTEXT=../stacnotator-tiler
 ```
 
-Run `make dev-init` again to build and start the additional services.
+Run `make dev-init` again to build and start the additional services. This also
+allows the development organization to use the new tiler, and recreates the two
+sample campaigns; campaigns you created yourself are kept.
 
 **Time series and embeddings.** Both need an
 [Earth Engine service account](https://developers.google.com/earth-engine/guides/service_account).
-Set `EE_SERVICE_ACCOUNT` and `EE_PRIVATE_KEY_PATH_HOST` in `.env` to enable them.
+Set `EE_SERVICE_ACCOUNT` to the account's email address and
+`EE_PRIVATE_KEY_PATH_HOST` to the absolute path of its JSON key file in `.env`,
+then run `make dev-init` again; the sample campaigns then get an NDVI time
+series. The key file must be in a folder that Docker can read: on macOS that is
+anywhere under your home folder with Docker Desktop's defaults.
 
 ## Deployment
 

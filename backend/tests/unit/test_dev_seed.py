@@ -49,15 +49,18 @@ def test_seed_search_query_resolves_the_slice_dates():
     assert query["filter"]["args"][0]["args"][1]["interval"] == ["{sliceStart}", "{sliceEnd}"]
 
 
-def test_seed_tasks_uses_the_default_task_set_and_assigns_each_task(sample_user_id):
+def test_seed_tasks_uses_the_default_task_set_and_leaves_some_tasks_open(sample_user_id):
     db = MagicMock()
     db.execute.return_value.scalar_one.return_value = 8
-    db.scalars.return_value = [10, 11]
+    db.scalars.return_value = [10, 11, 12]
     campaign = Campaign(id=3)
     user = User(id=sample_user_id)
 
-    with patch("seed_dev_data.create_tasks_from_sampling_strategy") as generate:
-        assert _seed_tasks(db, campaign, user) == [10, 11]
+    with (
+        patch("seed_dev_data.create_tasks_from_sampling_strategy") as generate,
+        patch("seed_dev_data.ASSIGNED_TASKS", 2),
+    ):
+        assert _seed_tasks(db, campaign, user) == [10, 11, 12]
 
     args = generate.call_args.args
     assert args[0] is db
