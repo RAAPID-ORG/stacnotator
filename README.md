@@ -23,8 +23,8 @@
 STACNotator is an open-source web application from [NASA Harvest](https://nasaharvest.org/)
 for annotating satellite imagery time series collaboratively. It connects to
 [SpatioTemporal Asset Catalogs (STAC)](https://stacspec.org/), brings imagery from
-different dates into a shared workspace, and lets people label locations, timeseries or draw
-features on a map.
+different dates into a shared workspace, and lets people label locations, mark dates on time series, or draw features on a
+map.
 
 It is intended for researchers and annotation teams building reference datasets
 for remote sensing, including crop mapping, land-cover classification, and
@@ -39,21 +39,19 @@ You can run it locally as a single user or host an instance for a team.
 The [Python SDK](sdk/README.md) connects annotations to model-training and
 active-learning workflows.
 
-<sub>
-<a href="docs/assets/README.md">Image credits and sources</a>.</sub>
-
 ## Features
 
 | Feature                          | Description                                                                                                                                                          |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Compare imagery over time        | Browse STAC collections and dated imagery slices, switch between custom visualizations such as true color and false color, and arrange synchronized imagery windows. |
-| Label locations or draw features | Classify predefined points and polygons, or draw points, lines, and polygons while exploring. Add confidence scores, comments, and campaign-specific forms.          |
-| Organize annotation work         | Group campaigns into projects and organizations, import or generate task locations, assign work, and track progress.                                                 |
-| Review labels                    | Collect multiple answers per task, flag annotations for review, and configure whose answers count toward completion.                                                 |
-| Bring your own layers            | Add Planet Basemaps, XYZ imagery, prediction rasters as COG overlays, and PMTiles vector layers. Some sources require credentials or a hosted tiler.                 |
-| Use time series and embeddings   | Add Earth Engine time series and AlphaEarth embeddings when Earth Engine credentials are configured.                                                                 |
-| Connect research workflows       | Use the Python SDK for active learning workflows, creating new tasks or exporting labels                                  |
-| Share maps                       | Publish visualizers with imagery and overlays, optionally allowing access without an account. Check provider licenses before publishing.                             |
+| Compare imagery over time        | Browse STAC collections as dated slices, switch between visualizations such as true color, false color and NDVI, and arrange synchronized imagery windows.           |
+| Label locations or draw features | Classify predefined points and polygons, or draw points, lines and polygons while exploring. Add confidence scores, comments and campaign-specific forms.            |
+| Answer on the time series        | Chart Sentinel-2, Landsat and MODIS indices for a point or polygon through Earth Engine, and mark dates and periods directly on the chart.                           |
+| Organize annotation work         | Group campaigns into projects and organizations, upload task locations or sample them at random or on a grid, assign work and track progress.                        |
+| Review labels                    | Collect several answers per task, assign reviewers, flag annotations, measure agreement between annotators, and decide whose answers count toward completion.        |
+| Bring your own layers            | Add Planet Basemaps, XYZ imagery, prediction rasters as COG overlays and PMTiles vector layers. Some sources need credentials or a hosted tiler.                     |
+| Check labels with embeddings     | Compare each label with its nearest neighbours in AlphaEarth embeddings to find likely mistakes. Needs Earth Engine credentials.                                     |
+| Connect research workflows       | Export annotations as CSV or GeoJSON, or use the Python SDK for active-learning workflows: read labels, create new tasks and register model predictions as overlays. |
+| Share maps                       | Publish visualizers with imagery and overlays, optionally open to people without an account. Check provider licenses before publishing.                              |
 
 The interface supports English and Spanish, keyboard-driven annotation, and
 saved workspace layouts, including pop-out windows for multiple monitors.
@@ -75,17 +73,22 @@ make dev-up
 ```
 
 The default configuration uses a built-in local administrator, so you do not
-need Firebase or Earth Engine to try the application.
+need Firebase or Earth Engine to try the application. Open
+http://localhost:5173 once the stack is up.
 
-Stop the stack with `make dev-down`. Data remains in Docker volumes.
+Stop the stack with `make dev-down`. Data remains in Docker volumes. The
+[development guide](docs/development.md) lists the everyday commands, the
+checks to run before pushing, and how to use Firebase sign-in in the
+development stack.
 
-### Optional Features: Custom Imagery & Timeseries
+### Optional features: custom imagery and time series
 
-**Custom Imagery (Optional)**: By default STACNotator can only visualize data from the Microsoft Planetary Computer imagery which hosts its own tiling service.
-However, this only works with **first-valid compositing**. For other public STAC catalogs, advanced compositing or
-masking, and custom COG overlays, enable the optional
-[stacnotator-tiler](https://github.com/RAAPID-ORG/stacnotator-tiler) service by adding
-these settings to `.env`:
+**Custom imagery.** Without further setup STACNotator shows imagery from
+Microsoft Planetary Computer, which hosts its own tile service, and only with
+**first-valid compositing**. Other public STAC catalogs, other compositing or
+masking, and custom COG overlays need the optional
+[stacnotator-tiler](https://github.com/RAAPID-ORG/stacnotator-tiler) service.
+Enable it by adding these settings to `.env`:
 
 ```dotenv
 COMPOSE_PROFILES=tiler
@@ -95,87 +98,18 @@ DEFAULT_TILER=hosted
 
 Run `make dev-init` again to build and start the additional services.
 
-**Timeseries & Embeddings (Optional)**: Earth Engine time series and embeddings require an
+**Time series and embeddings.** Both need an
 [Earth Engine service account](https://developers.google.com/earth-engine/guides/service_account).
 Set `EE_SERVICE_ACCOUNT` and `EE_PRIVATE_KEY_PATH_HOST` in `.env` to enable them.
 
-### Firebase authentication
-
-Firebase is required for multi-user instances, including production deployments.
-To use it in the development stack:
-
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/)
-   and register a web app under **Project settings > General**. Copy its API key,
-   auth domain, and project ID.
-2. Under **Authentication > Sign-in method**, enable Email/Password, Google, or
-   both. Add your application hostname to **Settings > Authorized domains**.
-   Email/password users must verify their email before using STACNotator.
-3. Under **Project settings > Service accounts**, generate a Firebase Admin SDK
-   private key. Store the JSON file outside the repository.
-4. In `.env`, set `AUTH_PROVIDER=firebase` and `VITE_AUTH_MODE=firebase`. Set
-   `FIREBASE_CREDENTIALS_PATH_HOST` to the key file's path and fill in
-   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, and `VITE_FIREBASE_PROJECT_ID`.
-5. Create a user under **Authentication > Users**, copy its UID, and initialize
-   the development stack for that account:
-
-   ```bash
-   make dev-init FIREBASE_UID="<YOUR-FIREBASE-UID>"
-   make dev-up
-   ```
-
-The seed script makes that account a development administrator. For a production
-instance, use the [first-administrator instructions](deployment/compose/README.md#set-up-the-first-administrator)
-instead of seeding example data.
-
-### Development commands
-
-```bash
-make dev-logs-backend   # Inspect backend logs
-make dev-shell-backend  # Open a backend shell
-make dev-migrate        # Apply database migrations
-make dev-openapi        # Regenerate the frontend API client from the running backend
-make dev-down           # Stop the development stack
-```
-
-To run tooling outside Docker, use Python 3.12 with [uv](https://docs.astral.sh/uv/)
-for both the backend and SDK, and Node.js 22 with npm for the frontend.
-The SDK also supports Python 3.10+ for users of the library.
-Install the locked dependencies with `uv sync --frozen` in `backend/`
-and `sdk/`, and `npm ci` in `frontend/`.
-
-`make test` runs backend, SDK, and browser end-to-end tests; the latter need a
-running frontend and Playwright's browser dependencies.
-`make lint`, `make typecheck`, and `make format-check` run the individual quality
-checks; `make ci-check` combines them with the tests. Install commit hooks with
-`make pre-commit-install`. See the [development guide](docs/development.md)
-and `make help` for the full workflow.
-
 ## Deployment
 
-We provide [Azure deployment instructions](deployment/azure/README.md) for
-Azure Container Apps, Static Web Apps, and PostgreSQL. Azure is the project's
-primary deployment environment. The guide covers infrastructure prerequisites,
-initial setup, secrets, domains, and releases through GitHub Actions or the
-local deployment scripts.
-
-The core application does **not** require Azure. You can run its containers
-on another cloud, a virtual private server, or an on-premises Linux host.
-The [Docker Compose deployment guide](deployment/compose/README.md) provides
-a production environment template and an HTTPS gateway, including database
-persistence, migrations, Firebase setup, and first-administrator provisioning.
-This is a single-host starting point, not a high-availability setup.
-
-Multi-user authentication still depends on Firebase. Sign-up is open by default;
-set `REGISTRATION_MODE=invite` to admit only invited people
-([details](deployment/compose/README.md#restrict-who-can-sign-up)). Earth Engine features,
-paid imagery, and hosted tilers have their own service and credential
-requirements. For a hosted tiler, the browser-facing app and tiler must share
-a registrable domain, with matching token secrets and cookie configuration.
-Azure managed-identity storage access does not carry over to another cloud.
-
-Any public deployment needs HTTPS, unique secrets, backups, monitoring, and
-operator-appropriate privacy and terms notices. Interactive API docs are
-disabled in production. Read the deployment guide before exposing an instance.
+The steps above run STACNotator for one person on one machine. To host it for a
+team, follow the [deployment guide](deployment/README.md): it sets up Firebase
+for sign-in, deploys the application either with
+[Docker Compose on any server](deployment/compose/README.md) or on
+[Azure](deployment/azure/README.md), creates the first administrator, and shows
+how to limit who can register.
 
 ## Documentation
 
@@ -183,7 +117,8 @@ disabled in production. Read the deployment guide before exposing an instance.
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | [Architecture](docs/architecture.md)                              | FastAPI backend, React/Vite/OpenLayers frontend, PostgreSQL with PostGIS and pgvector, and the optional tiler. |
 | [Features](docs/features.md)                                      | Campaigns, imagery, annotation, review, and visualizers.                                                       |
-| [Development](docs/development.md)                                | Repository workflow, code generation, checks, CI, and releases.                                                |
+| [Development](docs/development.md)                                | Development stack and commands, repository workflow, checks, CI, and releases.                                 |
+| [Deployment](deployment/README.md)                                | Hosting for a team: Firebase sign-in, Docker Compose or Azure, first administrator, and sign-up control.       |
 | [Tile serving](docs/tile-serving.md) and [tilers](docs/tilers.md) | Imagery providers, compositing, access control, and deployment topology.                                       |
 | [Labelling policy](docs/labelling-policy.md)                      | Who can annotate, review, and contribute to task completion.                                                   |
 | [Python SDK](sdk/README.md)                                       | Installation, annotation access, and active-learning examples.                                                 |

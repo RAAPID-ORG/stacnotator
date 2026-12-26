@@ -1,6 +1,76 @@
 # Development
 
-How we branch, review, test, and ship STACNotator. For deployment details see [deployment/azure/README.md](../deployment/azure/README.md), for contribution etiquette see [CONTRIBUTING.md](../CONTRIBUTING.md).
+How we run, branch, review, test, and ship STACNotator. To host an instance see the [deployment guide](../deployment/README.md), for contribution etiquette see [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+## Development stack
+
+The [README](../README.md#local-development) starts the stack: `make dev-init`
+builds the images, starts the services, runs migrations and seeds example
+campaigns, and `make dev-up` starts it again later with hot reloading.
+
+| Service                       | Address                        |
+| ----------------------------- | ------------------------------ |
+| Application                   | http://localhost:5173          |
+| Backend                       | http://localhost:8000          |
+| Interactive API documentation | http://localhost:8000/api/docs |
+
+> [!WARNING]
+> Local authentication gives every request administrator access. Use it only on
+> a trusted development machine, and do not expose the development ports to a
+> network. Local authentication is refused in production.
+
+Everyday commands (`make help` lists all of them):
+
+```bash
+make dev-up             # Start the stack with hot reloading
+make dev-down           # Stop it; data stays in Docker volumes
+make dev-logs-backend   # Follow backend logs
+make dev-shell-backend  # Open a backend shell (dev-shell-db for PostgreSQL)
+make dev-migrate        # Apply database migrations
+make dev-migrate-create MSG="..."  # Autogenerate a migration
+make dev-openapi        # Regenerate the frontend API client from the running backend
+make dev-reset          # Recreate the database, migrate and seed again
+```
+
+To run tooling outside Docker, use Python 3.12 with [uv](https://docs.astral.sh/uv/)
+for the backend and SDK, and Node.js 22 with npm for the frontend. Install the
+locked dependencies with `uv sync --frozen` in `backend/` and `sdk/`, and
+`npm ci` in `frontend/`. The SDK itself also supports Python 3.10+ for people
+who only use the library.
+
+### Tiler and Earth Engine
+
+With `COMPOSE_PROFILES=tiler` (see the [README](../README.md#optional-features-custom-imagery-and-time-series)),
+Docker builds the tiler from its GitHub repository; no separate checkout is
+needed. Set `TILER_CONTEXT` to build from a local checkout instead, and see
+[`.env.example`](../.env.example) for the port and COG-directory options.
+Without a tiler, imagery configurations that need one are rejected during
+campaign setup. Leave the Earth Engine settings empty to work without time
+series and embeddings.
+
+### Firebase sign-in in the development stack
+
+The default local administrator is enough for most work. To develop against
+multi-user sign-in:
+
+1. Create a Firebase project as described in
+   [Set up Firebase](../deployment/README.md#1-set-up-firebase), with
+   `localhost` as an authorized domain.
+2. In `.env`, set `AUTH_PROVIDER=firebase` and `VITE_AUTH_MODE=firebase`. Set
+   `FIREBASE_CREDENTIALS_PATH_HOST` to the private key file and fill in
+   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN` and
+   `VITE_FIREBASE_PROJECT_ID`.
+3. Create a user under **Authentication > Users** in the Firebase console, copy
+   its UID, and initialize the stack for that account:
+
+   ```bash
+   make dev-init FIREBASE_UID="<YOUR-FIREBASE-UID>"
+   make dev-up
+   ```
+
+The seed script makes that account an administrator of the development
+database. A real instance gets its first administrator
+[another way](../deployment/README.md#3-create-the-first-administrator).
 
 ## Branching
 
@@ -107,7 +177,7 @@ Backend tests are split: pure logic lives in DB-free unit tests under `backend/t
 - **Production:** pushing to `main` triggers the `deploy-prod` job in CI, gated by the `production` GitHub Environment (manual approval). It runs `deployment/azure/deploy.sh prod` on a GitHub-hosted runner, via the reusable `.github/workflows/deploy.yml`.
 - **Dev:** run the `Deploy Dev` workflow manually (`workflow_dispatch`); it only runs on `develop` and is gated by the `dev` Environment. Can be run via the GH Action -> workflows page.
 
-See [deployment/azure/README.md](../deployment/azure/README.md) for the full deployment workflow.
+See [deployment/azure/README.md](../deployment/azure/README.md) for the full Azure workflow, and the [deployment guide](../deployment/README.md) for hosting an instance of your own.
 
 ## Releases
 
