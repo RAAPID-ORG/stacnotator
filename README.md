@@ -71,6 +71,9 @@ Stop the stack with `make dev-down`. Data remains in Docker volumes. The
 checks to run before pushing, and how to use Firebase sign-in in the
 development stack.
 
+> [!WARNING]
+> Only use this setup for local development. Refer to the [deployment docs](deployment/README.md) for deployment in production and shared environments.
+
 ### Optional features: custom imagery and time series
 
 **Custom imagery.** Without further setup STACNotator shows imagery from
