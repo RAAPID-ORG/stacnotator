@@ -528,7 +528,7 @@
     "strategies": {
       "random": {
         "label": "Muestreo aleatorio",
-        "description": "Muestrea puntos al azar dentro de la región"
+        "description": "Muestrea puntos al azar dentro de la región, de manera uniforme por superficie. Los bordes de la región se aproximan muy ligeramente."
       },
       "grid": {
         "label": "Muestreo en cuadrícula",

@@ -46,6 +46,8 @@ every merged pull request. The Python SDK is versioned on its own; see
 
 ### Fixed
 
+- Random sampling is uniform by area instead of oversampling high latitudes. The same
+  seed now gives different points than before.
 - Stale annotation edits are rejected instead of overwriting newer answers.
 - Agreement is counted only among annotators who answered a task.
 - Landsat Collection 2 searches on Planetary Computer send `filter-lang`.

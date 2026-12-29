@@ -139,7 +139,7 @@ def generate_random_points(
     geometry: Polygon | MultiPolygon, num_samples: int, rng: np.random.Generator
 ) -> list[Point]:
     """
-    Generate random points within a polygon or multipolygon boundary.
+    Generate random points, uniform by area, within a polygon or multipolygon boundary.
 
     Args:
         geometry: Boundary within which to generate points
@@ -149,9 +149,11 @@ def generate_random_points(
     Returns:
         List of Point geometries within the boundary
     """
-    # Use GeoSeries.sample_points for efficient sampling
-    gs = gpd.GeoSeries([geometry])
-    sampled = gs.sample_points(num_samples, rng=rng)
+    # Sample in an equal-area projection: uniform in degrees would oversample high
+    # latitudes. Densify first so long diagonal edges keep their shape.
+    dense = shapely.segmentize(geometry, max_segment_length=EDGE_SEGMENT_DEGREES)
+    projected = gpd.GeoSeries([dense], crs=4326).to_crs(epsg=6933)
+    sampled = projected.sample_points(num_samples, rng=rng).to_crs(epsg=4326)
 
     # Extract individual points from the result & shuffle
     result = sampled.iloc[0]
