@@ -24,7 +24,11 @@
       "adm-zip": "^0.6.1",
       "devcert": {
         "tmp": "^0.2.6"
-      }
+      },
+      "rimraf": "^6.1.7"
+    },
+    "@hey-api/shared": {
+      "semver": "^7.8.6"
     },
     "cross-spawn": "^7.1.2",
     "esbuild": "^0.28.1",
