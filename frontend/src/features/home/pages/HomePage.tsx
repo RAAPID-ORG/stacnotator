@@ -4,20 +4,10 @@ import { useNavigate } from 'react-router-dom';
 import { useLayoutStore } from '~/shared/stores/layout.store';
 import { projectsPath } from '~/app/routes';
 import { FadeIn } from '~/shared/ui/motion';
+import { OverviewVideo } from '../OverviewVideo';
 import { RecentCampaigns } from '../RecentCampaigns';
 
-const FEATURES = [
-  'imagery',
-  'labelling',
-  'timeSeries',
-  'teams',
-  'review',
-  'layers',
-  'embeddings',
-  'sdk',
-  'visualizers',
-  'agents',
-] as const;
+const FEATURES = ['imagery', 'labelling', 'timeSeries', 'teams', 'data', 'agents'] as const;
 
 export const HomePage = () => {
   const { t } = useTranslation();
@@ -63,7 +53,7 @@ export const HomePage = () => {
             {t('home.features')}
           </h2>
           <OverviewVideo />
-          <dl className="space-y-5">
+          <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {FEATURES.map((feature) => (
               <Feature
                 key={feature}
@@ -92,28 +82,6 @@ export const HomePage = () => {
         </div>
       </FadeIn>
     </div>
-  );
-};
-
-const OverviewVideo = () => {
-  const { t } = useTranslation();
-
-  return (
-    <figure className="mb-10 overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl">
-      <figcaption className="border-b border-neutral-200 px-4 py-3 text-sm font-medium text-neutral-900">
-        {t('home.videoTitle')}
-      </figcaption>
-      <video
-        controls
-        playsInline
-        preload="none"
-        poster="/media/stacnotator-features-poster.jpg"
-        aria-label={t('home.videoLabel')}
-        className="block w-full aspect-[1920/1084]"
-      >
-        <source src="/media/stacnotator-features.mp4" type="video/mp4" />
-      </video>
-    </figure>
   );
 };
 
