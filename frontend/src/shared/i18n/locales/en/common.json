@@ -137,19 +137,51 @@
     "browseProjects": "Browse projects",
     "sourceOnGithub": "Source on GitHub",
     "recentCampaigns": "Recent campaigns",
-    "featureTour": "Feature tour",
-    "featureTourLabel": "Video tour of STACNotator features",
+    "videoTitle": "STACNotator overview",
+    "videoLabel": "Video overview of STACNotator",
     "features": "Features",
-    "stacTitle": "Connect any STAC catalog",
-    "stacBody": "Microsoft Planetary Computer is best supported today, with experimental support for any public STAC endpoint. Imagery streams directly to the browser on the fly, without requiring any downloading oe pre-processing.",
-    "teamsTitle": "Run team campaigns",
-    "teamsBody": "Annotator and reviewer roles, task assignment, label validation against nearest neighbours, and built-in conflict resolution when annotators disagree.",
-    "changeTitle": "Inspect change over time",
-    "changeBody": "Per-pixel NDVI history from Sentinel-2 and MODIS, cloud-masked by Cloud Score+ and SCL. Customisable spectral indices on the roadmap.",
-    "modesTitle": "Tasks and Exploration",
-    "modesBody": "Work task-by-task through predefined points and polygons, or switch to Explore for free-form drawing on imagery you navigate yourself.",
-    "activeLearningTitle": "Active Learning",
-    "activeLearningBody": "Register your maps as overlay layers over imagery and use the SDK to fetch annotations / generate new tasks.",
+    "featureList": {
+      "imagery": {
+        "title": "Compare imagery over time",
+        "body": "Browse STAC collections as dated slices, switch between true color, false color and NDVI, and arrange synchronized imagery windows. Microsoft Planetary Computer is best supported; other STAC catalogs are experimental."
+      },
+      "labelling": {
+        "title": "Label locations or draw features",
+        "body": "Work through predefined points and polygons in Tasks, or draw points, lines and polygons freely in Explore. Add confidence scores, comments and campaign-specific forms."
+      },
+      "timeSeries": {
+        "title": "Answer on the time series",
+        "body": "Chart Sentinel-2, Landsat and MODIS indices for a point or polygon, including your own custom indices, and mark dates and periods directly on the chart."
+      },
+      "teams": {
+        "title": "Organize annotation work",
+        "body": "Group campaigns into projects and organizations, upload task locations or sample them at random or on a grid, assign work and track progress."
+      },
+      "review": {
+        "title": "Review labels",
+        "body": "Collect several answers per task, assign reviewers, flag annotations, measure agreement between annotators and decide whose answers count."
+      },
+      "layers": {
+        "title": "Bring your own layers",
+        "body": "Add Planet Basemaps, XYZ imagery, prediction rasters as COG overlays and PMTiles vector layers."
+      },
+      "embeddings": {
+        "title": "Check labels with embeddings",
+        "body": "Compare each label with its nearest neighbours in AlphaEarth embeddings to find likely mistakes."
+      },
+      "sdk": {
+        "title": "Connect research workflows",
+        "body": "Export annotations as CSV or GeoJSON, or use the Python SDK for active learning: read labels, create new tasks and register model predictions as overlays."
+      },
+      "visualizers": {
+        "title": "Share maps",
+        "body": "Publish visualizers with imagery and overlays, optionally open to people without an account."
+      },
+      "agents": {
+        "title": "Label with AI agents",
+        "body": "Connect agents through the MCP server to label tasks, then follow their progress and review their answers like anyone else's."
+      }
+    },
     "earlyAccess": "STACNotator is in early access and under active development. Features may change and results should be independently verified. Please report issues on <link>GitHub</link>."
   },
   "legal": {

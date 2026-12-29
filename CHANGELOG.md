@@ -53,6 +53,7 @@ every merged pull request. The Python SDK is versioned on its own; see
 - Landsat Collection 2 searches on Planetary Computer send `filter-lang`.
 - Assignment CSV files saved by Excel are accepted.
 - Failed and interrupted imagery refreshes are reported in campaign settings.
+- Guided tour popups stay within the window on small screens and scroll when long.
 
 ### Security
 

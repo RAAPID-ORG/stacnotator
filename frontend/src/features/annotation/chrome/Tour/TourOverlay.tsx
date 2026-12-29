@@ -269,7 +269,7 @@ function ActionHint({ step, state }: { step: TourStep; state: TourState }) {
 
   return (
     <div
-      className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
+      className="mt-3 flex shrink-0 items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5"
       data-testid="tour-action-hint"
       data-fulfilled={done}
     >
@@ -568,7 +568,7 @@ export function TourOverlay({
       <div
         ref={tooltipRef}
         data-testid="tour-tooltip"
-        className="w-[380px] max-w-[92vw] rounded-xl border border-neutral-200 bg-white p-4 shadow-2xl"
+        className="flex max-h-[min(calc(100dvh-24px),max(50dvh,280px))] w-[380px] max-w-[92vw] flex-col rounded-xl border border-neutral-200 bg-white p-4 shadow-2xl [@media(max-height:800px)]:w-[480px]"
         style={{ ...tooltipStyle, pointerEvents: 'auto' }}
       >
         <div className="absolute left-0 right-0 top-0 h-1 overflow-hidden rounded-t-xl bg-neutral-200">
@@ -578,7 +578,7 @@ export function TourOverlay({
           />
         </div>
 
-        <div className="mb-2 flex items-center justify-between pt-1">
+        <div className="mb-2 flex shrink-0 items-center justify-between pt-1">
           <span className="text-[10px] font-medium uppercase tracking-wide text-neutral-500">
             {t('tourOverlay.step', { current: state.index + 1, total: steps.length })}
           </span>
@@ -594,10 +594,16 @@ export function TourOverlay({
         </div>
 
         <h3 className="mb-2 text-base font-bold text-neutral-900">{step.title}</h3>
-        <StepBody step={step} />
+        <div
+          key={step.id}
+          data-testid="tour-body"
+          className="scroll-shadow -mx-4 min-h-0 flex-1 overflow-y-auto px-4"
+        >
+          <StepBody step={step} />
+        </div>
         <ActionHint step={step} state={state} />
 
-        <div className="mt-4 flex items-center justify-between">
+        <div className="mt-4 flex shrink-0 items-center justify-between">
           <button
             type="button"
             onClick={() => dispatch({ type: 'back' })}

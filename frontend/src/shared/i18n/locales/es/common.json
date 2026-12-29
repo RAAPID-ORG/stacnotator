@@ -137,19 +137,51 @@
     "browseProjects": "Explorar proyectos",
     "sourceOnGithub": "Código fuente en GitHub",
     "recentCampaigns": "Campañas recientes",
-    "featureTour": "Recorrido por las funciones",
-    "featureTourLabel": "Videorrecorrido por las funciones de STACNotator",
+    "videoTitle": "Descripción general de STACNotator",
+    "videoLabel": "Vídeo de presentación de STACNotator",
     "features": "Funciones",
-    "stacTitle": "Conecta cualquier catálogo STAC",
-    "stacBody": "Microsoft Planetary Computer es el mejor soportado hoy, con soporte experimental para cualquier endpoint STAC público. Las imágenes se transmiten directamente al navegador sobre la marcha, sin necesidad de descargas ni preprocesamiento.",
-    "teamsTitle": "Organiza campañas en equipo",
-    "teamsBody": "Roles de anotador y revisor, asignación de tareas, validación de etiquetas frente a vecinos más cercanos y resolución de conflictos integrada cuando los anotadores no coinciden.",
-    "changeTitle": "Analiza los cambios a lo largo del tiempo",
-    "changeBody": "Historial de NDVI por píxel de Sentinel-2 y MODIS, con máscara de nubes de Cloud Score+ y SCL. Índices espectrales personalizables en la hoja de ruta.",
-    "modesTitle": "Tareas y exploración",
-    "modesBody": "Trabaja tarea por tarea sobre puntos y polígonos predefinidos, o cambia a Explorar para dibujar libremente sobre imágenes por las que navegas tú mismo.",
-    "activeLearningTitle": "Aprendizaje activo",
-    "activeLearningBody": "Registra tus mapas como capas superpuestas sobre las imágenes y usa el SDK para obtener anotaciones o generar nuevas tareas.",
+    "featureList": {
+      "imagery": {
+        "title": "Compara imágenes a lo largo del tiempo",
+        "body": "Explora colecciones STAC como cortes con fecha, cambia entre color verdadero, falso color y NDVI, y organiza ventanas de imágenes sincronizadas. Microsoft Planetary Computer es el mejor soportado; otros catálogos STAC son experimentales."
+      },
+      "labelling": {
+        "title": "Etiqueta ubicaciones o dibuja elementos",
+        "body": "Recorre puntos y polígonos predefinidos en Tareas, o dibuja puntos, líneas y polígonos libremente en Explorar. Añade niveles de confianza, comentarios y formularios propios de cada campaña."
+      },
+      "timeSeries": {
+        "title": "Responde sobre la serie temporal",
+        "body": "Grafica índices de Sentinel-2, Landsat y MODIS para un punto o polígono, incluidos tus propios índices personalizados, y marca fechas y periodos directamente en el gráfico."
+      },
+      "teams": {
+        "title": "Organiza el trabajo de anotación",
+        "body": "Agrupa campañas en proyectos y organizaciones, sube ubicaciones de tareas o genera muestras al azar o en cuadrícula, asigna el trabajo y sigue el progreso."
+      },
+      "review": {
+        "title": "Revisa etiquetas",
+        "body": "Reúne varias respuestas por tarea, asigna revisores, marca anotaciones, mide el acuerdo entre anotadores y decide qué respuestas cuentan."
+      },
+      "layers": {
+        "title": "Usa tus propias capas",
+        "body": "Añade Planet Basemaps, imágenes XYZ, rásteres de predicción como capas superpuestas COG y capas vectoriales PMTiles."
+      },
+      "embeddings": {
+        "title": "Comprueba etiquetas con embeddings",
+        "body": "Compara cada etiqueta con sus vecinos más cercanos en los embeddings de AlphaEarth para encontrar posibles errores."
+      },
+      "sdk": {
+        "title": "Conecta flujos de investigación",
+        "body": "Exporta anotaciones como CSV o GeoJSON, o usa el SDK de Python para el aprendizaje activo: lee etiquetas, crea nuevas tareas y registra predicciones de modelos como capas superpuestas."
+      },
+      "visualizers": {
+        "title": "Comparte mapas",
+        "body": "Publica visualizadores con imágenes y capas superpuestas, con la opción de abrirlos a personas sin cuenta."
+      },
+      "agents": {
+        "title": "Etiqueta con agentes de IA",
+        "body": "Conecta agentes a través del servidor MCP para etiquetar tareas, sigue su progreso y revisa sus respuestas como las de cualquier otra persona."
+      }
+    },
     "earlyAccess": "STACNotator está en acceso anticipado y en desarrollo activo. Las funciones pueden cambiar y los resultados deben verificarse de forma independiente. Informa de problemas en <link>GitHub</link>."
   },
   "legal": {
