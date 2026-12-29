@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 
 import pandas as pd
@@ -27,6 +28,12 @@ from src.timeseries.schemas import (
     timeseries_options,
     ym_range_to_dates,
 )
+
+logger = logging.getLogger(__name__)
+
+# Clients send a 503 with Retry-After again, so a passing Earth Engine limit costs a wait
+# rather than a chart drawn as no data.
+RETRY_LATER = {"Retry-After": "5"}
 
 router = APIRouter(
     tags=["Time Series"],
@@ -102,6 +109,7 @@ def _series_data(
         raise HTTPException(
             status_code=503,
             detail="Earth Engine is currently unavailable. Please retry in a moment.",
+            headers=RETRY_LATER,
         )
 
     try:
@@ -112,8 +120,10 @@ def _series_data(
         raise HTTPException(
             status_code=503,
             detail="Earth Engine is rate-limiting requests. Please retry in a moment.",
+            headers=RETRY_LATER,
         ) from exc
     except UpstreamFailed as exc:
+        logger.warning("Earth Engine time series failed: %s", exc)
         raise HTTPException(
             status_code=502,
             detail=f"Earth Engine request failed: {exc}",

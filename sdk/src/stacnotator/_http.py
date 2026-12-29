@@ -1,3 +1,5 @@
+import random
+import time
 from typing import Any, Protocol
 
 import requests
@@ -9,6 +11,12 @@ class TokenProvider(Protocol):
     def id_token(self) -> str | None: ...
 
     def invalidate(self) -> None: ...
+
+
+# A 503 or 429 with Retry-After is the server shedding load before running the request, so
+# sending it again is safe; Retry-After is the minimum wait, jitter keeps callers apart.
+OVERLOAD_RETRIES = 6
+OVERLOAD_MAX_WAIT_S = 30.0
 
 
 class Http:
@@ -67,6 +75,15 @@ class Http:
             ) from exc
 
     def _send(self, method: str, path: str, **kwargs: Any) -> requests.Response:
+        for _ in range(OVERLOAD_RETRIES):
+            response = self._send_once(method, path, **kwargs)
+            wait = _retry_after(response)
+            if wait is None:
+                return response
+            time.sleep(wait * (1 + random.random()))  # noqa: S311
+        return self._send_once(method, path, **kwargs)
+
+    def _send_once(self, method: str, path: str, **kwargs: Any) -> requests.Response:
         headers = {}
         token = self._tokens.id_token()
         if token is not None:
@@ -74,6 +91,15 @@ class Http:
         return self._session.request(
             method, f"{self._base_url}/api{path}", headers=headers, timeout=120, **kwargs
         )
+
+
+def _retry_after(response: requests.Response) -> float | None:
+    if response.status_code not in (429, 503):
+        return None
+    try:
+        return min(max(float(response.headers["Retry-After"]), 0.5), OVERLOAD_MAX_WAIT_S)
+    except (KeyError, ValueError):
+        return None
 
 
 def _error_detail(response: requests.Response) -> str:

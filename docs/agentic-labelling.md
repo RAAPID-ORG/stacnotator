@@ -301,8 +301,10 @@ sequenceDiagram
   its aim and click again.
 - **Missing tiles.** A cell whose tiles were still loading when it was drawn carries
   `tiles_missing`, and the page does not keep that drawing, so asking for the same view again
-  fetches them. Failed tiles only carry a `warning`: they are usually a date with no scene
-  there, which drawing again never fills.
+  fetches them. Failed tiles only carry a `warning`. The page asks once more for each failed
+  tile to read why: a tiler answer of "No assets found" means no scene of that date passes the
+  imagery filters (such as the cloud-cover limit), which drawing again never fills, and the
+  warning says so; any other failure is reported as tiles that failed to load.
 - **Imagery renewal.** MPC tile URLs expire. Before drawing, the page reads the campaign again
   once the backend says its mosaics are due for renewal, and waits while they register.
 - **Preloading.** Every `next_task` draws the agent's default views for its next two tasks in
