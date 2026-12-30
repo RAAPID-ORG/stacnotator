@@ -6,7 +6,7 @@
 [![Local setup: macOS | Linux](https://img.shields.io/badge/local%20setup-macOS%20%7C%20Linux-lightgrey.svg)](#local-development)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23807896.svg)](https://doi.org/10.5281/zenodo.23807896)
 
-[Features](#features) | [Local development](#local-development) | [Deployment](#deployment) | [Documentation](#documentation) | [Contributing](#contributing) | [Citation](#citation)
+[Features](#features) | [Quick start](#quick-start-without-docker) | [Local development](#local-development) | [Deployment](#deployment) | [Documentation](#documentation) | [Contributing](#contributing) | [Citation](#citation)
 
 > [!IMPORTANT]
 > STACNotator is under active development and is **alpha software**. Features,
@@ -47,6 +47,41 @@ https://github.com/user-attachments/assets/60cf86bb-65f5-454a-ba92-8ad50341d388
 The interface supports English and Spanish, keyboard-driven annotation, and
 saved workspace layouts, including pop-out windows for multiple monitors.
 See the [full feature overview](docs/features.md) for details.
+
+## Quick start without Docker
+
+To try STACNotator on your own computer, get the code:
+
+```bash
+git clone https://github.com/RAAPID-ORG/stacnotator.git
+cd stacnotator
+```
+
+Then start it:
+
+- **Linux (glibc) or macOS 13.3 or later:** run `./start.sh`. It needs curl.
+- **Windows 10 or 11 (64-bit Intel or AMD):** double-click `start.cmd`, or run
+  `.\start.cmd` in a terminal.
+
+The first run downloads PostgreSQL with PostGIS and pgvector, Python and Node.js,
+mostly from [conda-forge](https://conda-forge.org/), installs the application's packages,
+creates two sample campaigns and opens http://localhost:5173. It takes a few
+minutes and about 2.5 GB of disk space. You do not need conda or administrator
+rights.
+
+Press Ctrl+C to stop, and start it again to continue where you left off.
+After a `git pull`, the next start updates the packages and the database.
+
+Programs and data are stored in `.local/` inside the repository. Delete
+`.local/data` to start over with new sample campaigns, or `.local/` and
+`frontend/node_modules/` to uninstall. Both delete your annotations, so export
+them first.
+
+This setup has one built-in administrator, is reachable only from your computer,
+and shows Microsoft Planetary Computer imagery. The optional tiler needs the
+Docker setup below. The
+[development guide](docs/development.md#running-without-docker) covers other ports
+and Earth Engine.
 
 ## Local development
 

@@ -33,6 +33,9 @@ The default configuration signs you in as a local administrator, so no Firebase 
 Earth Engine account is needed. The [README](README.md#local-development) covers the
 optional tiler, Earth Engine and Firebase setups.
 
+If you cannot use Docker, `./start.sh` (`start.cmd` on Windows) runs the application
+from conda-forge packages instead; see [Running without Docker](docs/development.md#running-without-docker).
+
 To run tooling outside Docker, use Python 3.12 with [uv](https://docs.astral.sh/uv/)
 in `backend/` and `sdk/`, and Node.js 22 in `frontend/`.
 

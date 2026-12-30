@@ -1,0 +1,16 @@
+# System dependencies for ./start.sh. The Python and JavaScript packages come from
+# backend/uv.lock and frontend/package-lock.json.
+name: stacnotator
+channels:
+  - conda-forge
+dependencies:
+  - nodejs=22
+  - pgvector
+  - postgis
+  # The only major version conda-forge has PostGIS and pgvector for on Linux and macOS,
+  # x86 and ARM alike. A data directory cannot be reused across major versions.
+  # Raise the minimum when a security release comes out: installs are only updated when
+  # this file changes.
+  - postgresql>=18.7,<19
+  - python=3.12
+  - uv
