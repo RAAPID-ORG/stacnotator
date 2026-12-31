@@ -44,6 +44,48 @@ locked dependencies with `uv sync --frozen` in `backend/` and `sdk/`, and
 `npm ci` in `frontend/`. The SDK itself also supports Python 3.10+ for people
 who only use the library.
 
+### Running without Docker
+
+[`start.sh`](../start.sh) runs the same application, with hot reloading, from
+conda-forge packages ([`environment.yml`](../environment.yml)) and the two lock
+files. Its database is separate from the Docker stack's, and it does not read the
+root `.env`. On Windows, `start.cmd` does the same through
+[`start.ps1`](../start.ps1), with the differences listed below.
+
+- **Ports:** it uses the same ports as the Docker stack, so stop that first or
+  choose others:
+  `FRONTEND_PORT=5273 BACKEND_PORT=8100 POSTGRES_PORT=5533 ./start.sh`.
+  In PowerShell, set them first, for example `$env:FRONTEND_PORT = 5273`.
+- **Earth Engine:** put `EE_SERVICE_ACCOUNT` and `EE_PRIVATE_KEY_PATH` (an absolute
+  path) in `backend/config/.env`. To give the sample campaigns a time series,
+  delete `.local/data/seeded` before the next start. This recreates them and
+  deletes the annotations they hold.
+- **PostgreSQL version:** it runs PostgreSQL 18, because conda-forge has no
+  matching PostGIS and pgvector builds of 16 for ARM. Docker runs 16, so test
+  migrations there too. A dump made with 18 may not restore into 16.
+- **PostgreSQL security releases:** existing installs are only updated when the
+  environment file changes, so raise the minimum version there. Windows still installs
+  16.15, because conda-forge's current pgvector does not install with 16.16 yet.
+- **Development tools:** it installs only the npm packages the application needs to
+  run. Run `npm ci` in `frontend/` to add the linters and test tools. For the same
+  reason, a package that `vite.config.ts` imports belongs in `dependencies`.
+- **Database log:** `.local/postgres.log`.
+
+On Windows:
+
+- **Packages:** Windows has its own list,
+  [`environment-windows.yml`](../environment-windows.yml), with PostgreSQL 16 and
+  pgvector. PostGIS is not in it, because conda-forge has no Windows build.
+  `start.ps1` downloads that from the PostGIS project and verifies its checksum.
+- **Backend changes** need a restart. Uvicorn's reloader restarts by sending Ctrl+C to
+  the whole console, which would stop the script. The frontend still hot-reloads.
+- **Stopping:** Ctrl+C stops everything; answer the "Terminate batch job" question
+  either way. If you close the window instead, the database keeps running until the
+  next start.
+- **Company networks:** package indexes configured for uv and npm are used. An index
+  that holds back new releases may not have the newest versions in the lock files
+  yet, and the installation then fails until it does.
+
 ### Tiler and Earth Engine
 
 With `COMPOSE_PROFILES=tiler` (see the [README](../README.md#optional-features-custom-imagery-and-time-series)),

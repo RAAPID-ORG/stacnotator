@@ -1,0 +1,18 @@
+# System dependencies for start.cmd, the Windows counterpart of environment.yml.
+# conda-forge has no PostGIS for Windows, so start.ps1 adds the PostGIS project's build.
+name: stacnotator
+channels:
+  - conda-forge
+dependencies:
+  # That PostGIS build needs a libcurl and does not include all of its own.
+  - libcurl
+  - nodejs=22
+  - pgvector
+  # The only major version conda-forge has a current pgvector for on Windows. The PostGIS
+  # build must match it, and a data directory cannot be reused across major versions.
+  # Installs 16.15, without the security fixes of 16.16, because the current pgvector does
+  # not install with 16.16 yet. Require >=16.16,<17 once it does; installs are only updated
+  # when this file changes.
+  - postgresql=16
+  - python=3.12
+  - uv

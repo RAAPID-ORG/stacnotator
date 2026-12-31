@@ -13,6 +13,8 @@ every merged pull request. The Python SDK is versioned on its own; see
 
 ### Added
 
+- `./start.sh` on Linux and macOS, and `start.cmd` on Windows, install and run
+  STACNotator with one command and without Docker.
 - Agentic labelling: agents are annotator users that label through the SDK's MCP
   server, with plugins for Claude Code, Codex and GitHub Copilot CLI, and an Agents
   page to watch and take over their work.

@@ -138,3 +138,6 @@ docs/superpowers/
 # Load testing harness: scripts, generated configs and captured results. Kept out of
 # the repo because it carries environment-specific ids and points at live deployments.
 /loadtest/
+
+# Everything ./start.sh installs, and its database
+/.local/

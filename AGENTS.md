@@ -20,6 +20,8 @@ make dev-reset           # nuke db volume, migrate, re-seed
 make dev-restore-backup FILE=db/backups/<f>.sql
 ```
 
+`./start.sh` runs the app without Docker, for people trying it out: conda-forge packages (`environment.yml`) and its own PostgreSQL 18 database, all in the gitignored `.local/`. `start.cmd` does the same on Windows through `start.ps1` (PowerShell 5.1 syntax, `environment-windows.yml`, PostgreSQL 16, PostGIS from the PostGIS project). Keep the two scripts in step; a new required backend or frontend setting must be added to both as well as to the Compose files.
+
 Quality gates (run before pushing; CI runs the same):
 
 ```bash
