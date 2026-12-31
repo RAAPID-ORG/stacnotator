@@ -95,7 +95,7 @@ say "Checking application packages"
 export UV_PROJECT_ENVIRONMENT=$LOCAL/venv UV_PYTHON=$CONDA_ENV/bin/python
 (cd backend && uv sync --frozen --no-dev --quiet)
 if [ ! frontend/node_modules/.package-lock.json -nt frontend/package-lock.json ]; then
-  (cd frontend && npm ci --no-audit --no-fund)
+  (cd frontend && npm ci --omit=dev --no-audit --no-fund)
 fi
 
 export DBNAME=stacnotator DBUSER=stacnotator DBPASS=devpassword

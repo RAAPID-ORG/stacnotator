@@ -36,6 +36,7 @@
     "js-yaml": "^4.3.2"
   },
   "dependencies": {
+    "@tailwindcss/vite": "^4.1.13",
     "@tanstack/react-query": "^5.102.2",
     "chart.js": "^4.5.1",
     "chartjs-plugin-zoom": "^2.2.0",
@@ -55,6 +56,10 @@
     "react-router-dom": "^7.15.1",
     "remark-gfm": "^4.0.1",
     "sonner": "^2.0.7",
+    "tailwindcss": "^4.1.13",
+    "vite": "^7.3.8",
+    "vite-plugin-compression2": "^2.5.3",
+    "vite-tsconfig-paths": "^5.1.4",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
@@ -62,7 +67,6 @@
     "@eslint/js": "^9.18.0",
     "@hey-api/openapi-ts": "0.97.3",
     "@playwright/test": "^1.58.2",
-    "@tailwindcss/vite": "^4.1.13",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.4",
     "@types/geojson": "^7946.0.16",
@@ -76,12 +80,8 @@
     "eslint-plugin-react-refresh": "^0.4.18",
     "jsdom": "^29.1.1",
     "prettier": "^3.7.4",
-    "tailwindcss": "^4.1.13",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.20.0",
-    "vite": "^7.3.8",
-    "vite-plugin-compression2": "^2.5.3",
-    "vite-tsconfig-paths": "^5.1.4",
     "vitest": "^4.1.12"
   }
 }

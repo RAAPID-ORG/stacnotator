@@ -133,7 +133,7 @@ try {
     Set-Location "$root\frontend"
     $installed = Get-Item 'node_modules\.package-lock.json' -Force -ErrorAction SilentlyContinue
     if (-not $installed -or $installed.LastWriteTime -le (Get-Item 'package-lock.json').LastWriteTime) {
-        npm.cmd ci --no-audit --no-fund
+        npm.cmd ci --omit=dev --no-audit --no-fund
         Assert-Ok 'Could not install the frontend packages.'
     }
 

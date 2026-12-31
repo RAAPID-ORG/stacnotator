@@ -66,6 +66,9 @@ root `.env`. On Windows, `start.cmd` does the same through
 - **PostgreSQL security releases:** existing installs are only updated when the
   environment file changes, so raise the minimum version there. Windows still installs
   16.15, because conda-forge's current pgvector does not install with 16.16 yet.
+- **Development tools:** it installs only the npm packages the application needs to
+  run. Run `npm ci` in `frontend/` to add the linters and test tools. For the same
+  reason, a package that `vite.config.ts` imports belongs in `dependencies`.
 - **Database log:** `.local/postgres.log`.
 
 On Windows:
